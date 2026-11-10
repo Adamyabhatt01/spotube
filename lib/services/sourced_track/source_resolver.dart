@@ -12,7 +12,6 @@ import 'package:spotube/services/sourced_track/source_dependencies.dart';
 import 'package:spotube/services/sourced_track/sourced_track.dart';
 import 'package:spotube/services/youtube_engine/newpipe_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
-import 'package:spotube/services/youtube_engine/ytdlp_flutter_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_explode_engine.dart';
 import 'package:spotube/services/youtube_engine/yt_dlp_engine.dart';
 import 'package:spotube/utils/perf_counters.dart';
@@ -124,16 +123,7 @@ class SourceResolver {
       modes = [userPref, ...YoutubeClientEngine.values];
     }
 
-    return modes
-        .where((mode) => mode.isAvailableForPlatform())
-        // ytdlpFlutter's getStreamManifest always returns an empty manifest
-        // and searchVideos returns empty, so it can never resolve a source —
-        // keeping it in the order only burns a fallback-cascade slot and an
-        // engine init per attempt. It stays a selectable preference value;
-        // it is just never scheduled as a candidate until it can answer.
-        .where((mode) => mode != YoutubeClientEngine.ytdlpFlutter)
-        .toSet()
-        .toList();
+    return modes.where((mode) => mode.isAvailableForPlatform()).toSet().toList();
   }
 
   List<YouTubeEngine> _orderedEngines() {
@@ -154,7 +144,6 @@ class SourceResolver {
       YoutubeClientEngine.newPipe => NewPipeEngine(),
       YoutubeClientEngine.ytDlp => YtDlpEngine(),
       YoutubeClientEngine.youtubeExplode => YouTubeExplodeEngine(),
-      YoutubeClientEngine.ytdlpFlutter => YtdlpFlutterEngine(),
     };
   }
 

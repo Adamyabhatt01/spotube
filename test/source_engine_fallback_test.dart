@@ -218,8 +218,9 @@ void main() {
 
       final engines = candidates.map((c) => c.engine.runtimeType).toList();
 
-      // ytdlpFlutter is excluded: its manifest is always empty, so it can
-      // never resolve a source (see SourceResolver._orderedEngineModes).
+      // The candidate engines are the ones that can actually answer: the
+      // `ytdlp_flutter` engine is gone (its dependency shipped Python +
+      // FFmpeg for an engine that could never resolve a source).
       expect(engines, [YtDlpEngine, YouTubeExplodeEngine]);
       expect(
         candidates.map((candidate) => candidate.config.slug).toSet(),

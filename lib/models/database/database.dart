@@ -89,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 30;
+  int get schemaVersion => 31;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -980,6 +980,28 @@ class AppDatabase extends _$AppDatabase {
                 schema.preferencesTable.asideOpen,
               );
             }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from30To31: (m, schema) async {
+          try {
+            // The `ytdlp_flutter` engine is gone: its dependency shipped a
+            // Python runtime and FFmpeg (~50 MB of APK) for an engine that
+            // could never resolve a source. A preferences row that still
+            // points at it must be moved to a working engine, because the
+            // enum value no longer exists and the row would not be readable
+            // at all. Data-only: the column itself is unchanged.
+            // Raw SQL on purpose: the value the old build stored is a plain
+            // string that the (now smaller) enum can no longer name, so the
+            // typed API cannot express the condition.
+            final replacement = kIsIOS ? 'youtubeExplode' : 'newPipe';
+            await m.database.customStatement(
+              "UPDATE preferences_table "
+              "SET youtube_client_engine = '$replacement' "
+              "WHERE youtube_client_engine = 'ytdlpFlutter'",
+            );
           } catch (e, stack) {
             AppLogger.reportError(e, stack);
             rethrow;

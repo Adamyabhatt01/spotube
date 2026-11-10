@@ -35,8 +35,7 @@ enum PlayerDock {
 enum YoutubeClientEngine {
   ytDlp("yt-dlp"),
   youtubeExplode("YouTubeExplode"),
-  newPipe("NewPipe"),
-  ytdlpFlutter("ytdlp_flutter");
+  newPipe("NewPipe");
 
   final String label;
 
@@ -48,7 +47,6 @@ enum YoutubeClientEngine {
         YouTubeExplodeEngine.isAvailableForPlatform,
       YoutubeClientEngine.ytDlp => YtDlpEngine.isAvailableForPlatform,
       YoutubeClientEngine.newPipe => NewPipeEngine.isAvailableForPlatform,
-      YoutubeClientEngine.ytdlpFlutter => true,
     };
   }
 }
