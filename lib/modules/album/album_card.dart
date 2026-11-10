@@ -123,7 +123,13 @@ class AlbumCard extends HookConsumerWidget {
             ),
           );
         } else {
-          await playlistNotifier.load(fetchedInitialTracks, autoPlay: true);
+          // A no-op load leaves the previous queue in place; the album's
+          // tail must not be appended to it.
+          final committed = await playlistNotifier.load(
+            fetchedInitialTracks,
+            autoPlay: true,
+          );
+          if (!committed) return;
           playlistNotifier.addCollection(album.id);
           historyNotifier.addAlbums([album]);
 

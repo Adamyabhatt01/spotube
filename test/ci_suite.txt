@@ -231,3 +231,5 @@ test/vpn_pinning_test.dart
 test/youtube_engine_search_results_test.dart
 test/youtube_manifest_fallback_test.dart
 test/yt_dlp_binary_resolution_test.dart
+test/playback_generation_test.dart
+test/source_negative_cache_test.dart

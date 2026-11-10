@@ -203,7 +203,10 @@ Future<void> _playCollection(
   }
 
   final notifier = ref.read(audioPlayerProvider.notifier);
-  await notifier.load(initialTracks, autoPlay: true);
+  // A no-op load leaves the previous queue in place; the collection's tail
+  // must not be appended to it.
+  final committed = await notifier.load(initialTracks, autoPlay: true);
+  if (!committed) return;
   notifier.addCollection(collectionId);
   recordHistory();
 

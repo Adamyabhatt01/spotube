@@ -163,7 +163,14 @@ class DiscordNotifier extends AsyncNotifier<void> {
 
   Future<void> clear() async {
     if (!kIsDesktop) return;
-    await FlutterDiscordRPC.instance.clearActivity();
+    // The presence is an optional integration: a Discord client that is not
+    // running (or was never connected) must not break the transport
+    // controls that call this on every stop.
+    try {
+      await FlutterDiscordRPC.instance.clearActivity();
+    } catch (e, stack) {
+      AppLogger.reportError(e, stack);
+    }
   }
 
   Future<void> close() async {

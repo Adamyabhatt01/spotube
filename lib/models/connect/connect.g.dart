@@ -18,6 +18,7 @@ _$WebSocketLoadEventDataPlaylistImpl
               : SpotubeSimplePlaylistObject.fromJson(
                   Map<String, dynamic>.from(json['collection'] as Map)),
           initialIndex: (json['initialIndex'] as num?)?.toInt(),
+          startAtId: json['startAtId'] as String?,
           $type: json['runtimeType'] as String?,
         );
 
@@ -27,6 +28,7 @@ Map<String, dynamic> _$$WebSocketLoadEventDataPlaylistImplToJson(
       'tracks': instance.tracks.map((e) => e.toJson()).toList(),
       'collection': instance.collection?.toJson(),
       'initialIndex': instance.initialIndex,
+      'startAtId': instance.startAtId,
       'runtimeType': instance.$type,
     };
 
@@ -42,6 +44,7 @@ _$WebSocketLoadEventDataAlbumImpl _$$WebSocketLoadEventDataAlbumImplFromJson(
           : SpotubeSimpleAlbumObject.fromJson(
               Map<String, dynamic>.from(json['collection'] as Map)),
       initialIndex: (json['initialIndex'] as num?)?.toInt(),
+      startAtId: json['startAtId'] as String?,
       $type: json['runtimeType'] as String?,
     );
 
@@ -51,5 +54,6 @@ Map<String, dynamic> _$$WebSocketLoadEventDataAlbumImplToJson(
       'tracks': instance.tracks.map((e) => e.toJson()).toList(),
       'collection': instance.collection?.toJson(),
       'initialIndex': instance.initialIndex,
+      'startAtId': instance.startAtId,
       'runtimeType': instance.$type,
     };

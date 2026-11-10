@@ -69,9 +69,22 @@ void useEndlessPlayback(WidgetRef ref) {
           // append below causes) would each fetch radio for this tail.
           if (!_endlessRadioGate.claim(track.id)) return;
           try {
+            // The queue generation this tail belongs to. The queue can be
+            // replaced while the radio fetch runs, and the tail of the old
+            // queue must not land at the end of the new one.
+            final epoch = playback.queueEpoch;
+
             final tracks = await (await metadataPlugin)?.track.radio(track.id);
 
             if (tracks == null || tracks.isEmpty) return;
+
+            if (playback.queueEpoch != epoch) {
+              AppLogger.logEvent(
+                '[endless] radio tail dropped: the queue was replaced while '
+                'the radio was fetched',
+              );
+              return;
+            }
 
             // One id snapshot instead of rescanning the whole queue per
             // candidate (radio returns ~50 rows against a queue that can be

@@ -81,6 +81,7 @@ class SearchTracksSection extends HookConsumerWidget {
                       await remotePlayback.load(
                         WebSocketLoadEventData.playlist(
                           tracks: [track],
+                          startAtId: track.id,
                         ),
                       );
                     }

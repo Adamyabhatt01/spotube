@@ -68,7 +68,7 @@ class ArtistPageTopTracks extends HookConsumerWidget {
     }) async {
       isLoading.value = true;
 
-      currentTrack ??= tracks.first;
+      final target = currentTrack ?? tracks.first;
       try {
         final isRemoteDevice = await showSelectDeviceDialog(context, ref.read);
 
@@ -85,27 +85,29 @@ class ArtistPageTopTracks extends HookConsumerWidget {
               WebSocketLoadEventData.playlist(
                 tracks: tracks,
                 collection: null,
-                initialIndex:
-                    tracks.indexWhere((s) => s.id == currentTrack?.id),
+                initialIndex: tracks.indexWhere((s) => s.id == target.id),
+                startAtId: target.id,
               ),
             );
           } else if (isPlaylistPlaying &&
-              currentTrack.id != remotePlaylist.activeTrack?.id) {
-            final index = queueTracks
-                .toList()
-                .indexWhere((s) => s.id == currentTrack!.id);
+              target.id != remotePlaylist.activeTrack?.id) {
+            final index =
+                queueTracks.toList().indexWhere((s) => s.id == target.id);
             await remotePlayback.jumpTo(index);
           }
         } else {
           if (!isPlaylistPlaying) {
-            playlistNotifier.load(
+            // `startAt` resolves the tapped row by identity, after the
+            // blacklist filter and the URI dedupe. A positional index was
+            // off by one whenever an earlier row was filtered out, and the
+            // artist page then played the wrong song.
+            await playlistNotifier.load(
               tracks,
-              initialIndex: tracks.indexWhere((s) => s.id == currentTrack?.id),
+              startAt: target,
               autoPlay: true,
             );
-          } else if (isPlaylistPlaying &&
-              currentTrack.id != activeTrackId) {
-            await playlistNotifier.jumpToTrack(currentTrack);
+          } else if (isPlaylistPlaying && target.id != activeTrackId) {
+            await playlistNotifier.jumpToTrack(target);
           }
         }
       } finally {

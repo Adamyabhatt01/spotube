@@ -99,11 +99,15 @@ UseActionCallbacks useActionCallbacks(WidgetRef ref) {
         // disable the button while the collection is still loading.
         if (initialTracks.isEmpty) return;
 
-        await playlistNotifier.load(
+        // A no-op load (everything filtered out) leaves the previous queue
+        // in place; appending the collection's tail to it would mix two
+        // collections in one queue.
+        final committed = await playlistNotifier.load(
           initialTracks,
           autoPlay: true,
           initialIndex: Random().nextInt(initialTracks.length),
         );
+        if (!committed) return;
         await player.setShuffle(true);
         playlistNotifier.addCollection(options.collectionId);
         if (options.collection is SpotubeSimpleAlbumObject) {
@@ -181,7 +185,13 @@ UseActionCallbacks useActionCallbacks(WidgetRef ref) {
       } else {
         if (initialTracks.isEmpty) return;
 
-        await playlistNotifier.load(initialTracks, autoPlay: true);
+        // A no-op load leaves the previous queue in place; the collection's
+        // tail must not be appended to it.
+        final committed = await playlistNotifier.load(
+          initialTracks,
+          autoPlay: true,
+        );
+        if (!committed) return;
         playlistNotifier.addCollection(options.collectionId);
 
         if (options.collection is SpotubeSimpleAlbumObject) {

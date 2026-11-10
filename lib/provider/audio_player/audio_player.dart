@@ -45,6 +45,34 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     (e, stack) => AppLogger.reportError(e, stack),
   );
 
+  /// The blacklisted ids, or an empty set when the blacklist could not be
+  /// read.
+  ///
+  /// A degraded blacklist must never empty the queue, so a failure here is
+  /// reported and treated as "nothing is blacklisted".
+  Future<Set<String>> _blacklistedIds() async {
+    try {
+      return BlackListNotifier.idsOf(await ref.read(blacklistProvider.future));
+    } catch (e, stack) {
+      AppLogger.reportError(e, stack);
+      return const {};
+    }
+  }
+
+  /// Removes every queued track the blacklist now covers.
+  ///
+  /// The blacklist used to be read only when the queue was built: a row
+  /// blacklisted while it was playing stayed in the queue, kept playing, and
+  /// came back with the next launch.
+  Future<void> removeBlacklistedTracks() async {
+    final doomed = state.tracks
+        .where((track) => _blacklist.contains(track))
+        .map((track) => track.id)
+        .toSet();
+    if (doomed.isEmpty) return;
+    await removeTracks(doomed);
+  }
+
   void _assertAllowedTracks(Iterable<SpotubeTrackObject> tracks) {
     assert(
       tracks.every(
@@ -212,6 +240,10 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// empty, usable queue instead of failing the provider build.
   Future<void> syncSavedState() async {
     final status = ref.read(audioPlayerInitStatusProvider.notifier);
+    // The generation this restore belongs to. A user load that lands while
+    // the database read is in flight owns the queue from then on, and the
+    // restore must not overwrite it with the previous session's queue.
+    final epoch = _queueEpoch;
     try {
       final database = ref.read(databaseProvider);
 
@@ -239,9 +271,39 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         await _player.setShuffle(playerState.shuffled);
       }
 
-      final tracks = playerState.tracks;
+      if (_queueEpoch != epoch) {
+        AppLogger.logEvent(
+          '[startup] queueRestore: superseded by a user load, not restoring',
+        );
+        status.state = const AsyncData(null);
+        return;
+      }
+
       final currentIndex = playerState.currentIndex;
 
+      // A blacklisted row must not come back with the restored queue: the
+      // restore used to bring it back, so the blacklist only held until the
+      // next launch.
+      final blacklistedIds = await _blacklistedIds();
+      final restoredTracks = playerState.tracks;
+      final tracks = blacklistedIds.isEmpty
+          ? restoredTracks
+          : restoredTracks
+              .where(
+                  (track) => !BlackListNotifier.matches(blacklistedIds, track))
+              .toList();
+      // The cursor must follow the row it pointed at: filtering a row ahead
+      // of it shifts every index after it.
+      final restoredIndex =
+          currentIndex.clamp(0, max(restoredTracks.length - 1, 0)).toInt();
+      final activeId =
+          restoredTracks.isEmpty ? null : restoredTracks[restoredIndex].id;
+      final activeIndex = activeId == null
+          ? -1
+          : tracks.indexWhere((track) => track.id == activeId);
+      final safeIndex = activeIndex != -1
+          ? activeIndex
+          : (tracks.isEmpty ? 0 : min(restoredIndex, tracks.length - 1));
       if (tracks.isEmpty && state.tracks.isNotEmpty) {
         await _updatePlayerState(
           AudioPlayerStateTableCompanion(
@@ -261,19 +323,39 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
           await _awaitPlaybackServerPort();
         }
 
+        if (_queueEpoch != epoch) {
+          AppLogger.logEvent(
+            '[startup] queueRestore: superseded while waiting for the '
+            'playback server, not restoring',
+          );
+          status.state = const AsyncData(null);
+          return;
+        }
+
         state = state.copyWith(
           tracks: tracks,
-          currentIndex: currentIndex,
+          currentIndex: safeIndex,
         );
         AppLogger.logStartupLine(
           '[startup] queueRestore: ${tracks.length} tracks at index '
-          '$currentIndex (serverPort=${SpotubeMedia.serverPort})',
+          '$safeIndex (serverPort=${SpotubeMedia.serverPort})',
         );
         await _player.openPlaylist(
           tracks.asMediaList().map((m) => m.toMedia).toList(),
-          initialIndex: currentIndex,
+          initialIndex: safeIndex,
           autoPlay: false,
         );
+
+        if (_queueEpoch != epoch) {
+          // The user loaded something while the backend was opening the
+          // restored playlist. The load owns the queue; this restore must not
+          // persist its tracks over it.
+          AppLogger.logEvent(
+            '[startup] queueRestore: superseded while opening the playlist',
+          );
+          status.state = const AsyncData(null);
+          return;
+        }
       }
 
       if (playerState.collections.isNotEmpty) {
@@ -529,6 +611,18 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       }),
     ];
 
+    // Blacklisting must reach the live queue: the blacklisted row used to
+    // stay in the queue and keep playing, and it came back on the next
+    // launch (the restore did not filter it either).
+    ref.listen(blacklistedIdsProvider, (previous, next) {
+      if (next.isEmpty) return;
+      unawaited(
+        removeBlacklistedTracks().catchError((Object error, StackTrace stack) {
+          AppLogger.reportError(error, stack);
+        }),
+      );
+    });
+
     // Fire-and-forget by design (see syncSavedState docs): restore must
     // not block provider creation, and failures degrade explicitly.
     unawaited(syncSavedState());
@@ -621,16 +715,32 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       ],
     );
 
+    // The generation this insert belongs to. A queue replacement that lands
+    // mid-insert owns the queue; this insert must not keep writing into the
+    // backend playlist the replacement is about to open.
+    final epoch = _queueEpoch;
+
     // Indexes of inserted backend entries, for rollback if a mid-loop
     // insert fails (they are contiguous from insertBase onward, but
     // recording each index keeps the revert straightforward).
     final insertedIndexes = <int>[];
+    var stale = false;
     _beginBulk();
     try {
       for (int i = 0; i < addableTracks.length; i++) {
+        if (_queueEpoch != epoch) {
+          stale = true;
+          break;
+        }
         final track = addableTracks.elementAt(i);
         if (track is! SpotubeLocalTrackObject) {
           await _awaitPlaybackServerPort();
+          // Re-check after the await: a load can land while the port future
+          // is pending.
+          if (_queueEpoch != epoch) {
+            stale = true;
+            break;
+          }
         }
         final insertAt = cursor + i + 1;
 
@@ -641,11 +751,25 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         insertedIndexes.add(insertAt);
       }
     } catch (_) {
-      await _rollbackBulkAdditions(insertedIndexes);
-      state = previousState;
+      // Only roll back while this insert still owns the queue: after a
+      // replacement the indexes belong to the new playlist, and removing
+      // them would delete the new queue's entries.
+      if (_queueEpoch == epoch) {
+        await _rollbackBulkAdditions(insertedIndexes);
+        state = previousState;
+      }
       rethrow;
     } finally {
       _endBulk();
+    }
+
+    if (stale) {
+      AppLogger.logEvent(
+        '[playback] addTracksAtFirst: queue replaced mid-insert, dropped '
+        '${addableTracks.length - insertedIndexes.length} tracks',
+      );
+      // The queue belongs to the replacement now; its own persist follows.
+      return;
     }
 
     await _persistQueueState();
@@ -687,6 +811,11 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
 
     if (_blacklist.contains(track)) return;
     if (state.tracks.any((element) => _compareTracks(element, track))) return;
+
+    // A bulk mutation in flight means the backend and `state.tracks` do not
+    // agree on the queue yet; appending now would put this entry at a
+    // backend index that does not match its position in the state.
+    await _awaitBulkIdle(const Duration(seconds: 3));
 
     final previousState = state;
     state = state.copyWith(
@@ -756,8 +885,13 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         addedIndexes.add(baseIndex + addedIndexes.length);
       }
     } catch (_) {
-      await _rollbackBulkAdditions(addedIndexes);
-      if (_queueEpoch == epoch) state = previousState;
+      // Only roll back while this append still owns the queue: after a
+      // replacement the indexes belong to the new playlist, and removing
+      // them would delete the new queue's entries.
+      if (_queueEpoch == epoch) {
+        await _rollbackBulkAdditions(addedIndexes);
+        state = previousState;
+      }
       rethrow;
     } finally {
       _endBulk();
@@ -777,6 +911,13 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   }
 
   Future<void> removeTrack(String trackId) async {
+    // A bulk mutation in flight means the backend's indexes and
+    // `state.tracks` disagree, so removing by the state's index removed the
+    // wrong native entry (and left the removed one in the backend, invisible
+    // to the UI). Wait for the bulk to settle, then index against the queue
+    // the backend actually holds.
+    await _awaitBulkIdle(const Duration(seconds: 3));
+
     final index = state.tracks.indexWhere((element) => element.id == trackId);
 
     if (index == -1) return;
@@ -787,18 +928,20 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     );
 
     try {
-      await _player.removeTrack(index);
+      // Through the backend seam, like every other removal: the native
+      // player is not reachable in a test, and the bulk removal already
+      // goes through it.
+      await removeMediaFromBackend(index);
     } catch (_) {
       state = previousState;
       rethrow;
     }
 
-    await _updatePlayerState(
-      AudioPlayerStateTableCompanion(
-        tracks: Value(state.tracks),
-        currentIndex: Value(max(state.currentIndex, 0)),
-      ),
-    );
+    // The safe persist path: it re-reads the backend index (the native
+    // truth — a removal ahead of the cursor shifts it) instead of keeping
+    // the state's own index, which was one too high whenever the removal
+    // happened in front of the cursor during a bulk mutation.
+    await _persistQueueState();
   }
 
   Future<void> removeTracks(Iterable<String> trackIds) async {
@@ -876,13 +1019,23 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// leave pending forever, so the tap callback awaited a load that never ran.
   Future<void>? _loadChain;
 
-  Future<void> load(
+  /// Replaces the queue with [tracks] and starts at [startAt] (or
+  /// [initialIndex]).
+  ///
+  /// Returns whether the queue was actually replaced. False means the call
+  /// was a no-op: the input was empty, every track was filtered out, the
+  /// start row was filtered out, or a newer generation of the queue took
+  /// over while this load was in flight. The previous queue is still in
+  /// place in that case, so a caller that appends to the queue afterwards
+  /// must check the result — appending to a queue that was never replaced
+  /// glued another collection onto the one that was playing.
+  Future<bool> load(
     List<SpotubeTrackObject> tracks, {
     int initialIndex = 0,
     bool autoPlay = false,
     SpotubeTrackObject? startAt,
   }) {
-    Future<void> run() => _load(
+    Future<bool> run() => _load(
           tracks,
           initialIndex: initialIndex,
           autoPlay: autoPlay,
@@ -901,7 +1054,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// blacklist and URI dedupe above can remove entries, and a positional
   /// index then starts on the next song — the "tapped song was skipped"
   /// report.
-  Future<void> _load(
+  Future<bool> _load(
     List<SpotubeTrackObject> tracks, {
     required int initialIndex,
     required bool autoPlay,
@@ -924,7 +1077,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         .asMediaList()
         .uniqueByKey((media) => media.uri);
 
-    if (medias.isEmpty) return;
+    if (medias.isEmpty) return false;
 
     final int safeInitialIndex;
     if (startAt != null) {
@@ -939,7 +1092,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
           '[playback] load: start track filtered out id=${startAt.id} '
           'input=${tracks.length} kept=${medias.length}',
         );
-        return;
+        return false;
       }
       safeInitialIndex = wanted;
     } else {
@@ -953,12 +1106,23 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // *before* the playlist is replaced. Without the wait, an append already
     // awaiting its native `add` can land after `openPlaylist` and inject the
     // old collection into the new queue.
-    _queueEpoch++;
+    //
+    // This load's own generation. Every await below re-checks it: a stop, or
+    // any other generation that took the queue meanwhile, owns the queue now
+    // and this load must not overwrite it (it used to re-open the old
+    // collection over the user's new one).
+    final epoch = ++_queueEpoch;
     // The playlist is about to be replaced with medias built for the current
     // port, so a deferred rebuild of the *old* queue is obsolete; dropping it
     // keeps a second `openPlaylist` from racing this load.
     _rebindPending = false;
     await _awaitBulkIdle(const Duration(seconds: 3));
+    if (_queueEpoch != epoch) {
+      AppLogger.logEvent(
+        '[playback] load: superseded before the playlist was opened',
+      );
+      return false;
+    }
 
     // Giving the initial track a boost so MediaKit won't skip
     // because of timeout
@@ -992,12 +1156,24 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       state = previousState;
       rethrow;
     }
+
+    if (_queueEpoch != epoch) {
+      // A stop landed while the backend was opening the playlist. The stop
+      // owns the queue and will clear the backend right after this load
+      // settles, so this load must not persist its tracks over it.
+      AppLogger.logEvent(
+        '[playback] load: superseded while the playlist was opening',
+      );
+      return false;
+    }
+
     await _updatePlayerState(
       AudioPlayerStateTableCompanion(
         tracks: Value(state.tracks),
         currentIndex: Value(max(state.currentIndex, 0)),
       ),
     );
+    return true;
   }
 
   Future<void> swapActiveSource() async {
@@ -1040,6 +1216,12 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// before mpv has the media). Callers fall back to loading the collection
   /// rather than leaving a dead tap.
   Future<bool> jumpToTrack(SpotubeTrackObject track) async {
+    // A bulk mutation in flight means the backend's indexes and
+    // `state.tracks` disagree, so an index computed from the state can land
+    // on a different entry in the backend. Wait for the bulk to settle
+    // before computing the index.
+    await _awaitBulkIdle(const Duration(seconds: 3));
+
     // No defensive copy: indexWhere never mutates, and cloning the whole
     // queue per jump costs O(queue) allocation on every seek.
     var index = _indexOfQueuedTrack(track);
@@ -1080,11 +1262,29 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       return;
     }
 
+    // A bulk mutation in flight means the backend's indexes and
+    // `state.tracks` disagree. The playlist event that would carry the new
+    // order into the state is dropped while a bulk op runs, so a move
+    // issued during one silently reverted in the UI while mpv kept the new
+    // order. Wait for the bulk to settle so the event is not dropped.
+    await _awaitBulkIdle(const Duration(seconds: 3));
+
     await _player.moveTrack(oldIndex, newIndex);
   }
 
   Future<void> stop() async {
+    // Bump the generation first: an in-flight load or append must notice and
+    // stop touching the queue. The backend work below waits for the load
+    // chain, so the two cannot interleave — otherwise the load re-opened
+    // its playlist after the stop and the queue came back.
     _queueEpoch++;
+    final pending = _loadChain;
+    if (pending != null) {
+      await pending.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {},
+      );
+    }
     state = state.copyWith(
       tracks: [],
       currentIndex: 0,

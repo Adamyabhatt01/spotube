@@ -60,10 +60,12 @@ class LocalLibraryPage extends HookConsumerWidget {
     currentTrack ??= tracks.first;
     final isPlaylistPlaying = playlist.containsTracks(tracks);
     if (!isPlaylistPlaying) {
-      var indexWhere = tracks.indexWhere((s) => s.id == currentTrack?.id);
+      // `startAt` resolves the tapped row by identity, after the blacklist
+      // filter and the URI dedupe; a positional index was off by one
+      // whenever an earlier row was filtered out.
       await playback.load(
         tracks,
-        initialIndex: indexWhere,
+        startAt: currentTrack,
         autoPlay: true,
       );
     } else if (isPlaylistPlaying &&

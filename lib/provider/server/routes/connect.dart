@@ -270,11 +270,33 @@ class ServerConnectRoutes {
               );
 
               event.onLoad((event) async {
-                await audioPlayerNotifier.load(
-                  event.data.tracks.cast<SpotubeFullTrackObject>().toList(),
+                final tracks =
+                    event.data.tracks.cast<SpotubeFullTrackObject>().toList();
+                // The sender's index was computed against the list it sent;
+                // the host filters that list (blacklist, duplicate URIs)
+                // before it starts, so a positional index can point at a
+                // different song than the one the sender tapped. The id is
+                // resolved against the host's filtered queue, which is the
+                // only side that knows the filtered order. An older sender
+                // sends no id, and the positional index stays the fallback.
+                final startAtId = event.data.startAtId;
+                final startAt = startAtId == null
+                    ? null
+                    : tracks
+                        .where((track) => track.id == startAtId)
+                        .firstOrNull;
+
+                final committed = await audioPlayerNotifier.load(
+                  tracks,
                   autoPlay: true,
                   initialIndex: event.data.initialIndex ?? 0,
+                  startAt: startAt,
                 );
+                // A no-op load (the sender's row was filtered out, or the
+                // queue was replaced meanwhile) leaves the host's queue
+                // alone: appending the collection to it would mix two
+                // collections in one queue.
+                if (!committed) return;
 
                 if (event.data.collectionId == null) return;
                 audioPlayerNotifier.addCollection(event.data.collectionId!);
@@ -343,8 +365,7 @@ class ServerConnectRoutes {
               });
             } catch (e, stackTrace) {
               AppLogger.reportError(e, stackTrace);
-              connectionResources
-                  .addEvent(WebSocketErrorEvent(e.toString()));
+              connectionResources.addEvent(WebSocketErrorEvent(e.toString()));
             }
           },
           // Socket lifecycle: disconnect or wire error releases every

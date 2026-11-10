@@ -126,7 +126,11 @@ class TrackOptionsActions {
     await playback.addTracks(
       tracks.toList()
         ..removeWhere((e) {
-          final isDuplicate = playlist.tracks.any((t) => t.id == e.id);
+          // The queue is re-read here: the snapshot taken before the radio
+          // fetch is stale by then, and a stale snapshot lets a duplicate
+          // into the queue.
+          final isDuplicate =
+              ref.read(audioPlayerProvider).tracks.any((t) => t.id == e.id);
           return e.id == track.id || isDuplicate;
         }),
     );

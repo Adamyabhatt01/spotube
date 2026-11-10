@@ -38,6 +38,15 @@ mixin _$WebSocketLoadEventData {
   List<SpotubeTrackObject> get tracks => throw _privateConstructorUsedError;
   Object? get collection => throw _privateConstructorUsedError;
   int? get initialIndex => throw _privateConstructorUsedError;
+
+  /// Id of the row the sender wants to start on.
+  ///
+  /// The host filters the list (blacklist, duplicate URIs) before it
+  /// resolves the start row, so a positional [initialIndex] can point at a
+  /// different song than the one the sender tapped. The id is resolved
+  /// against the filtered queue on the host, which is the only side that
+  /// knows the filtered order.
+  String? get startAtId => throw _privateConstructorUsedError;
   @optionalTypeArgs
   TResult when<TResult extends Object?>({
     required TResult Function(
@@ -45,14 +54,16 @@ mixin _$WebSocketLoadEventData {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         playlist,
     required TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         album,
   }) =>
       throw _privateConstructorUsedError;
@@ -63,14 +74,16 @@ mixin _$WebSocketLoadEventData {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult? Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
   }) =>
       throw _privateConstructorUsedError;
@@ -81,14 +94,16 @@ mixin _$WebSocketLoadEventData {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
     required TResult orElse(),
   }) =>
@@ -133,7 +148,8 @@ abstract class $WebSocketLoadEventDataCopyWith<$Res> {
       {@Assert("tracks is List<SpotubeFullTrackObject>",
           "tracks must be a list of SpotubeFullTrackObject")
       List<SpotubeTrackObject> tracks,
-      int? initialIndex});
+      int? initialIndex,
+      String? startAtId});
 }
 
 /// @nodoc
@@ -154,6 +170,7 @@ class _$WebSocketLoadEventDataCopyWithImpl<$Res,
   $Res call({
     Object? tracks = null,
     Object? initialIndex = freezed,
+    Object? startAtId = freezed,
   }) {
     return _then(_value.copyWith(
       tracks: null == tracks
@@ -164,6 +181,10 @@ class _$WebSocketLoadEventDataCopyWithImpl<$Res,
           ? _value.initialIndex
           : initialIndex // ignore: cast_nullable_to_non_nullable
               as int?,
+      startAtId: freezed == startAtId
+          ? _value.startAtId
+          : startAtId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ) as $Val);
   }
 }
@@ -182,7 +203,8 @@ abstract class _$$WebSocketLoadEventDataPlaylistImplCopyWith<$Res>
           "tracks must be a list of SpotubeFullTrackObject")
       List<SpotubeTrackObject> tracks,
       SpotubeSimplePlaylistObject? collection,
-      int? initialIndex});
+      int? initialIndex,
+      String? startAtId});
 
   $SpotubeSimplePlaylistObjectCopyWith<$Res>? get collection;
 }
@@ -205,6 +227,7 @@ class __$$WebSocketLoadEventDataPlaylistImplCopyWithImpl<$Res>
     Object? tracks = null,
     Object? collection = freezed,
     Object? initialIndex = freezed,
+    Object? startAtId = freezed,
   }) {
     return _then(_$WebSocketLoadEventDataPlaylistImpl(
       tracks: null == tracks
@@ -219,6 +242,10 @@ class __$$WebSocketLoadEventDataPlaylistImplCopyWithImpl<$Res>
           ? _value.initialIndex
           : initialIndex // ignore: cast_nullable_to_non_nullable
               as int?,
+      startAtId: freezed == startAtId
+          ? _value.startAtId
+          : startAtId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 
@@ -248,6 +275,7 @@ class _$WebSocketLoadEventDataPlaylistImpl
       required final List<SpotubeTrackObject> tracks,
       this.collection,
       this.initialIndex,
+      this.startAtId,
       final String? $type})
       : _tracks = tracks,
         $type = $type ?? 'playlist',
@@ -272,12 +300,22 @@ class _$WebSocketLoadEventDataPlaylistImpl
   @override
   final int? initialIndex;
 
+  /// Id of the row the sender wants to start on.
+  ///
+  /// The host filters the list (blacklist, duplicate URIs) before it
+  /// resolves the start row, so a positional [initialIndex] can point at a
+  /// different song than the one the sender tapped. The id is resolved
+  /// against the filtered queue on the host, which is the only side that
+  /// knows the filtered order.
+  @override
+  final String? startAtId;
+
   @JsonKey(name: 'runtimeType')
   final String $type;
 
   @override
   String toString() {
-    return 'WebSocketLoadEventData.playlist(tracks: $tracks, collection: $collection, initialIndex: $initialIndex)';
+    return 'WebSocketLoadEventData.playlist(tracks: $tracks, collection: $collection, initialIndex: $initialIndex, startAtId: $startAtId)';
   }
 
   @override
@@ -289,13 +327,19 @@ class _$WebSocketLoadEventDataPlaylistImpl
             (identical(other.collection, collection) ||
                 other.collection == collection) &&
             (identical(other.initialIndex, initialIndex) ||
-                other.initialIndex == initialIndex));
+                other.initialIndex == initialIndex) &&
+            (identical(other.startAtId, startAtId) ||
+                other.startAtId == startAtId));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType,
-      const DeepCollectionEquality().hash(_tracks), collection, initialIndex);
+  int get hashCode => Object.hash(
+      runtimeType,
+      const DeepCollectionEquality().hash(_tracks),
+      collection,
+      initialIndex,
+      startAtId);
 
   /// Create a copy of WebSocketLoadEventData
   /// with the given fields replaced by the non-null parameter values.
@@ -315,17 +359,19 @@ class _$WebSocketLoadEventDataPlaylistImpl
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         playlist,
     required TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         album,
   }) {
-    return playlist(tracks, collection, initialIndex);
+    return playlist(tracks, collection, initialIndex, startAtId);
   }
 
   @override
@@ -336,17 +382,19 @@ class _$WebSocketLoadEventDataPlaylistImpl
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult? Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
   }) {
-    return playlist?.call(tracks, collection, initialIndex);
+    return playlist?.call(tracks, collection, initialIndex, startAtId);
   }
 
   @override
@@ -357,19 +405,21 @@ class _$WebSocketLoadEventDataPlaylistImpl
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
     required TResult orElse(),
   }) {
     if (playlist != null) {
-      return playlist(tracks, collection, initialIndex);
+      return playlist(tracks, collection, initialIndex, startAtId);
     }
     return orElse();
   }
@@ -419,7 +469,8 @@ abstract class WebSocketLoadEventDataPlaylist extends WebSocketLoadEventData {
           "tracks must be a list of SpotubeFullTrackObject")
       required final List<SpotubeTrackObject> tracks,
       final SpotubeSimplePlaylistObject? collection,
-      final int? initialIndex}) = _$WebSocketLoadEventDataPlaylistImpl;
+      final int? initialIndex,
+      final String? startAtId}) = _$WebSocketLoadEventDataPlaylistImpl;
   WebSocketLoadEventDataPlaylist._() : super._();
 
   factory WebSocketLoadEventDataPlaylist.fromJson(Map<String, dynamic> json) =
@@ -433,6 +484,16 @@ abstract class WebSocketLoadEventDataPlaylist extends WebSocketLoadEventData {
   SpotubeSimplePlaylistObject? get collection;
   @override
   int? get initialIndex;
+
+  /// Id of the row the sender wants to start on.
+  ///
+  /// The host filters the list (blacklist, duplicate URIs) before it
+  /// resolves the start row, so a positional [initialIndex] can point at a
+  /// different song than the one the sender tapped. The id is resolved
+  /// against the filtered queue on the host, which is the only side that
+  /// knows the filtered order.
+  @override
+  String? get startAtId;
 
   /// Create a copy of WebSocketLoadEventData
   /// with the given fields replaced by the non-null parameter values.
@@ -457,7 +518,8 @@ abstract class _$$WebSocketLoadEventDataAlbumImplCopyWith<$Res>
           "tracks must be a list of SpotubeFullTrackObject")
       List<SpotubeTrackObject> tracks,
       SpotubeSimpleAlbumObject? collection,
-      int? initialIndex});
+      int? initialIndex,
+      String? startAtId});
 
   $SpotubeSimpleAlbumObjectCopyWith<$Res>? get collection;
 }
@@ -480,6 +542,7 @@ class __$$WebSocketLoadEventDataAlbumImplCopyWithImpl<$Res>
     Object? tracks = null,
     Object? collection = freezed,
     Object? initialIndex = freezed,
+    Object? startAtId = freezed,
   }) {
     return _then(_$WebSocketLoadEventDataAlbumImpl(
       tracks: null == tracks
@@ -494,6 +557,10 @@ class __$$WebSocketLoadEventDataAlbumImplCopyWithImpl<$Res>
           ? _value.initialIndex
           : initialIndex // ignore: cast_nullable_to_non_nullable
               as int?,
+      startAtId: freezed == startAtId
+          ? _value.startAtId
+          : startAtId // ignore: cast_nullable_to_non_nullable
+              as String?,
     ));
   }
 
@@ -521,6 +588,7 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
       required final List<SpotubeTrackObject> tracks,
       this.collection,
       this.initialIndex,
+      this.startAtId,
       final String? $type})
       : _tracks = tracks,
         $type = $type ?? 'album',
@@ -545,12 +613,16 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
   @override
   final int? initialIndex;
 
+  /// See [WebSocketLoadEventData.playlist]'s `startAtId`.
+  @override
+  final String? startAtId;
+
   @JsonKey(name: 'runtimeType')
   final String $type;
 
   @override
   String toString() {
-    return 'WebSocketLoadEventData.album(tracks: $tracks, collection: $collection, initialIndex: $initialIndex)';
+    return 'WebSocketLoadEventData.album(tracks: $tracks, collection: $collection, initialIndex: $initialIndex, startAtId: $startAtId)';
   }
 
   @override
@@ -562,13 +634,19 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
             (identical(other.collection, collection) ||
                 other.collection == collection) &&
             (identical(other.initialIndex, initialIndex) ||
-                other.initialIndex == initialIndex));
+                other.initialIndex == initialIndex) &&
+            (identical(other.startAtId, startAtId) ||
+                other.startAtId == startAtId));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType,
-      const DeepCollectionEquality().hash(_tracks), collection, initialIndex);
+  int get hashCode => Object.hash(
+      runtimeType,
+      const DeepCollectionEquality().hash(_tracks),
+      collection,
+      initialIndex,
+      startAtId);
 
   /// Create a copy of WebSocketLoadEventData
   /// with the given fields replaced by the non-null parameter values.
@@ -587,17 +665,19 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         playlist,
     required TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)
+            int? initialIndex,
+            String? startAtId)
         album,
   }) {
-    return album(tracks, collection, initialIndex);
+    return album(tracks, collection, initialIndex, startAtId);
   }
 
   @override
@@ -608,17 +688,19 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult? Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
   }) {
-    return album?.call(tracks, collection, initialIndex);
+    return album?.call(tracks, collection, initialIndex, startAtId);
   }
 
   @override
@@ -629,19 +711,21 @@ class _$WebSocketLoadEventDataAlbumImpl extends WebSocketLoadEventDataAlbum {
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimplePlaylistObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         playlist,
     TResult Function(
             @Assert("tracks is List<SpotubeFullTrackObject>",
                 "tracks must be a list of SpotubeFullTrackObject")
             List<SpotubeTrackObject> tracks,
             SpotubeSimpleAlbumObject? collection,
-            int? initialIndex)?
+            int? initialIndex,
+            String? startAtId)?
         album,
     required TResult orElse(),
   }) {
     if (album != null) {
-      return album(tracks, collection, initialIndex);
+      return album(tracks, collection, initialIndex, startAtId);
     }
     return orElse();
   }
@@ -691,7 +775,8 @@ abstract class WebSocketLoadEventDataAlbum extends WebSocketLoadEventData {
           "tracks must be a list of SpotubeFullTrackObject")
       required final List<SpotubeTrackObject> tracks,
       final SpotubeSimpleAlbumObject? collection,
-      final int? initialIndex}) = _$WebSocketLoadEventDataAlbumImpl;
+      final int? initialIndex,
+      final String? startAtId}) = _$WebSocketLoadEventDataAlbumImpl;
   WebSocketLoadEventDataAlbum._() : super._();
 
   factory WebSocketLoadEventDataAlbum.fromJson(Map<String, dynamic> json) =
@@ -705,6 +790,10 @@ abstract class WebSocketLoadEventDataAlbum extends WebSocketLoadEventData {
   SpotubeSimpleAlbumObject? get collection;
   @override
   int? get initialIndex;
+
+  /// See [WebSocketLoadEventData.playlist]'s `startAtId`.
+  @override
+  String? get startAtId;
 
   /// Create a copy of WebSocketLoadEventData
   /// with the given fields replaced by the non-null parameter values.

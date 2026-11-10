@@ -178,7 +178,13 @@ UsePlaylistPlay usePlaylistPlay(
           ),
         );
       } else {
-        await playlistNotifier.load(fetchedInitialTracks, autoPlay: true);
+        // A no-op load leaves the previous queue in place; the playlist's
+        // tail must not be appended to it.
+        final committed = await playlistNotifier.load(
+          fetchedInitialTracks,
+          autoPlay: true,
+        );
+        if (!committed) return;
         playlistNotifier.addCollection(playlist.id);
         historyNotifier.addPlaylists([playlist]);
 

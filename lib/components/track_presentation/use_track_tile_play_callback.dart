@@ -68,11 +68,13 @@ Future<void> Function(SpotubeTrackObject track) useTrackTilePlayCallback(
                   tracks: tracksToLoad,
                   collection: options.collection as SpotubeSimpleAlbumObject,
                   initialIndex: initialIndex,
+                  startAtId: track.id,
                 )
               : WebSocketLoadEventData.playlist(
                   tracks: tracksToLoad,
                   collection: options.collection as SpotubeSimplePlaylistObject,
                   initialIndex: initialIndex,
+                  startAtId: track.id,
                 ),
         );
       }
@@ -103,11 +105,17 @@ Future<void> Function(SpotubeTrackObject track) useTrackTilePlayCallback(
               ? initialTracks
               : <SpotubeTrackObject>[...initialTracks, track];
 
-      await playlistNotifier.load(
+      // `load` reports whether it replaced the queue. A no-op load (every
+      // track filtered out, or the tapped row itself blacklisted) leaves the
+      // previous queue playing — and appending the collection's tail to it
+      // would glue the rest of that collection onto whatever was playing.
+      final committed = await playlistNotifier.load(
         tracksToLoad,
         startAt: track,
         autoPlay: true,
       );
+      if (!committed) return;
+
       playlistNotifier.addCollection(options.collectionId);
       if (options.collection is SpotubeSimpleAlbumObject) {
         historyNotifier
