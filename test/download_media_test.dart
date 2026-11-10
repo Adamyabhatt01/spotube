@@ -279,7 +279,53 @@ void main() {
       );
     });
 
-    test('fresh tombstone/garbage → negativeHit (no re-search)', () {
+    test('fresh tombstone → negativeHit for the same engine order', () {
+      final now = DateTime(2026, 1, 1, 12);
+      expect(
+        classifyCachedSourceMatch(
+          sourceInfo: encodeSourceMatchMiss('newPipe>youtubeExplode'),
+          createdAt: now.subtract(const Duration(minutes: 5)),
+          now: now,
+          engineOrder: 'newPipe>youtubeExplode',
+        ),
+        SourceMatchCacheDecision.negativeHit,
+        reason: 'the same engine order must negative-hit while fresh',
+      );
+    });
+
+    test('a tombstone from another engine order → refresh', () {
+      // The cached "not found" answers the engine order that produced it.
+      // A different order (the user changed the engine or its priority) has
+      // not tried yet, so it must search instead of inheriting the answer.
+      final now = DateTime(2026, 1, 1, 12);
+      expect(
+        classifyCachedSourceMatch(
+          sourceInfo: encodeSourceMatchMiss('newPipe>youtubeExplode'),
+          createdAt: now.subtract(const Duration(minutes: 5)),
+          now: now,
+          engineOrder: 'youtubeExplode>newPipe',
+        ),
+        SourceMatchCacheDecision.refresh,
+      );
+    });
+
+    test('an unstamped tombstone → refresh (it cannot be attributed)', () {
+      final now = DateTime(2026, 1, 1, 12);
+      expect(
+        classifyCachedSourceMatch(
+          sourceInfo: encodeSourceMatchMiss(''),
+          createdAt: now.subtract(const Duration(minutes: 5)),
+          now: now,
+          engineOrder: 'newPipe',
+        ),
+        SourceMatchCacheDecision.refresh,
+      );
+    });
+
+    test('garbage/legacy rows → refresh (never a silent lockout)', () {
+      // A row that is neither a match nor a tombstone used to be read as
+      // "not found", which locked the track out of playback for the whole
+      // TTL. An unreadable row must re-search.
       final now = DateTime(2026, 1, 1, 12);
       for (final info in ['{}', 'not json', '{"info": 42}']) {
         expect(
@@ -287,9 +333,10 @@ void main() {
             sourceInfo: info,
             createdAt: now.subtract(const Duration(minutes: 5)),
             now: now,
+            engineOrder: 'newPipe',
           ),
-          SourceMatchCacheDecision.negativeHit,
-          reason: '$info must negative-hit while fresh',
+          SourceMatchCacheDecision.refresh,
+          reason: '$info must re-search',
         );
       }
     });

@@ -140,6 +140,15 @@ class SourceResolver {
     return _orderedEngineModes().map(_buildEngine).toList();
   }
 
+  /// The engine order the cascade walks, as a stable signature.
+  ///
+  /// The negative source-match cache is stamped with it: a cached "this
+  /// track has no source" only describes the engine order that produced it,
+  /// so any change to the engine set or to its order invalidates the
+  /// answer instead of letting it suppress the newly selected engine.
+  String get engineOrderSignature =>
+      _orderedEngineModes().map((mode) => mode.label).join('>');
+
   YouTubeEngine _buildEngine(YoutubeClientEngine mode) {
     return switch (mode) {
       YoutubeClientEngine.newPipe => NewPipeEngine(),

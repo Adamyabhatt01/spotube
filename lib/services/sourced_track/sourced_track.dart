@@ -167,41 +167,83 @@ enum SourceMatchCacheDecision {
   /// Fresh, deserializable row: use without searching.
   hit,
 
-  /// Stale row (or stale tombstone): delete and re-search.
+  /// Stale row (or a row that cannot be attributed to this engine order):
+  /// delete and re-search.
   refresh,
 
-  /// Fresh but undeserializable row: a previous search found nothing, so
-  /// fail without spending another search (negative cache).
+  /// Fresh tombstone written by this same engine order: the search already
+  /// found nothing, so fail without spending another search (negative cache).
   negativeHit,
 }
+
+/// Marker that identifies a `source_match` row as a negative-cache tombstone
+/// ("the cascade found nothing for this track").
+///
+/// Deliberately not a word that can occur in a serialized match: the marker
+/// is also used to find tombstone rows in SQL, where a plain substring match
+/// on a common word would delete real cache rows.
+const sourceMatchMissMarker = 'spotubeSourceMiss';
+
+/// Encodes a negative-cache tombstone for the engine order that produced it.
+String encodeSourceMatchMiss(String engineOrder) => jsonEncode({
+      sourceMatchMissMarker: true,
+      'engines': engineOrder,
+    });
 
 SourceMatchCacheDecision classifyCachedSourceMatch({
   required String sourceInfo,
   required DateTime createdAt,
+  String? engineOrder,
   DateTime? now,
 }) {
   final expired =
       (now ?? DateTime.now()).difference(createdAt) > kSourceMatchCacheTtl;
-  var readable = false;
+
+  Object? decoded;
   try {
-    final decoded = jsonDecode(sourceInfo);
-    if (decoded is Map<String, dynamic>) {
-      SpotubeAudioSourceMatchObject.fromJson(
-        Map<String, dynamic>.from(decoded),
-      );
-      readable = true;
-    }
+    decoded = jsonDecode(sourceInfo);
   } catch (_) {
-    readable = false;
+    decoded = null;
   }
-  if (readable) {
-    return expired
-        ? SourceMatchCacheDecision.refresh
-        : SourceMatchCacheDecision.hit;
+
+  if (decoded is! Map) {
+    // Not a JSON object: the row cannot describe a match, and it cannot be
+    // read as a tombstone either. Re-searching is the only safe answer.
+    return SourceMatchCacheDecision.refresh;
   }
+
+  final map = Map<String, dynamic>.from(decoded);
+
+  if (map[sourceMatchMissMarker] == true) {
+    // A tombstone: "the cascade found nothing for this track".
+    if (expired) return SourceMatchCacheDecision.refresh;
+    final stamp = map['engines'];
+    if (stamp is! String || stamp.isEmpty) {
+      // A tombstone written before the stamp existed cannot be attributed to
+      // an engine order, so it must not suppress this one.
+      return SourceMatchCacheDecision.refresh;
+    }
+    if (engineOrder != null && engineOrder != stamp) {
+      // Another engine order answered "not found"; this one has not tried
+      // yet, so the answer does not apply to it.
+      return SourceMatchCacheDecision.refresh;
+    }
+    return SourceMatchCacheDecision.negativeHit;
+  }
+
+  try {
+    SpotubeAudioSourceMatchObject.fromJson(map);
+  } catch (_) {
+    // Neither a match nor a tombstone (a legacy tombstone written as '{}',
+    // a truncated payload): unreadable, so it cannot be trusted to mean
+    // "not found". Treating it as a miss locked the track out of playback
+    // for the whole TTL; re-searching is the safe answer.
+    return SourceMatchCacheDecision.refresh;
+  }
+
   return expired
       ? SourceMatchCacheDecision.refresh
-      : SourceMatchCacheDecision.negativeHit;
+      : SourceMatchCacheDecision.hit;
 }
 
 class SourcedTrack extends BasicSourcedTrack {
@@ -235,6 +277,10 @@ class SourcedTrack extends BasicSourcedTrack {
 
     final database = deps.database;
     final resolver = SourceResolver(deps);
+    // The engine order this attempt walks. A cached "no source" answer is
+    // stamped with it, so it can only ever suppress the very order that
+    // produced it.
+    final engineOrder = resolver.engineOrderSignature;
     final (cachedRows, candidateKey) = await (
       (database.select(database.sourceMatchTable)
             ..where((s) =>
@@ -254,18 +300,26 @@ class SourcedTrack extends BasicSourcedTrack {
       switch (classifyCachedSourceMatch(
         sourceInfo: cachedSource.sourceInfo,
         createdAt: cachedSource.createdAt,
+        engineOrder: engineOrder,
       )) {
         case SourceMatchCacheDecision.hit:
           break;
         case SourceMatchCacheDecision.refresh:
-          // Stale identity (or stale tombstone): drop and re-search below.
+          // Stale identity, an unreadable row, or a miss recorded by a
+          // different engine order: drop it and re-search below.
           await (database.sourceMatchTable.delete()
                 ..where((s) => s.id.equals(cachedSource!.id)))
               .go();
           cachedSource = null;
         case SourceMatchCacheDecision.negativeHit:
-          // A recent search already found nothing: fail without
-          // spending another search.
+          // This same engine order already searched and found nothing: fail
+          // without spending another search. Logged, because "it failed
+          // without trying" is otherwise indistinguishable from a broken
+          // source.
+          AppLogger.logEvent(
+            '[source] negative cache hit: track=${query.id} '
+            'plugin=${audioSourceConfig.slug} engines=$engineOrder',
+          );
           throw TrackNotFoundError(query);
       }
     }
@@ -308,11 +362,14 @@ class SourcedTrack extends BasicSourcedTrack {
           }
           // Every engine answered "no such track": remember the miss so
           // near-future resolutions fail fast instead of re-searching.
+          // The stamp is the engine order that produced it — a different
+          // order (the user changed the engine or its priority) must get a
+          // fresh attempt, not this answer.
           // Expires via the same TTL.
           await database.into(database.sourceMatchTable).insert(
                 SourceMatchTableCompanion.insert(
                   trackId: query.id,
-                  sourceInfo: const Value('{}'),
+                  sourceInfo: Value(encodeSourceMatchMiss(engineOrder)),
                   sourceType: audioSourceConfig.slug,
                 ),
               );

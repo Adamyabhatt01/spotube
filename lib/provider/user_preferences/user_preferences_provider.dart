@@ -14,6 +14,7 @@ import 'package:spotube/models/metadata/market.dart';
 import 'package:spotube/provider/database/database.dart';
 import 'package:spotube/services/logger/logger.dart';
 import 'package:spotube/services/music_cache_policy.dart';
+import 'package:spotube/services/sourced_track/source_match_cache.dart';
 import 'package:spotube/services/vpn/vpn_mode.dart';
 import 'package:spotube/utils/perf_counters.dart';
 import 'package:spotube/utils/platform.dart';
@@ -291,10 +292,30 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
 
   void setYoutubeClientEngine(YoutubeClientEngine engine) {
     setData(PreferencesTableCompanion(youtubeClientEngine: Value(engine)));
+    _invalidateSourceMatchMisses();
   }
 
   void setSourcePriority(List<String> priority) {
     setData(PreferencesTableCompanion(sourcePriority: Value(priority)));
+    _invalidateSourceMatchMisses();
+  }
+
+  /// Drops the negative source-match cache after an engine-configuration
+  /// change.
+  ///
+  /// A cached "this track has no source" only describes the engine order
+  /// that produced it. Leaving the rows in place made a freshly selected
+  /// engine fail without ever searching — the track looked unplayable for
+  /// the whole cache TTL.
+  void _invalidateSourceMatchMisses() {
+    unawaited(
+      clearSourceMatchMissCache(ref.read(databaseProvider)).catchError(
+        (Object error, StackTrace stack) {
+          AppLogger.reportError(error, stack);
+          return 0;
+        },
+      ),
+    );
   }
 
   void setSidebarLibraryOrder(List<String> order) {
