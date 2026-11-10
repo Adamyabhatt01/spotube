@@ -79,6 +79,13 @@ Future<void> Function(SpotubeTrackObject track) useTrackTilePlayCallback(
         );
       }
     } else {
+      // Picking a song cancels the shuffle. The shuffle was applied to the
+      // queue, and mpv's shuffle also decides where later entries land — so
+      // a shuffle that survives the pick means the queue plays in an order
+      // the user did not ask for, and the row they tapped is not necessarily
+      // the row that plays.
+      await playlistNotifier.cancelShuffle();
+
       // Read fresh queue state at tap time instead of watching it.
       final queueTracks = ref.read(audioPlayerProvider.select((s) => s.tracks));
       // Membership, not collection membership: a collection can be listed as

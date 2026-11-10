@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/services.dart';
@@ -185,7 +186,7 @@ Future<void> _setShuffle(
   final current = ref.read(audioPlayerProvider).shuffled;
   final raw = args['value'] ?? args['shuffle'];
   final target = raw is bool ? raw : !current;
-  await ref.read(audioPlayerPortProvider).setShuffle(target);
+  await ref.read(audioPlayerProvider.notifier).setShuffle(target);
 }
 
 Future<void> _setLoopMode(
@@ -334,17 +335,22 @@ Future<void> _playCollection(
   if (tracks.isEmpty) return;
 
   // A collection header's shuffle button is "play this collection, shuffled",
-  // not just "toggle shuffle". Setting the mode before the load keeps the
-  // first track random instead of always starting at index 0.
-  if (args['shuffle'] == true) {
-    await ref.read(audioPlayerPortProvider).setShuffle(true);
-  }
+  // not just "toggle shuffle": the queue starts on a random track instead of
+  // the first one.
+  final shuffle = args['shuffle'] == true;
 
   await ref.read(audioPlayerProvider.notifier).load(
         tracks,
-        initialIndex: 0,
+        initialIndex: shuffle ? Random().nextInt(tracks.length) : 0,
         autoPlay: true,
       );
+
+  // The mode is set *after* the load: a queue replacement starts unshuffled
+  // (the shuffle belongs to the queue it was applied to), so setting it
+  // before would be cancelled by the load.
+  if (shuffle) {
+    await ref.read(audioPlayerProvider.notifier).setShuffle(true);
+  }
 }
 
 void _openItem(BuildContext context, Map<String, dynamic> args) {

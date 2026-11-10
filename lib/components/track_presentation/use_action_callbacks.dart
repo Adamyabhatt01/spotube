@@ -108,7 +108,9 @@ UseActionCallbacks useActionCallbacks(WidgetRef ref) {
           initialIndex: Random().nextInt(initialTracks.length),
         );
         if (!committed) return;
-        await player.setShuffle(true);
+        // After the load: a queue replacement starts unshuffled, so a shuffle
+        // set before it would be cancelled by the load itself.
+        await playlistNotifier.setShuffle(true);
         playlistNotifier.addCollection(options.collectionId);
         if (options.collection is SpotubeSimpleAlbumObject) {
           historyNotifier

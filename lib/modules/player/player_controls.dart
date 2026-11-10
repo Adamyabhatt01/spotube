@@ -97,11 +97,9 @@ class PlayerControls extends HookConsumerWidget {
                         onPressed: isResolvingActiveTrack
                             ? null
                             : () {
-                                if (shuffled) {
-                                  ref.read(audioPlayerPortProvider).setShuffle(false);
-                                } else {
-                                  ref.read(audioPlayerPortProvider).setShuffle(true);
-                                }
+                                ref
+                                    .read(audioPlayerProvider.notifier)
+                                    .setShuffle(!shuffled);
                               },
                       ),
                     );

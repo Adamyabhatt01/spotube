@@ -59,6 +59,35 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     }
   }
 
+  /// Turns the shuffle on or off.
+  ///
+  /// The mode is applied to the player and mirrored into the state, so the
+  /// button reflects it immediately instead of waiting for the player's
+  /// shuffle stream.
+  Future<void> setShuffle(bool value) async {
+    if (value) {
+      await _player.setShuffle(true);
+      state = state.copyWith(shuffled: true);
+      return;
+    }
+    await cancelShuffle();
+  }
+
+  /// Turns the shuffle off.
+  ///
+  /// The shuffle belongs to the queue it was applied to: mpv's shuffle also
+  /// decides where later entries land, so a queue that inherits it does not
+  /// play in the order the app published, and the song the user picked is
+  /// not the song that plays.
+  Future<void> cancelShuffle() async {
+    // The app's mirror of the player's shuffle flag is the guard: the player
+    // is only touched when there is a shuffle to cancel, so a queue
+    // replacement never reaches for a backend it does not need.
+    if (!state.shuffled) return;
+    await _player.setShuffle(false);
+    state = state.copyWith(shuffled: false);
+  }
+
   /// Removes every queued track the blacklist now covers.
   ///
   /// The blacklist used to be read only when the queue was built: a row
@@ -210,6 +239,11 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// and clamped, so a track ending mid-bulk cannot leave a stale index.
   Future<void> _persistQueueState() async {
     final database = ref.read(databaseProvider);
+    // The backend's playlist event is dropped while a bulk mutation runs
+    // (see [_bulkMutationDepth]), so the order the backend ended up with has
+    // to be read back here: mpv decides where an appended entry lands, and
+    // that is not always the end the app published it at.
+    _resyncQueueOrder();
     final nativeIndex = backendCurrentIndex;
     final clamped = state.tracks.isEmpty
         ? 0
@@ -470,20 +504,28 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     PerfCounters.note('queue.playlistEvent');
     if (!isSameQueue) PerfCounters.note('queue.playlistDecode');
 
-    // A shuffle/unshuffle event is the same queue permuted: rebuilding
-    // `tracks` by re-running `fromJson` on every bare media re-parsed the
-    // whole queue (thousands of parses) for what is a reorder. Matching by
-    // uri against the last synced list recovers the new order from the
-    // already-parsed objects; any other membership falls through to the
-    // decode path below.
-    final permuted =
-        isSameQueue ? null : _permutedQueue(state.tracks, playlist.medias);
-    if (permuted != null) PerfCounters.note('queue.shufflePermute');
-
-    final nextTracks = isSameQueue
-        ? state.tracks
-        : permuted ??
-            playlist.medias.map((e) => SpotubeMedia.media(e).track).toList();
+    // The backend's order is the truth: the app's queue is re-derived from
+    // it by URI (see [_tracksForBackend]). The old fast path indexed the
+    // app's tracks with positions taken from the *last synced media list* —
+    // two lists that only share an order while nothing has reordered the
+    // playlist. A shuffle, or an append mpv placed elsewhere, breaks that,
+    // and every row then stands for the wrong song: the title and the album
+    // art (both read from `activeTrack`) stop matching the audio.
+    final nextTracks =
+        isSameQueue ? state.tracks : (_tracksForBackend(playlist.medias) ??
+            state.tracks);
+    if (!isSameQueue) {
+      PerfCounters.note('queue.shufflePermute');
+      if (!_sameTrackOrder(nextTracks, state.tracks)) {
+        // The backend and the app disagree about the order: log it, because
+        // this is the state a frozen title/art comes from.
+        AppLogger.logEvent(
+          '[queue] backend order differs from the app order: '
+          'backend=${playlist.medias.map((m) => m.uri).toList()} '
+          'app=${state.tracks.map((t) => t.id).toList()}',
+        );
+      }
+    }
     final previousActiveId = state.activeTrack?.id;
     final nextActiveId = nextTracks.isEmpty
         ? null
@@ -511,32 +553,92 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     );
   }
 
-  /// [next] interpreted as a permutation of [_lastSyncedMedias]: returns the
-  /// current tracks reordered to match it, or null when any uri doesn't line
-  /// up one-for-one (then the caller decodes from extras as before).
-  List<SpotubeTrackObject>? _permutedQueue(
-    List<SpotubeTrackObject> tracks,
-    List<Media> next,
-  ) {
-    final synced = _lastSyncedMedias;
-    if (synced == null ||
-        synced.length != next.length ||
-        tracks.length != next.length) {
+  /// The app's queue as the backend holds it: every backend entry mapped
+  /// back to the track it stands for.
+  ///
+  /// The mapping is by URI and never by position. The backend's playlist and
+  /// the app's queue are two separate lists that only share an order while
+  /// nothing has reordered the playlist; a shuffle, or an append mpv placed
+  /// somewhere else, breaks that, and indexing one list with the other's
+  /// positions hands the UI the wrong song for every row.
+  ///
+  /// A URI the app does not know falls back to the media's own extras, and a
+  /// media without extras keeps the track that stood at that position. The
+  /// mapping never throws: a throw here leaves the queue frozen, because
+  /// the index and the order stop following the audio.
+  ///
+  /// Null when a backend entry cannot be named at all — the caller then keeps
+  /// the order it has rather than dropping rows.
+  List<SpotubeTrackObject>? _tracksForBackend(List<Media> medias) {
+    if (medias.isEmpty) return const [];
+
+    // One URI can be in the queue twice (duplicates are allowed), so each
+    // URI keeps its tracks in queue order and the lookup consumes them in
+    // order — the same first-occurrence rule the queue has always used.
+    final byUri = <String, List<SpotubeTrackObject>>{};
+    for (final track in state.tracks) {
+      byUri.putIfAbsent(SpotubeMedia.uriFor(track), () => []).add(track);
+    }
+
+    final previous = state.tracks;
+    final result = <SpotubeTrackObject>[];
+    for (var i = 0; i < medias.length; i++) {
+      final media = medias[i];
+      final pending = byUri[media.uri];
+      SpotubeTrackObject? track;
+      if (pending != null && pending.isNotEmpty) {
+        track = pending.removeAt(0);
+      } else {
+        track = _trackFromExtras(media) ??
+            (i < previous.length ? previous[i] : null);
+      }
+      if (track == null) return null;
+      result.add(track);
+    }
+    return result;
+  }
+
+  /// The track a backend [Media] carries in its extras, or null when it
+  /// carries none (or carries something unreadable).
+  SpotubeTrackObject? _trackFromExtras(Media media) {
+    final extras = media.extras;
+    if (extras == null) return null;
+    try {
+      return SpotubeTrackObject.fromJson(extras);
+    } catch (e, stack) {
+      AppLogger.reportError(e, stack);
       return null;
     }
+  }
 
-    final positions = <String, List<int>>{};
-    for (var i = 0; i < synced.length; i++) {
-      positions.putIfAbsent(synced[i].uri, () => []).add(i);
-    }
+  /// Re-derives the app's queue order from the backend's.
+  ///
+  /// Called after a bulk mutation: the backend's playlist event is dropped
+  /// while the mutation runs, and mpv places an appended entry itself, so
+  /// the order the app published and the order the backend holds can differ.
+  void _resyncQueueOrder() {
+    final backend = backendMedias;
+    // Only a pure reorder is taken over. A backend with a different number of
+    // entries means the two are out of step for another reason (an append in
+    // flight, a queue that was set directly); taking the backend's list then
+    // would drop rows the app still holds.
+    if (backend.isEmpty || backend.length != state.tracks.length) return;
+    final mapped = _tracksForBackend(backend);
+    if (mapped == null) return;
+    if (_sameTrackOrder(mapped, state.tracks)) return;
+    state = state.copyWith(tracks: mapped);
+  }
 
-    final result = List<SpotubeTrackObject?>.filled(next.length, null);
-    for (var j = 0; j < next.length; j++) {
-      final pending = positions[next[j].uri];
-      if (pending == null || pending.isEmpty) return null;
-      result[j] = tracks[pending.removeAt(0)];
+  /// Whether two queues hold the same tracks in the same order.
+  static bool _sameTrackOrder(
+    List<SpotubeTrackObject> a,
+    List<SpotubeTrackObject> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (!identical(a[i], b[i])) return false;
     }
-    return result.cast<SpotubeTrackObject>();
+    return true;
   }
 
   static bool _sameMedias(List<Media>? previous, List<Media> current) {
@@ -1100,6 +1202,12 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       // filter and dedupe above. Clamp before indexing instead of throwing.
       safeInitialIndex = initialIndex.clamp(0, medias.length - 1);
     }
+
+    // A queue replacement starts unshuffled. The shuffle was applied to the
+    // queue that is being replaced, and mpv's shuffle also decides where
+    // later entries land — so a queue that inherits it neither plays in the
+    // published order nor plays the row the user tapped.
+    await cancelShuffle();
 
     // Committed to replacing the queue from here on: invalidate background
     // appends, then let an in-flight one notice the new epoch and stop
