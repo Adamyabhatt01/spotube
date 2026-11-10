@@ -48,6 +48,7 @@ String? get _randomDeviceUserAgent => _deviceClients
       Random().nextInt(_deviceClients.length),
     )
     .payload["context"]["client"]["userAgent"];
+
 /// Signed CDN URLs are host-bound: every fetch must carry the `Host` of the
 /// URL it is requesting, never the primary URL's host.
 @visibleForTesting
@@ -184,9 +185,8 @@ class PlaybackStreamService {
       PerfCounters.note('playback.refreshShared');
       return running;
     }
-    final future = ref
-        .read(sourcedTrackProvider(query).notifier)
-        .refreshStreamingUrl();
+    final future =
+        ref.read(sourcedTrackProvider(query).notifier).refreshStreamingUrl();
     _refreshInFlight[query.id] = future;
     // Both handlers swallow (entry removal is the whole result), so this
     // telemetric future always completes cleanly and can never surface a
@@ -226,8 +226,7 @@ class PlaybackStreamService {
 
     final memo = key == null ? null : _fallbackUrlLists[key];
     if (memo != null &&
-        DateTime.now().difference(memo.computedAt) <=
-            fallbackUrlsReuseWindow) {
+        DateTime.now().difference(memo.computedAt) <= fallbackUrlsReuseWindow) {
       PerfCounters.note('playback.fallbackUrlsReused');
       return memo.urls;
     }
@@ -271,15 +270,15 @@ class PlaybackStreamService {
             .read(sourcedTrackProvider(track.query).notifier)
             .swapWithNextSibling()
             .then((swapped) {
-              final newUrl = swapped.url ?? track.url;
-              if (newUrl == null) {
-                throw StateError(
-                  'No stream URL available for ${track.query.id} '
-                  'after sibling swap',
-                );
-              }
-              return newUrl;
-            });
+          final newUrl = swapped.url ?? track.url;
+          if (newUrl == null) {
+            throw StateError(
+              'No stream URL available for ${track.query.id} '
+              'after sibling swap',
+            );
+          }
+          return newUrl;
+        });
 
     if (isStreamUrlExpired(url)) {
       try {
@@ -307,22 +306,29 @@ class PlaybackStreamService {
   /// the track object is stored — is gone, and a shuffle toggle used to make
   /// this route throw for every track it served.
   Future<SourcedTrack?> sourcedTrackFor(String trackId) async {
-    final track = playlist.tracks
-        .firstWhereOrNull((element) => element.id == trackId);
+    final track =
+        playlist.tracks.firstWhereOrNull((element) => element.id == trackId);
     if (track == null) return null;
     // Local tracks need no sourcing; the unguarded `as` used to turn them
     // into a 500 here (caught at the route handlers). Return null so the
     // caller serves the local file path instead.
     if (track is! SpotubeFullTrackObject) return null;
 
-    final activeSourcedTrack =
-        await ref.read(activeTrackSourcesProvider.future);
+    // Reuse the active track's resolution only when it already has a value:
+    // awaiting `activeTrackSourcesProvider.future` made one failed active
+    // track throw for *every* later `/stream/<id>`, so mpv skipped the
+    // following tracks too. `sourcedTrackProvider` is memoised, so falling
+    // through here does not resolve the active track twice.
+    final active = ref.read(activeTrackSourcesProvider).valueOrNull;
+    if (active != null &&
+        active.track.id == track.id &&
+        active.source != null) {
+      return active.source;
+    }
 
-    return activeSourcedTrack?.track.id == track.id
-        ? activeSourcedTrack?.source
-        : await ref.read(
-            sourcedTrackProvider(track).future,
-          );
+    return await ref.read(
+      sourcedTrackProvider(track).future,
+    );
   }
 
   /// Acquires one VPN lease for a playback upstream fetch, or null when the

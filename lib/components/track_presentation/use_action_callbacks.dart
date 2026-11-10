@@ -20,15 +20,19 @@ import 'package:spotube/services/logger/logger.dart';
 typedef UseActionCallbacks = ({
   /// Whether this collection is in the player's queue.
   bool isActive,
+
   /// Whether the audio is currently sounding.
   ///
   /// Distinct from [isActive]: a collection stays in the queue while
   /// paused, so the play/pause icon has to follow the audio.
   bool isPlaying,
+
   /// Whether starting playback is still being prepared.
   bool isPlayLoading,
+
   /// Whether the shuffle action is still being prepared.
   bool isShuffleLoading,
+
   /// Whether the collection has at least one loaded track.
   ///
   /// Header actions stay disabled until this is true: a tap during the first
@@ -116,6 +120,12 @@ UseActionCallbacks useActionCallbacks(WidgetRef ref) {
           collectionId: options.collectionId,
           alreadyLoaded: initialTracks,
           fetchAll: options.pagination.onFetchAll,
+          readEpoch: () => playlistNotifier.queueEpoch,
+          readQueuedIds: () => ref
+              .read(audioPlayerProvider)
+              .tracks
+              .map((element) => element.id)
+              .toSet(),
         ));
       }
     } catch (e, stack) {
@@ -190,6 +200,12 @@ UseActionCallbacks useActionCallbacks(WidgetRef ref) {
           collectionId: options.collectionId,
           alreadyLoaded: initialTracks,
           fetchAll: options.pagination.onFetchAll,
+          readEpoch: () => playlistNotifier.queueEpoch,
+          readQueuedIds: () => ref
+              .read(audioPlayerProvider)
+              .tracks
+              .map((element) => element.id)
+              .toSet(),
         ));
       }
     } catch (e, stack) {

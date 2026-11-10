@@ -22,12 +22,33 @@ Future<void> appendCollectionTail({
   required String collectionId,
   required List<SpotubeFullTrackObject> alreadyLoaded,
   required Future<List<SpotubeFullTrackObject>> Function() fetchAll,
+  int Function()? readEpoch,
+  Set<String> Function()? readQueuedIds,
 }) async {
+  // Captured before the walk: a queue replacement while the pages are being
+  // fetched must invalidate this tail, even when the same collection id is
+  // reloaded in the meantime.
+  final epoch = readEpoch?.call();
   try {
     final all = await fetchAll();
     if (all.length <= alreadyLoaded.length) return;
     if (!readCollections().contains(collectionId)) return;
-    await appendTail(all.sublist(alreadyLoaded.length));
+    if (epoch != null && readEpoch!() != epoch) return;
+
+    // `load` dedupes by URI, so the queue can never hold the same remote id
+    // twice at load time. The tail is filtered the same way: a row tapped
+    // beyond the on-screen page was appended by the caller, and re-adding it
+    // at its collection position queued the same song twice.
+    final queued = readQueuedIds?.call() ?? const <String>{};
+    final tail = queued.isEmpty
+        ? all.sublist(alreadyLoaded.length)
+        : all
+            .sublist(alreadyLoaded.length)
+            .where((track) => !queued.contains(track.id))
+            .toList();
+    if (tail.isEmpty) return;
+
+    await appendTail(tail);
   } catch (e, stack) {
     AppLogger.reportError(e, stack);
   }

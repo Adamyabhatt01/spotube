@@ -91,6 +91,48 @@ void main() {
       expect(appendCalled, 0);
     });
 
+    test('drops rows already queued ahead of the collection order', () async {
+      final page1 = [track('t1'), track('t2')];
+      final appended = <String>[];
+
+      await appendCollectionTail(
+        appendTail: (chunk) async => appended.addAll(chunk.map((t) => t.id)),
+        readCollections: () => ['col-1'],
+        collectionId: 'col-1',
+        alreadyLoaded: page1,
+        fetchAll: () async => [...page1, track('t3'), track('t4')],
+        // t4 was tapped from a page beyond the initial one, so it is already
+        // in the queue; re-appending it at its collection position would put
+        // the same song in the queue twice.
+        readQueuedIds: () => {'t1', 't2', 't4'},
+      );
+
+      expect(appended, ['t3']);
+    });
+
+    test('drops the tail when the queue epoch changed during the walk',
+        () async {
+      final walk = Completer<List<SpotubeFullTrackObject>>();
+      var epoch = 7;
+      var appendCalled = 0;
+
+      final future = appendCollectionTail(
+        appendTail: (_) async => appendCalled++,
+        readCollections: () => ['col-1'],
+        collectionId: 'col-1',
+        alreadyLoaded: [track('t1')],
+        fetchAll: () => walk.future,
+        readEpoch: () => epoch,
+      );
+
+      // The user tapped another collection while the pages were fetched.
+      epoch = 8;
+      walk.complete([track('t1'), track('t2')]);
+      await future;
+
+      expect(appendCalled, 0);
+    });
+
     test('the tap returns while the walk is still in flight', () async {
       // Models the actual UI contract: the play callback awaits
       // `playlistNotifier.load(page1, autoPlay: true)` and

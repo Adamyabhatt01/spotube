@@ -76,6 +76,9 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
 
   Future<void> removeMediaFromBackend(int index) => _player.removeTrack(index);
 
+  /// Backend seam for seeks; tests replace the native player.
+  Future<void> jumpToBackend(int index) => _player.jumpTo(index);
+
   Future<void> openPlaylistOnBackend(
     List<SpotubeMedia> medias, {
     required int initialIndex,
@@ -125,6 +128,53 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   /// flicker for an N-track bulk op). Bulk methods perform exactly one
   /// final sync via [_persistQueueState].
   int _bulkMutationDepth = 0;
+
+  /// Completes when the last in-flight bulk mutation ends. A jump that
+  /// targets an entry the backend has not been given yet must wait here
+  /// instead of writing an out-of-range `playlist-pos` (mpv clamps that to
+  /// the last entry, so the tap looked dead or played the wrong song).
+  Completer<void>? _bulkIdle;
+
+  /// Set when a queue rebuild was requested while a bulk mutation was
+  /// running. Dropping it left every remote URI on the port that just went
+  /// away, so mpv skipped through the whole queue.
+  bool _rebindPending = false;
+
+  /// Bumped whenever the queue is replaced ([_load], [stop]). A background
+  /// tail append captured under an older epoch must stop instead of
+  /// appending its old collection into the new queue.
+  int _queueEpoch = 0;
+
+  /// The current queue epoch, read by [appendCollectionTail] callers so a
+  /// paginated walk that finishes after a queue replacement drops its tail.
+  int get queueEpoch => _queueEpoch;
+
+  void _beginBulk() => _bulkMutationDepth++;
+
+  void _endBulk() {
+    _bulkMutationDepth--;
+    if (_bulkMutationDepth > 0) return;
+
+    final idle = _bulkIdle;
+    _bulkIdle = null;
+    idle?.complete();
+
+    if (_rebindPending) {
+      _rebindPending = false;
+      unawaited(rebindQueueMedia());
+    }
+  }
+
+  /// Waits (bounded) for in-flight bulk queue mutations to settle.
+  Future<void> _awaitBulkIdle(Duration timeout) async {
+    if (_bulkMutationDepth == 0) return;
+    final idle = _bulkIdle ??= Completer<void>();
+    try {
+      await idle.future.timeout(timeout);
+    } on TimeoutException {
+      // The caller re-checks the backend bounds and falls back.
+    }
+  }
 
   /// Single persistence point for queue/index changes: one Drift
   /// transaction per logical mutation. The index is read back from the
@@ -284,7 +334,12 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   }
 
   Future<void> _rebuildQueueMedia() async {
-    if (_bulkMutationDepth > 0) return;
+    if (_bulkMutationDepth > 0) {
+      // Defer instead of dropping: the port changed, and when the bulk
+      // mutation ends the whole queue still points at the old socket.
+      _rebindPending = true;
+      return;
+    }
     if (state.tracks.isEmpty ||
         state.tracks.every((track) => track is SpotubeLocalTrackObject)) {
       return;
@@ -538,7 +593,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     bool allowDuplicates = false,
   }) async {
     _assertAllowedTracks(tracks);
-    if (state.tracks.length == 1) {
+    if (state.tracks.length <= 1) {
       return addTracks(tracks);
     }
 
@@ -553,22 +608,31 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     if (addableTracks.isEmpty) return;
 
     final previousState = state;
+    // "Play next" means *after the playing entry*, which is also where the
+    // backend inserts. Prepending here made state.tracks and mpv disagree
+    // about every index to the left of the cursor, so every later
+    // jumpToTrack landed on the wrong row.
+    final cursor = max(previousState.currentIndex, 0);
     state = state.copyWith(
-      tracks: [...addableTracks, ...state.tracks],
+      tracks: [
+        ...previousState.tracks.take(cursor + 1),
+        ...addableTracks,
+        ...previousState.tracks.skip(cursor + 1),
+      ],
     );
 
     // Indexes of inserted backend entries, for rollback if a mid-loop
     // insert fails (they are contiguous from insertBase onward, but
     // recording each index keeps the revert straightforward).
     final insertedIndexes = <int>[];
-    _bulkMutationDepth++;
+    _beginBulk();
     try {
       for (int i = 0; i < addableTracks.length; i++) {
         final track = addableTracks.elementAt(i);
         if (track is! SpotubeLocalTrackObject) {
           await _awaitPlaybackServerPort();
         }
-        final insertAt = max(previousState.currentIndex, 0) + i + 1;
+        final insertAt = cursor + i + 1;
 
         await insertMediaIntoBackend(
           SpotubeMedia(track),
@@ -581,7 +645,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       state = previousState;
       rethrow;
     } finally {
-      _bulkMutationDepth--;
+      _endBulk();
     }
 
     await _persistQueueState();
@@ -655,6 +719,12 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     final addableTracks = _blacklist.filter(tracks).toList();
     if (addableTracks.isEmpty) return;
 
+    // A queue replacement (load/stop) bumps the epoch. This tail belongs to
+    // the queue that was current when the append started; appending it into
+    // the replacement put foreign tracks in the backend that `/stream`
+    // could not resolve — mpv then skipped every one of them.
+    final epoch = _queueEpoch;
+
     final previousState = state;
     state = state.copyWith(
       tracks: [...state.tracks, ...addableTracks],
@@ -663,22 +733,44 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // Appends land at the (pre-mutation) tail, growing one slot at a time.
     final baseIndex = previousState.tracks.length;
     final addedIndexes = <int>[];
+    var stale = false;
 
-    _bulkMutationDepth++;
+    _beginBulk();
     try {
       for (final track in addableTracks) {
+        if (_queueEpoch != epoch) {
+          stale = true;
+          break;
+        }
         if (track is! SpotubeLocalTrackObject) {
           await _awaitPlaybackServerPort();
+        }
+        // Re-check after the await: a load can land while the port future
+        // is pending and would otherwise get this entry appended to the new
+        // playlist.
+        if (_queueEpoch != epoch) {
+          stale = true;
+          break;
         }
         await addMediaToBackend(SpotubeMedia(track));
         addedIndexes.add(baseIndex + addedIndexes.length);
       }
     } catch (_) {
       await _rollbackBulkAdditions(addedIndexes);
-      state = previousState;
+      if (_queueEpoch == epoch) state = previousState;
       rethrow;
     } finally {
-      _bulkMutationDepth--;
+      _endBulk();
+    }
+
+    if (stale) {
+      AppLogger.logEvent(
+        '[playback] addTracks: queue replaced mid-append, '
+        'dropped ${addableTracks.length - addedIndexes.length} tail tracks',
+      );
+      // `state` now describes the replacement queue, not ours; the partial
+      // backend appends were replaced by the load's `openPlaylist`.
+      return;
     }
 
     await _persistQueueState();
@@ -733,7 +825,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // so a mid-loop failure can re-insert exactly the same entries.
     final removedFromBackend = <({int index, SpotubeTrackObject track})>[];
 
-    _bulkMutationDepth++;
+    _beginBulk();
     try {
       for (final index in indexesToRemove) {
         await removeMediaFromBackend(index);
@@ -745,7 +837,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       state = previousState;
       rethrow;
     } finally {
-      _bulkMutationDepth--;
+      _endBulk();
     }
 
     await _persistQueueState();
@@ -761,10 +853,59 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
         : a.id == b.id;
   }
 
+  /// The queue-membership predicate: a local track matches a same-path local
+  /// entry or a same-id remote entry; anything else matches by id. Kept equal
+  /// to [AudioPlayerState.listContainsTrack] so "the queue has this row" and
+  /// "jump to this row" can never disagree.
+  bool _sameQueuedTrack(SpotubeTrackObject a, SpotubeTrackObject b) {
+    if (a is SpotubeLocalTrackObject && b is SpotubeLocalTrackObject) {
+      return a.path == b.path;
+    }
+    return a.id == b.id;
+  }
+
+  int _indexOfQueuedTrack(SpotubeTrackObject track) =>
+      state.tracks.indexWhere((entry) => _sameQueuedTrack(entry, track));
+
+  /// Serializes queue replacements: two taps seconds apart used to interleave
+  /// at [_awaitPlaybackServerPort], leaving `state.tracks` describing one
+  /// collection while the backend held another.
+  ///
+  /// Lazily started: chaining the first load onto an eager `Future.value()`
+  /// added a microtask hop that widget tests (which own the fake clock) can
+  /// leave pending forever, so the tap callback awaited a load that never ran.
+  Future<void>? _loadChain;
+
   Future<void> load(
     List<SpotubeTrackObject> tracks, {
     int initialIndex = 0,
     bool autoPlay = false,
+    SpotubeTrackObject? startAt,
+  }) {
+    Future<void> run() => _load(
+          tracks,
+          initialIndex: initialIndex,
+          autoPlay: autoPlay,
+          startAt: startAt,
+        );
+
+    final previous = _loadChain;
+    final result = previous == null ? run() : previous.then((_) => run());
+    _loadChain =
+        result.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return result;
+  }
+
+  /// [startAt] wins over [initialIndex] and is resolved against the
+  /// *filtered* queue by identity, never by the caller's row number: the
+  /// blacklist and URI dedupe above can remove entries, and a positional
+  /// index then starts on the next song — the "tapped song was skipped"
+  /// report.
+  Future<void> _load(
+    List<SpotubeTrackObject> tracks, {
+    required int initialIndex,
+    required bool autoPlay,
+    SpotubeTrackObject? startAt,
   }) async {
     _assertAllowedTracks(tracks);
 
@@ -785,10 +926,39 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
 
     if (medias.isEmpty) return;
 
-    // The blacklist filter and dedupe above can shrink the input, so a
-    // caller-supplied [initialIndex] may no longer be in range. Clamp
-    // before indexing (e.g. the pre-warm below) instead of throwing.
-    final safeInitialIndex = initialIndex.clamp(0, medias.length - 1);
+    final int safeInitialIndex;
+    if (startAt != null) {
+      final wanted = medias.indexWhere(
+        (media) => _sameQueuedTrack(media.track, startAt),
+      );
+      if (wanted == -1) {
+        // The tapped row was filtered out (blacklist, or it is not part of
+        // this collection). Starting a neighbour would play a different song;
+        // leaving the queue untouched makes the tap an honest no-op.
+        AppLogger.logEvent(
+          '[playback] load: start track filtered out id=${startAt.id} '
+          'input=${tracks.length} kept=${medias.length}',
+        );
+        return;
+      }
+      safeInitialIndex = wanted;
+    } else {
+      // A caller-supplied [initialIndex] may no longer be in range after the
+      // filter and dedupe above. Clamp before indexing instead of throwing.
+      safeInitialIndex = initialIndex.clamp(0, medias.length - 1);
+    }
+
+    // Committed to replacing the queue from here on: invalidate background
+    // appends, then let an in-flight one notice the new epoch and stop
+    // *before* the playlist is replaced. Without the wait, an append already
+    // awaiting its native `add` can land after `openPlaylist` and inject the
+    // old collection into the new queue.
+    _queueEpoch++;
+    // The playlist is about to be replaced with medias built for the current
+    // port, so a deferred rebuild of the *old* queue is obsolete; dropping it
+    // keeps a second `openPlaylist` from racing this load.
+    _rebindPending = false;
+    await _awaitBulkIdle(const Duration(seconds: 3));
 
     // Giving the initial track a boost so MediaKit won't skip
     // because of timeout
@@ -822,7 +992,6 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
       state = previousState;
       rethrow;
     }
-
     await _updatePlayerState(
       AudioPlayerStateTableCompanion(
         tracks: Value(state.tracks),
@@ -864,12 +1033,42 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     );
   }
 
-  Future<void> jumpToTrack(SpotubeTrackObject track) async {
+  /// Jumps to [track] in the queue.
+  ///
+  /// Returns false when the row is not in the queue, or when the backend
+  /// still lacks the entry (the background tail append publishes state
+  /// before mpv has the media). Callers fall back to loading the collection
+  /// rather than leaving a dead tap.
+  Future<bool> jumpToTrack(SpotubeTrackObject track) async {
     // No defensive copy: indexWhere never mutates, and cloning the whole
     // queue per jump costs O(queue) allocation on every seek.
-    final index = state.tracks.indexWhere((element) => element.id == track.id);
-    if (index == -1) return;
-    await _player.jumpTo(index);
+    var index = _indexOfQueuedTrack(track);
+    if (index == -1) {
+      AppLogger.logEvent(
+        '[playback] jump: track not in queue id=${track.id} '
+        'queue=${state.tracks.length}',
+      );
+      return false;
+    }
+
+    if (index >= backendMedias.length) {
+      // Writing an out-of-range playlist-pos makes mpv clamp to the last
+      // entry — often the one already playing, which is why the row's
+      // spinner cleared and nothing changed.
+      await _awaitBulkIdle(const Duration(seconds: 3));
+      index = _indexOfQueuedTrack(track);
+      if (index == -1 || index >= backendMedias.length) {
+        AppLogger.logEvent(
+          '[playback] jump: backend has not reached the row id=${track.id} '
+          'index=$index backend=${backendMedias.length} '
+          'queue=${state.tracks.length}',
+        );
+        return false;
+      }
+    }
+
+    await jumpToBackend(index);
+    return true;
   }
 
   Future<void> moveTrack(int oldIndex, int newIndex) async {
@@ -885,6 +1084,7 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
   }
 
   Future<void> stop() async {
+    _queueEpoch++;
     state = state.copyWith(
       tracks: [],
       currentIndex: 0,

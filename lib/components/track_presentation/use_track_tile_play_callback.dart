@@ -85,47 +85,50 @@ Future<void> Function(SpotubeTrackObject track) useTrackTilePlayCallback(
       // Jumping to a missing index is a silent no-op, so the old track kept
       // playing and every tap on that row looked dead. Load the collection
       // instead, exactly as a tap from a non-active collection would.
-      if (AudioPlayerState.listContainsTrack(queueTracks, track)) {
-        await playlistNotifier.jumpToTrack(track);
-      } else {
-        // Start on the page already on screen; the tail of the collection
-        // streams into the queue in the background.
-        final initialTracks = options.tracks;
-        // The rows render `presentationTracks`, which the sort dropdown and
-        // the track filter reorder relative to this list. The queue loads in
-        // `initialTracks` order, so start on the tapped track by id — using
-        // the visible row number here would play a different song.
-        var initialIndex =
-            initialTracks.indexWhere((element) => element.id == track.id);
-        // A visible row can be missing from the loaded list (pagination and
-        // the presentation provider are separate). Loading with -1 clamps to
-        // 0, i.e. plays the wrong song; append the tapped row instead.
-        final tracksToLoad = initialIndex == -1
-            ? <SpotubeTrackObject>[...initialTracks, track]
-            : initialTracks;
-        if (initialIndex == -1) initialIndex = tracksToLoad.length - 1;
-
-        await playlistNotifier.load(
-          tracksToLoad,
-          initialIndex: initialIndex,
-          autoPlay: true,
-        );
-        playlistNotifier.addCollection(options.collectionId);
-        if (options.collection is SpotubeSimpleAlbumObject) {
-          historyNotifier
-              .addAlbums([options.collection as SpotubeSimpleAlbumObject]);
-        } else {
-          historyNotifier.addPlaylists(
-              [options.collection as SpotubeSimplePlaylistObject]);
-        }
-        unawaited(appendCollectionTail(
-          appendTail: (tail) => playlistNotifier.addTracks(tail),
-          readCollections: () => ref.read(audioPlayerProvider).collections,
-          collectionId: options.collectionId,
-          alreadyLoaded: initialTracks,
-          fetchAll: options.pagination.onFetchAll,
-        ));
+      if (AudioPlayerState.listContainsTrack(queueTracks, track) &&
+          await playlistNotifier.jumpToTrack(track)) {
+        return;
       }
+
+      // Start on the page already on screen; the tail of the collection
+      // streams into the queue in the background.
+      final initialTracks = options.tracks;
+      // The rows render `presentationTracks`, which the sort dropdown and
+      // the track filter reorder relative to this list, while the queue
+      // loads in `initialTracks` order. `startAt` resolves the tapped track
+      // by identity after the blacklist filter and URI dedupe, so a sorted
+      // view and a filtered row both start the right song.
+      final tracksToLoad =
+          initialTracks.any((element) => element.id == track.id)
+              ? initialTracks
+              : <SpotubeTrackObject>[...initialTracks, track];
+
+      await playlistNotifier.load(
+        tracksToLoad,
+        startAt: track,
+        autoPlay: true,
+      );
+      playlistNotifier.addCollection(options.collectionId);
+      if (options.collection is SpotubeSimpleAlbumObject) {
+        historyNotifier
+            .addAlbums([options.collection as SpotubeSimpleAlbumObject]);
+      } else {
+        historyNotifier
+            .addPlaylists([options.collection as SpotubeSimplePlaylistObject]);
+      }
+      unawaited(appendCollectionTail(
+        appendTail: (tail) => playlistNotifier.addTracks(tail),
+        readCollections: () => ref.read(audioPlayerProvider).collections,
+        collectionId: options.collectionId,
+        alreadyLoaded: initialTracks,
+        fetchAll: options.pagination.onFetchAll,
+        readEpoch: () => playlistNotifier.queueEpoch,
+        readQueuedIds: () => ref
+            .read(audioPlayerProvider)
+            .tracks
+            .map((element) => element.id)
+            .toSet(),
+      ));
     }
   }, [options, playlistNotifier, historyNotifier]);
 

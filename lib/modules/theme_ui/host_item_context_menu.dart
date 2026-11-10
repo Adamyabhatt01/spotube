@@ -201,7 +201,8 @@ class HostItemContextMenu extends StatelessWidget {
     );
   }
 
-  ContextMenuBuilder _builderFor(BuildContext context, ContextMenuTarget target) {
+  ContextMenuBuilder _builderFor(
+      BuildContext context, ContextMenuTarget target) {
     final container = ProviderScope.containerOf(context, listen: false);
     final ui = container.read(themeUiProvider).asData?.value;
 
@@ -223,8 +224,9 @@ class HostItemContextMenu extends StatelessWidget {
 
     final playlistId =
         target == ContextMenuTarget.playlist ? _playlistId(item) : null;
-    final pinnedTargets =
-        target == ContextMenuTarget.playlist ? pinnedTargetsFor() : const <String>{};
+    final pinnedTargets = target == ContextMenuTarget.playlist
+        ? pinnedTargetsFor()
+        : const <String>{};
 
     // Owner-gated rows (`rename`, `delete`) and the play/pause label swap
     // read these flags; they are resolved once when the menu opens, never
@@ -233,15 +235,14 @@ class HostItemContextMenu extends StatelessWidget {
     var playing = false;
     if (playlistId != null) {
       final ownerId = _playlistOwnerId(item);
-      final meId =
-          container.read(metadataPluginUserProvider).asData?.value?.id;
+      final meId = container.read(metadataPluginUserProvider).asData?.value?.id;
       owner = playlistId != likedTracksPlaylistId &&
           ownerId != null &&
           meId != null &&
           ownerId == meId;
       final playerState = container.read(audioPlayerProvider);
-      playing = playerState.collections.contains(playlistId) &&
-          playerState.playing;
+      playing =
+          playerState.collections.contains(playlistId) && playerState.playing;
     }
 
     return ContextMenuBuilder(
@@ -356,9 +357,11 @@ class HostItemContextMenu extends StatelessWidget {
 
     Future<List<SpotubeFullTrackObject>> fetchAll() async {
       await container.read(metadataPluginAlbumTracksProvider(album.id).future);
-      return container.read(
-        metadataPluginAlbumTracksProvider(album.id).notifier,
-      ).fetchAll();
+      return container
+          .read(
+            metadataPluginAlbumTracksProvider(album.id).notifier,
+          )
+          .fetchAll();
     }
 
     if (isRemote) {
@@ -386,6 +389,12 @@ class HostItemContextMenu extends StatelessWidget {
         collectionId: album.id,
         alreadyLoaded: initial,
         fetchAll: fetchAll,
+        readEpoch: () => notifier.queueEpoch,
+        readQueuedIds: () => container
+            .read(audioPlayerProvider)
+            .tracks
+            .map((element) => element.id)
+            .toSet(),
       ),
     );
   }
@@ -418,11 +427,13 @@ class HostItemContextMenu extends StatelessWidget {
     if (isRemote == null || !context.mounted) return;
 
     if (isRemote) {
-      await container.read(metadataPluginArtistTopTracksProvider(artistId)
-          .future);
-      final all = await container.read(
-        metadataPluginArtistTopTracksProvider(artistId).notifier,
-      ).fetchAll();
+      await container
+          .read(metadataPluginArtistTopTracksProvider(artistId).future);
+      final all = await container
+          .read(
+            metadataPluginArtistTopTracksProvider(artistId).notifier,
+          )
+          .fetchAll();
       if (all.isEmpty) return;
       await container.read(connectProvider.notifier).load(
             WebSocketLoadEventData.playlist(
@@ -491,6 +502,12 @@ class HostItemContextMenu extends StatelessWidget {
         collectionId: playlist.id,
         alreadyLoaded: initial,
         fetchAll: () => fetchPlaylistAllTracks(container.read, playlist),
+        readEpoch: () => notifier.queueEpoch,
+        readQueuedIds: () => container
+            .read(audioPlayerProvider)
+            .tracks
+            .map((element) => element.id)
+            .toSet(),
       ),
     );
   }
@@ -503,7 +520,9 @@ class HostItemContextMenu extends StatelessWidget {
     if (album != null) return _addAlbumToQueue(context, container, album);
 
     final artistId = _artistId(item);
-    if (artistId != null) return _addArtistToQueue(context, container, artistId);
+    if (artistId != null) {
+      return _addArtistToQueue(context, container, artistId);
+    }
 
     final playlist = _asSimplePlaylist(item);
     if (playlist != null) {
@@ -689,19 +708,24 @@ class HostItemContextMenu extends StatelessWidget {
     String albumId,
   ) async {
     await container.read(metadataPluginAlbumTracksProvider(albumId).future);
-    return container.read(
-      metadataPluginAlbumTracksProvider(albumId).notifier,
-    ).fetchAll();
+    return container
+        .read(
+          metadataPluginAlbumTracksProvider(albumId).notifier,
+        )
+        .fetchAll();
   }
 
   Future<List<SpotubeFullTrackObject>> _artistAllTracks(
     ProviderContainer container,
     String artistId,
   ) async {
-    await container.read(metadataPluginArtistTopTracksProvider(artistId).future);
-    return container.read(
-      metadataPluginArtistTopTracksProvider(artistId).notifier,
-    ).fetchAll();
+    await container
+        .read(metadataPluginArtistTopTracksProvider(artistId).future);
+    return container
+        .read(
+          metadataPluginArtistTopTracksProvider(artistId).notifier,
+        )
+        .fetchAll();
   }
 
   /// Runs [fetch], reporting failures the way `usePlaylistPlay` does: an
@@ -771,9 +795,7 @@ class HostItemContextMenu extends StatelessWidget {
     final id = _playlistId(item);
     if (id == null) return;
     if (target == 'sidebar') {
-      container
-          .read(userPreferencesProvider.notifier)
-          .togglePinnedPlaylist(id);
+      container.read(userPreferencesProvider.notifier).togglePinnedPlaylist(id);
       return;
     }
     final pins = container.read(themePinsProvider);

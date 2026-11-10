@@ -111,6 +111,7 @@ class ServerPlaybackRoutes {
         headers: res.headers.map,
       );
     } catch (e, stack) {
+      AppLogger.logEvent('[playback] HEAD /stream/$trackId failed');
       AppLogger.reportError(e, stack);
       return Response.internalServerError();
     }
@@ -230,15 +231,14 @@ class ServerPlaybackRoutes {
         headers: res.headers.map,
       );
     } catch (e, stack) {
+      AppLogger.logEvent('[playback] GET /stream/$trackId failed');
       AppLogger.reportError(e, stack);
       return Response.internalServerError();
     }
   }
 
   Future<Response> togglePlayback(Request request) async {
-    _player.isPlaying
-        ? await _player.pause()
-        : await _player.resume();
+    _player.isPlaying ? await _player.pause() : await _player.resume();
 
     return Response.ok("Playback toggled");
   }

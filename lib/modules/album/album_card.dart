@@ -133,6 +133,12 @@ class AlbumCard extends HookConsumerWidget {
             collectionId: album.id,
             alreadyLoaded: fetchedInitialTracks,
             fetchAll: fetchAllTrack,
+            readEpoch: () => playlistNotifier.queueEpoch,
+            readQueuedIds: () => ref
+                .read(audioPlayerProvider)
+                .tracks
+                .map((element) => element.id)
+                .toSet(),
           ));
         }
       } finally {

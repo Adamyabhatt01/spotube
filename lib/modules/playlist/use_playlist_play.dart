@@ -80,6 +80,7 @@ Future<List<SpotubeFullTrackObject>> fetchPlaylistAllTracks(
 
 typedef UsePlaylistPlay = ({
   bool isPlaylistPlaying,
+
   /// Whether the audio is currently sounding.
   ///
   /// Distinct from [isPlaylistPlaying]: the collection stays in the queue
@@ -187,6 +188,12 @@ UsePlaylistPlay usePlaylistPlay(
           collectionId: playlist.id,
           alreadyLoaded: fetchedInitialTracks,
           fetchAll: fetchAllTracks,
+          readEpoch: () => playlistNotifier.queueEpoch,
+          readQueuedIds: () => ref
+              .read(audioPlayerProvider)
+              .tracks
+              .map((element) => element.id)
+              .toSet(),
         ));
       }
     } finally {

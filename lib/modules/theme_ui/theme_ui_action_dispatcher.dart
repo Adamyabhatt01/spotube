@@ -22,6 +22,7 @@ import 'package:spotube/modules/theme_ui/theme_ui_screen_stack.dart';
 import 'package:spotube/modules/theme_shell/theme_navigation.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_player/audio_player_port.dart';
+import 'package:spotube/provider/audio_player/state.dart';
 import 'package:spotube/provider/crossfade_duration_provider.dart';
 import 'package:spotube/provider/download_manager_provider.dart';
 import 'package:spotube/provider/download_manager/download_tasks.dart';
@@ -293,8 +294,8 @@ Future<void> _playItem(ProviderContainer ref, Map<String, dynamic> args) async {
 
   final notifier = ref.read(audioPlayerProvider.notifier);
   final queue = ref.read(audioPlayerProvider);
-  if (queue.tracks.any((track) => track.id == raw.id)) {
-    await notifier.jumpToTrack(raw);
+  if (AudioPlayerState.listContainsTrack(queue.tracks, raw) &&
+      await notifier.jumpToTrack(raw)) {
     return;
   }
 
@@ -302,10 +303,11 @@ Future<void> _playItem(ProviderContainer ref, Map<String, dynamic> args) async {
       ? (args['items'] as List).whereType<SpotubeTrackObject>().toList()
       : const <SpotubeTrackObject>[];
   if (items.length > 1) {
-    final index = items.indexWhere((track) => track.id == raw.id);
+    final toLoad =
+        items.any((track) => track.id == raw.id) ? items : [...items, raw];
     await notifier.load(
-      items,
-      initialIndex: index < 0 ? 0 : index,
+      toLoad,
+      startAt: raw,
       autoPlay: true,
     );
     return;

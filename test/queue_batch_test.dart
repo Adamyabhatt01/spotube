@@ -10,6 +10,8 @@
 // produce exactly one state emission and one persisted queue row, with
 // backend calls sequential and in order.
 
+import 'dart:async';
+
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,6 +84,12 @@ class _RecordingBackendNotifier extends AudioPlayerNotifier {
   }
 
   @override
+  Future<void> jumpToBackend(int index) async {
+    backendCalls.add('jump:$index');
+    fakeIndex = index;
+  }
+
+  @override
   Future<void> openPlaylistOnBackend(
     List<SpotubeMedia> medias, {
     required int initialIndex,
@@ -144,6 +152,25 @@ class _FailingBackendNotifier extends _RecordingBackendNotifier {
       initialIndex: initialIndex,
       autoPlay: autoPlay,
     );
+  }
+}
+
+/// Backend where the first append of [blockId] parks until [gate] completes,
+/// modelling the window where `state.tracks` already contains the tail but the
+/// native queue has not received it yet.
+class _BlockingAppendNotifier extends _RecordingBackendNotifier {
+  String? blockId;
+  final Completer<void> gate = Completer<void>();
+  bool _blocked = false;
+
+  @override
+  Future<void> addMediaToBackend(SpotubeMedia media) async {
+    if (!_blocked && media.track.id == blockId) {
+      _blocked = true;
+      backendCalls.add('awaiting:${media.track.id}');
+      await gate.future;
+    }
+    await super.addMediaToBackend(media);
   }
 }
 
@@ -268,6 +295,22 @@ void main() {
     final row =
         await database.select(database.audioPlayerStateTable).getSingle();
     return [for (final t in row.tracks) t.id];
+  }
+
+  /// Builds a second container backed by the same in-memory database,
+  /// driving [notifier] instead of the default recording one.
+  Future<T> withPlayer<T extends AudioPlayerNotifier>(T notifier) async {
+    final secondary = ProviderContainer(
+      overrides: [
+        audioPlayerProvider.overrideWith(() => notifier),
+        databaseProvider.overrideWithValue(database),
+        blacklistProvider.overrideWith(() => _EmptyBlacklistNotifier()),
+        playbackServerPortProvider.overrideWith((ref) async => 21999),
+      ],
+    );
+    secondary.read(audioPlayerProvider);
+    addTearDown(secondary.dispose);
+    return notifier;
   }
 
   test('add single track: one emission, one backend call, persisted', () async {
@@ -408,9 +451,15 @@ void main() {
 
     await player.addTracksAtFirst([_testTrack('a'), _testTrack('b')]);
 
-    expect(player.state.tracks.map((t) => t.id), ['a', 'b', 'x', 'y']);
+    // Cursor is row 0 (`x`), so "play next" lands a,b between x and y — the
+    // same place the backend inserts them. A leading prefix here used to make
+    // state and mpv disagree about every index left of the cursor.
+    expect(player.state.tracks.map((t) => t.id), ['x', 'a', 'b', 'y']);
     expect(player.backendCalls, ['insert:1:a', 'insert:2:b']);
-    expect(await persistedIds(), ['a', 'b', 'x', 'y']);
+    expect(player.backendQueue.map((t) => t.id), ['x', 'a', 'b', 'y']);
+    // The row under the cursor must still be the playing row.
+    expect(player.state.tracks[player.state.currentIndex].id, 'x');
+    expect(await persistedIds(), ['x', 'a', 'b', 'y']);
   });
 
   test('addTracksAtFirst dedupes against the queue', () async {
@@ -419,27 +468,100 @@ void main() {
 
     await player.addTracksAtFirst([_testTrack('a'), _testTrack('b')]);
 
-    expect(player.state.tracks.map((t) => t.id), ['b', 'a', 'x']);
+    // `a` is already queued, so only `b` is inserted, right after cursor `a`.
+    expect(player.state.tracks.map((t) => t.id), ['a', 'b', 'x']);
     expect(player.backendCalls, ['insert:1:b']);
-    expect(await persistedIds(), ['b', 'a', 'x']);
+    expect(player.backendQueue.map((t) => t.id), ['a', 'b', 'x']);
+    expect(await persistedIds(), ['a', 'b', 'x']);
+  });
+
+  test('addTracksAtFirst keeps every row aligned with the backend', () async {
+    // Cursor in the middle: the insert must split the queue at the playing
+    // row, not at index 0.
+    await player.addTracks([
+      _testTrack('a'),
+      _testTrack('b'),
+      _testTrack('c'),
+      _testTrack('d'),
+    ]);
+    player.state = player.state.copyWith(currentIndex: 1);
+    player.fakeIndex = 1;
+    player.backendCalls.clear();
+
+    await player.addTracksAtFirst([_testTrack('n1'), _testTrack('n2')]);
+
+    expect(
+        player.state.tracks.map((t) => t.id), ['a', 'b', 'n1', 'n2', 'c', 'd']);
+    expect(
+        player.backendQueue.map((t) => t.id), ['a', 'b', 'n1', 'n2', 'c', 'd']);
+    expect(player.backendCalls, ['insert:2:n1', 'insert:3:n2']);
+    expect(player.state.tracks[player.state.currentIndex].id, 'b');
+  });
+
+  test('jumpToTrack waits for a row the backend has not received yet',
+      () async {
+    // `addTracks` publishes the tail into `state.tracks` immediately, then
+    // feeds the backend one entry at a time. A tap on a not-yet-added row
+    // used to write an out-of-range playlist-pos (mpv clamped it to the last
+    // entry, so the row's spinner cleared and nothing changed).
+    final blocking = await withPlayer(_BlockingAppendNotifier()..blockId = 'a');
+
+    final append = blocking.addTracks([
+      _testTrack('a'),
+      _testTrack('b'),
+      _testTrack('c'),
+    ]);
+    final jump = blocking.jumpToTrack(_testTrack('c'));
+
+    await pumpEventQueue();
+    expect(blocking.backendCalls, contains('awaiting:a'));
+
+    var resolved = false;
+    unawaited(jump.then((_) => resolved = true));
+    await pumpEventQueue();
+    expect(resolved, isFalse, reason: 'jump must wait for the append');
+
+    blocking.gate.complete();
+    await append;
+
+    expect(await jump, isTrue);
+    expect(blocking.backendQueue.map((t) => t.id), ['a', 'b', 'c']);
+    expect(blocking.fakeIndex, 2);
+    expect(blocking.backendCalls, contains('jump:2'));
+  });
+
+  test('addTracks drops its tail when the queue is replaced mid-append',
+      () async {
+    final blocking = await withPlayer(_BlockingAppendNotifier()..blockId = 'a');
+
+    final append = blocking.addTracks([_testTrack('a'), _testTrack('b')]);
+    await pumpEventQueue();
+    expect(blocking.backendCalls, contains('awaiting:a'));
+
+    final loaded = blocking.load(
+      [_localTrack('x', '/music/x.mp3')],
+      autoPlay: false,
+    );
+    // `load` bumped the epoch and is waiting for the append to stop before
+    // replacing the playlist; release the blocked native add.
+    await pumpEventQueue();
+    blocking.gate.complete();
+
+    await append;
+    await loaded;
+
+    // The tail belongs to the replaced queue; neither `a` nor `b` may leak
+    // into the new one.
+    expect(blocking.state.tracks.map((t) => t.id), ['x']);
+    expect(blocking.backendQueue.map((t) => t.id), ['x']);
+    expect(await persistedIds(), ['x']);
   });
 
   group('backend failure rollback', () {
     /// Builds a second container backed by the same in-memory database,
     /// driving [notifier] instead of the default recording one.
-    Future<T> withNotifier<T extends AudioPlayerNotifier>(T notifier) async {
-      final secondary = ProviderContainer(
-        overrides: [
-          audioPlayerProvider.overrideWith(() => notifier),
-          databaseProvider.overrideWithValue(database),
-          blacklistProvider.overrideWith(() => _EmptyBlacklistNotifier()),
-          playbackServerPortProvider.overrideWith((ref) async => 21999),
-        ],
-      );
-      secondary.read(audioPlayerProvider);
-      addTearDown(secondary.dispose);
-      return notifier;
-    }
+    Future<T> withNotifier<T extends AudioPlayerNotifier>(T notifier) =>
+        withPlayer(notifier);
 
     test('addTracks mid-failure rolls back backend, state and persistence',
         () async {
@@ -559,6 +681,66 @@ void main() {
 
       expect(recording.state.tracks, isEmpty);
       expect(recording.backendCalls, isEmpty);
+      expect(await persistedIds(), isEmpty);
+    });
+  });
+
+  group('load startAt', () {
+    Future<_RecordingBackendNotifier> withBlacklist(Set<String> blocked) async {
+      final recording = _RecordingBackendNotifier();
+      final blacklist = _StubBlacklistNotifier()..blockedIds.addAll(blocked);
+      final secondary = ProviderContainer(
+        overrides: [
+          audioPlayerProvider.overrideWith(() => recording),
+          databaseProvider.overrideWithValue(database),
+          blacklistProvider.overrideWith(() => blacklist),
+          playbackServerPortProvider.overrideWith((ref) async => 21999),
+        ],
+      );
+      secondary.read(audioPlayerProvider);
+      addTearDown(secondary.dispose);
+      return recording;
+    }
+
+    final a = _localTrack('a', '/music/a.mp3');
+    final c = _localTrack('c', '/music/c.mp3');
+    final d = _localTrack('d', '/music/d.mp3');
+
+    test('starts the tapped row after an earlier blacklisted row', () async {
+      final notifier = await withBlacklist({'blocked'});
+      final blocked = _localTrack('blocked', '/music/blocked.mp3');
+
+      await notifier.load([a, blocked, c, d], startAt: c, autoPlay: true);
+
+      // Filtered queue is [a, c, d]; the caller's positional index was 2,
+      // which used to land on d — the "it skipped my song" report.
+      expect(notifier.state.tracks.map((t) => t.id), ['a', 'c', 'd']);
+      expect(notifier.state.currentIndex, 1);
+      expect(notifier.backendCalls, ['open:1:3']);
+      expect(await persistedIds(), ['a', 'c', 'd']);
+    });
+
+    test('starts the tapped row after an earlier duplicate row', () async {
+      final notifier = await withBlacklist({});
+      final duplicate = _localTrack('a-copy', '/music/a.mp3');
+
+      await notifier.load([a, duplicate, c, d], startAt: c, autoPlay: true);
+
+      // Deduped queue is [a, c, d]; positional index 2 would have played d.
+      expect(notifier.state.tracks.map((t) => t.id), ['a', 'c', 'd']);
+      expect(notifier.state.currentIndex, 1);
+      expect(notifier.backendCalls, ['open:1:3']);
+    });
+
+    test('a start row filtered out by the blacklist is a no-op', () async {
+      final notifier = await withBlacklist({'blocked'});
+      final blocked = _localTrack('blocked', '/music/blocked.mp3');
+
+      await notifier.load([a, blocked, c], startAt: blocked, autoPlay: true);
+
+      // Playing a neighbour would be a different song; leave the queue alone.
+      expect(notifier.state.tracks, isEmpty);
+      expect(notifier.backendCalls, isEmpty);
       expect(await persistedIds(), isEmpty);
     });
   });

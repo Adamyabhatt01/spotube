@@ -70,8 +70,8 @@ Future<void> playLibrarySuggestion(
     case TrackSearchSuggestion(:final track):
       final notifier = ref.read(audioPlayerProvider.notifier);
       final queue = ref.read(audioPlayerProvider);
-      if (queue.tracks.any((element) => element.id == track.id)) {
-        await notifier.jumpToTrack(track);
+      if (queue.tracks.any((element) => element.id == track.id) &&
+          await notifier.jumpToTrack(track)) {
         return;
       }
       await notifier.load([track], autoPlay: true);
@@ -161,8 +161,8 @@ Future<void> playLibrarySuggestion(
 
       final notifier = ref.read(audioPlayerProvider.notifier);
       final queue = ref.read(audioPlayerProvider);
-      if (queue.tracks.any((element) => element.id == topTracks.first.id)) {
-        await notifier.jumpToTrack(topTracks.first);
+      if (queue.tracks.any((element) => element.id == topTracks.first.id) &&
+          await notifier.jumpToTrack(topTracks.first)) {
         return;
       }
       await notifier.load(topTracks, autoPlay: true);
@@ -213,5 +213,11 @@ Future<void> _playCollection(
     collectionId: collectionId,
     alreadyLoaded: initialTracks,
     fetchAll: fetchAll,
+    readEpoch: () => notifier.queueEpoch,
+    readQueuedIds: () => ref
+        .read(audioPlayerProvider)
+        .tracks
+        .map((element) => element.id)
+        .toSet(),
   ));
 }
