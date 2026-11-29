@@ -2799,6 +2799,84 @@ abstract class AppLocalizations {
   /// **'Full width stretches the player bar across the whole window. Docked stops it at the sidebar so the sidebar runs full height.'**
   String get player_position_description;
 
+  /// No description provided for @player_visualizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player visualizer'**
+  String get player_visualizer;
+
+  /// No description provided for @player_visualizer_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a live audio spectrum behind the bottom bar controls. Available where audio capture is supported; nothing is shown otherwise.'**
+  String get player_visualizer_description;
+
+  /// No description provided for @player_visualizer_style.
+  ///
+  /// In en, this message translates to:
+  /// **'Visualizer style'**
+  String get player_visualizer_style;
+
+  /// No description provided for @player_visualizer_style_bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Bars'**
+  String get player_visualizer_style_bars;
+
+  /// No description provided for @player_visualizer_style_mirrored.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirrored'**
+  String get player_visualizer_style_mirrored;
+
+  /// No description provided for @player_visualizer_style_wave.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave'**
+  String get player_visualizer_style_wave;
+
+  /// No description provided for @player_visualizer_style_area.
+  ///
+  /// In en, this message translates to:
+  /// **'Area'**
+  String get player_visualizer_style_area;
+
+  /// No description provided for @player_visualizer_style_line.
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get player_visualizer_style_line;
+
+  /// No description provided for @player_visualizer_style_capsules.
+  ///
+  /// In en, this message translates to:
+  /// **'Capsules'**
+  String get player_visualizer_style_capsules;
+
+  /// No description provided for @player_visualizer_style_blocks.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks'**
+  String get player_visualizer_style_blocks;
+
+  /// No description provided for @player_visualizer_style_dots.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots'**
+  String get player_visualizer_style_dots;
+
+  /// No description provided for @player_visualizer_style_ridgelines.
+  ///
+  /// In en, this message translates to:
+  /// **'Ridgelines'**
+  String get player_visualizer_style_ridgelines;
+
+  /// No description provided for @player_visualizer_style_glow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get player_visualizer_style_glow;
+
   /// No description provided for @player_dock_full_width.
   ///
   /// In en, this message translates to:

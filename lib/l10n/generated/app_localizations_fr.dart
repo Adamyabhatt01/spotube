@@ -1458,6 +1458,46 @@ class AppLocalizationsFr extends AppLocalizations {
       'Full width stretches the player bar across the whole window. Docked stops it at the sidebar so the sidebar runs full height.';
 
   @override
+  String get player_visualizer => 'Player visualizer';
+
+  @override
+  String get player_visualizer_description =>
+      'Show a live audio spectrum behind the bottom bar controls. Available where audio capture is supported; nothing is shown otherwise.';
+
+  @override
+  String get player_visualizer_style => 'Visualizer style';
+
+  @override
+  String get player_visualizer_style_bars => 'Bars';
+
+  @override
+  String get player_visualizer_style_mirrored => 'Mirrored';
+
+  @override
+  String get player_visualizer_style_wave => 'Wave';
+
+  @override
+  String get player_visualizer_style_area => 'Area';
+
+  @override
+  String get player_visualizer_style_line => 'Line';
+
+  @override
+  String get player_visualizer_style_capsules => 'Capsules';
+
+  @override
+  String get player_visualizer_style_blocks => 'Blocks';
+
+  @override
+  String get player_visualizer_style_dots => 'Dots';
+
+  @override
+  String get player_visualizer_style_ridgelines => 'Ridgelines';
+
+  @override
+  String get player_visualizer_style_glow => 'Glow';
+
+  @override
   String get player_dock_full_width => 'Full width';
 
   @override

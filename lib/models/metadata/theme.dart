@@ -191,10 +191,36 @@ class ThemePlayerLayout with _$ThemePlayerLayout {
     @Default(true) bool showVolume,
     @Default(true) bool showLyrics,
     @Default(true) bool showProgress,
+    @Default(ThemePlayerVisualizer()) ThemePlayerVisualizer visualizer,
   }) = _ThemePlayerLayout;
 
   factory ThemePlayerLayout.fromJson(Map<String, dynamic> json) =>
       _$ThemePlayerLayoutFromJson(json);
+}
+
+/// Theme control for the bottom-player audio-spectrum visualizer.
+///
+/// Applies when the user has `playerVisualizer` on; capture is host-gated
+/// (Linux `parec`, never synthetic) and cannot be forced on by a theme.
+/// `style` is LINEAR only (no circular); unknown -> `bars`. `color`/
+/// `trackColor` are `@role` or hex; null -> accent / transparent. `opacity`
+/// is bar-local translucency (0..1); `glow` toggles edge glow; `fill` toggles
+/// area fills. No synthetic motion / no no-synthetic override.
+@freezed
+class ThemePlayerVisualizer with _$ThemePlayerVisualizer {
+  const factory ThemePlayerVisualizer({
+    @JsonKey(unknownEnumValue: VisualizerStyle.bars)
+    @Default(VisualizerStyle.bars)
+    VisualizerStyle style,
+    String? color,
+    String? trackColor,
+    @Default(0.45) double opacity,
+    @Default(true) bool glow,
+    @Default(true) bool fill,
+  }) = _ThemePlayerVisualizer;
+
+  factory ThemePlayerVisualizer.fromJson(Map<String, dynamic> json) =>
+      _$ThemePlayerVisualizerFromJson(json);
 }
 
 enum ThemePlayerDock {

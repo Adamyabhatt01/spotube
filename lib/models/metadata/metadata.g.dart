@@ -840,6 +840,10 @@ _$ThemePlayerLayoutImpl _$$ThemePlayerLayoutImplFromJson(Map json) =>
       showVolume: json['showVolume'] as bool? ?? true,
       showLyrics: json['showLyrics'] as bool? ?? true,
       showProgress: json['showProgress'] as bool? ?? true,
+      visualizer: json['visualizer'] == null
+          ? const ThemePlayerVisualizer()
+          : ThemePlayerVisualizer.fromJson(
+              Map<String, dynamic>.from(json['visualizer'] as Map)),
     );
 
 Map<String, dynamic> _$$ThemePlayerLayoutImplToJson(
@@ -851,6 +855,7 @@ Map<String, dynamic> _$$ThemePlayerLayoutImplToJson(
       'showVolume': instance.showVolume,
       'showLyrics': instance.showLyrics,
       'showProgress': instance.showProgress,
+      'visualizer': instance.visualizer.toJson(),
     };
 
 const _$ThemePlayerDockEnumMap = {
@@ -858,6 +863,42 @@ const _$ThemePlayerDockEnumMap = {
   ThemePlayerDock.compact: 'compact',
   ThemePlayerDock.floating: 'floating',
   ThemePlayerDock.stage: 'stage',
+};
+
+_$ThemePlayerVisualizerImpl _$$ThemePlayerVisualizerImplFromJson(Map json) =>
+    _$ThemePlayerVisualizerImpl(
+      style: $enumDecodeNullable(_$VisualizerStyleEnumMap, json['style'],
+              unknownValue: VisualizerStyle.bars) ??
+          VisualizerStyle.bars,
+      color: json['color'] as String?,
+      trackColor: json['trackColor'] as String?,
+      opacity: (json['opacity'] as num?)?.toDouble() ?? 0.45,
+      glow: json['glow'] as bool? ?? true,
+      fill: json['fill'] as bool? ?? true,
+    );
+
+Map<String, dynamic> _$$ThemePlayerVisualizerImplToJson(
+        _$ThemePlayerVisualizerImpl instance) =>
+    <String, dynamic>{
+      'style': _$VisualizerStyleEnumMap[instance.style]!,
+      'color': instance.color,
+      'trackColor': instance.trackColor,
+      'opacity': instance.opacity,
+      'glow': instance.glow,
+      'fill': instance.fill,
+    };
+
+const _$VisualizerStyleEnumMap = {
+  VisualizerStyle.bars: 'bars',
+  VisualizerStyle.mirrored: 'mirrored',
+  VisualizerStyle.wave: 'wave',
+  VisualizerStyle.area: 'area',
+  VisualizerStyle.line: 'line',
+  VisualizerStyle.capsules: 'capsules',
+  VisualizerStyle.blocks: 'blocks',
+  VisualizerStyle.dots: 'dots',
+  VisualizerStyle.ridgelines: 'ridgelines',
+  VisualizerStyle.glow: 'glow',
 };
 
 _$ThemeTokensImpl _$$ThemeTokensImplFromJson(Map json) => _$ThemeTokensImpl(

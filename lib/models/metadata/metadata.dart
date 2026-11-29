@@ -8,6 +8,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:intl/intl.dart';
 import 'package:metadata_god/metadata_god.dart';
 import 'package:mime/mime.dart';
+import 'package:spotube/models/visualizer_style.dart';
 import 'package:path/path.dart';
 import 'package:spotube/collections/assets.gen.dart';
 import 'package:spotube/services/audio_player/audio_player.dart';

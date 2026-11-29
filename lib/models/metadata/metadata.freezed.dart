@@ -8637,6 +8637,7 @@ mixin _$ThemePlayerLayout {
   bool get showVolume => throw _privateConstructorUsedError;
   bool get showLyrics => throw _privateConstructorUsedError;
   bool get showProgress => throw _privateConstructorUsedError;
+  ThemePlayerVisualizer get visualizer => throw _privateConstructorUsedError;
 
   /// Serializes this ThemePlayerLayout to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -8660,7 +8661,10 @@ abstract class $ThemePlayerLayoutCopyWith<$Res> {
       bool showActions,
       bool showVolume,
       bool showLyrics,
-      bool showProgress});
+      bool showProgress,
+      ThemePlayerVisualizer visualizer});
+
+  $ThemePlayerVisualizerCopyWith<$Res> get visualizer;
 }
 
 /// @nodoc
@@ -8684,6 +8688,7 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
     Object? showVolume = null,
     Object? showLyrics = null,
     Object? showProgress = null,
+    Object? visualizer = null,
   }) {
     return _then(_value.copyWith(
       dock: null == dock
@@ -8710,7 +8715,21 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
           ? _value.showProgress
           : showProgress // ignore: cast_nullable_to_non_nullable
               as bool,
+      visualizer: null == visualizer
+          ? _value.visualizer
+          : visualizer // ignore: cast_nullable_to_non_nullable
+              as ThemePlayerVisualizer,
     ) as $Val);
+  }
+
+  /// Create a copy of ThemePlayerLayout
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $ThemePlayerVisualizerCopyWith<$Res> get visualizer {
+    return $ThemePlayerVisualizerCopyWith<$Res>(_value.visualizer, (value) {
+      return _then(_value.copyWith(visualizer: value) as $Val);
+    });
   }
 }
 
@@ -8728,7 +8747,11 @@ abstract class _$$ThemePlayerLayoutImplCopyWith<$Res>
       bool showActions,
       bool showVolume,
       bool showLyrics,
-      bool showProgress});
+      bool showProgress,
+      ThemePlayerVisualizer visualizer});
+
+  @override
+  $ThemePlayerVisualizerCopyWith<$Res> get visualizer;
 }
 
 /// @nodoc
@@ -8750,6 +8773,7 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
     Object? showVolume = null,
     Object? showLyrics = null,
     Object? showProgress = null,
+    Object? visualizer = null,
   }) {
     return _then(_$ThemePlayerLayoutImpl(
       dock: null == dock
@@ -8776,6 +8800,10 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
           ? _value.showProgress
           : showProgress // ignore: cast_nullable_to_non_nullable
               as bool,
+      visualizer: null == visualizer
+          ? _value.visualizer
+          : visualizer // ignore: cast_nullable_to_non_nullable
+              as ThemePlayerVisualizer,
     ));
   }
 }
@@ -8790,7 +8818,8 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
       this.showActions = true,
       this.showVolume = true,
       this.showLyrics = true,
-      this.showProgress = true});
+      this.showProgress = true,
+      this.visualizer = const ThemePlayerVisualizer()});
 
   factory _$ThemePlayerLayoutImpl.fromJson(Map<String, dynamic> json) =>
       _$$ThemePlayerLayoutImplFromJson(json);
@@ -8813,10 +8842,13 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
   @override
   @JsonKey()
   final bool showProgress;
+  @override
+  @JsonKey()
+  final ThemePlayerVisualizer visualizer;
 
   @override
   String toString() {
-    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress)';
+    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress, visualizer: $visualizer)';
   }
 
   @override
@@ -8834,13 +8866,15 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
             (identical(other.showLyrics, showLyrics) ||
                 other.showLyrics == showLyrics) &&
             (identical(other.showProgress, showProgress) ||
-                other.showProgress == showProgress));
+                other.showProgress == showProgress) &&
+            (identical(other.visualizer, visualizer) ||
+                other.visualizer == visualizer));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   int get hashCode => Object.hash(runtimeType, dock, showTrackDetails,
-      showActions, showVolume, showLyrics, showProgress);
+      showActions, showVolume, showLyrics, showProgress, visualizer);
 
   /// Create a copy of ThemePlayerLayout
   /// with the given fields replaced by the non-null parameter values.
@@ -8867,7 +8901,8 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
       final bool showActions,
       final bool showVolume,
       final bool showLyrics,
-      final bool showProgress}) = _$ThemePlayerLayoutImpl;
+      final bool showProgress,
+      final ThemePlayerVisualizer visualizer}) = _$ThemePlayerLayoutImpl;
 
   factory _ThemePlayerLayout.fromJson(Map<String, dynamic> json) =
       _$ThemePlayerLayoutImpl.fromJson;
@@ -8885,6 +8920,8 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
   bool get showLyrics;
   @override
   bool get showProgress;
+  @override
+  ThemePlayerVisualizer get visualizer;
 
   /// Create a copy of ThemePlayerLayout
   /// with the given fields replaced by the non-null parameter values.
@@ -8892,6 +8929,274 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
   @JsonKey(includeFromJson: false, includeToJson: false)
   _$$ThemePlayerLayoutImplCopyWith<_$ThemePlayerLayoutImpl> get copyWith =>
       throw _privateConstructorUsedError;
+}
+
+ThemePlayerVisualizer _$ThemePlayerVisualizerFromJson(
+    Map<String, dynamic> json) {
+  return _ThemePlayerVisualizer.fromJson(json);
+}
+
+/// @nodoc
+mixin _$ThemePlayerVisualizer {
+  @JsonKey(unknownEnumValue: VisualizerStyle.bars)
+  VisualizerStyle get style => throw _privateConstructorUsedError;
+  String? get color => throw _privateConstructorUsedError;
+  String? get trackColor => throw _privateConstructorUsedError;
+  double get opacity => throw _privateConstructorUsedError;
+  bool get glow => throw _privateConstructorUsedError;
+  bool get fill => throw _privateConstructorUsedError;
+
+  /// Serializes this ThemePlayerVisualizer to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of ThemePlayerVisualizer
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $ThemePlayerVisualizerCopyWith<ThemePlayerVisualizer> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $ThemePlayerVisualizerCopyWith<$Res> {
+  factory $ThemePlayerVisualizerCopyWith(ThemePlayerVisualizer value,
+          $Res Function(ThemePlayerVisualizer) then) =
+      _$ThemePlayerVisualizerCopyWithImpl<$Res, ThemePlayerVisualizer>;
+  @useResult
+  $Res call(
+      {@JsonKey(unknownEnumValue: VisualizerStyle.bars) VisualizerStyle style,
+      String? color,
+      String? trackColor,
+      double opacity,
+      bool glow,
+      bool fill});
+}
+
+/// @nodoc
+class _$ThemePlayerVisualizerCopyWithImpl<$Res,
+        $Val extends ThemePlayerVisualizer>
+    implements $ThemePlayerVisualizerCopyWith<$Res> {
+  _$ThemePlayerVisualizerCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of ThemePlayerVisualizer
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? style = null,
+    Object? color = freezed,
+    Object? trackColor = freezed,
+    Object? opacity = null,
+    Object? glow = null,
+    Object? fill = null,
+  }) {
+    return _then(_value.copyWith(
+      style: null == style
+          ? _value.style
+          : style // ignore: cast_nullable_to_non_nullable
+              as VisualizerStyle,
+      color: freezed == color
+          ? _value.color
+          : color // ignore: cast_nullable_to_non_nullable
+              as String?,
+      trackColor: freezed == trackColor
+          ? _value.trackColor
+          : trackColor // ignore: cast_nullable_to_non_nullable
+              as String?,
+      opacity: null == opacity
+          ? _value.opacity
+          : opacity // ignore: cast_nullable_to_non_nullable
+              as double,
+      glow: null == glow
+          ? _value.glow
+          : glow // ignore: cast_nullable_to_non_nullable
+              as bool,
+      fill: null == fill
+          ? _value.fill
+          : fill // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ) as $Val);
+  }
+}
+
+/// @nodoc
+abstract class _$$ThemePlayerVisualizerImplCopyWith<$Res>
+    implements $ThemePlayerVisualizerCopyWith<$Res> {
+  factory _$$ThemePlayerVisualizerImplCopyWith(
+          _$ThemePlayerVisualizerImpl value,
+          $Res Function(_$ThemePlayerVisualizerImpl) then) =
+      __$$ThemePlayerVisualizerImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call(
+      {@JsonKey(unknownEnumValue: VisualizerStyle.bars) VisualizerStyle style,
+      String? color,
+      String? trackColor,
+      double opacity,
+      bool glow,
+      bool fill});
+}
+
+/// @nodoc
+class __$$ThemePlayerVisualizerImplCopyWithImpl<$Res>
+    extends _$ThemePlayerVisualizerCopyWithImpl<$Res,
+        _$ThemePlayerVisualizerImpl>
+    implements _$$ThemePlayerVisualizerImplCopyWith<$Res> {
+  __$$ThemePlayerVisualizerImplCopyWithImpl(_$ThemePlayerVisualizerImpl _value,
+      $Res Function(_$ThemePlayerVisualizerImpl) _then)
+      : super(_value, _then);
+
+  /// Create a copy of ThemePlayerVisualizer
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? style = null,
+    Object? color = freezed,
+    Object? trackColor = freezed,
+    Object? opacity = null,
+    Object? glow = null,
+    Object? fill = null,
+  }) {
+    return _then(_$ThemePlayerVisualizerImpl(
+      style: null == style
+          ? _value.style
+          : style // ignore: cast_nullable_to_non_nullable
+              as VisualizerStyle,
+      color: freezed == color
+          ? _value.color
+          : color // ignore: cast_nullable_to_non_nullable
+              as String?,
+      trackColor: freezed == trackColor
+          ? _value.trackColor
+          : trackColor // ignore: cast_nullable_to_non_nullable
+              as String?,
+      opacity: null == opacity
+          ? _value.opacity
+          : opacity // ignore: cast_nullable_to_non_nullable
+              as double,
+      glow: null == glow
+          ? _value.glow
+          : glow // ignore: cast_nullable_to_non_nullable
+              as bool,
+      fill: null == fill
+          ? _value.fill
+          : fill // ignore: cast_nullable_to_non_nullable
+              as bool,
+    ));
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$ThemePlayerVisualizerImpl implements _ThemePlayerVisualizer {
+  const _$ThemePlayerVisualizerImpl(
+      {@JsonKey(unknownEnumValue: VisualizerStyle.bars)
+      this.style = VisualizerStyle.bars,
+      this.color,
+      this.trackColor,
+      this.opacity = 0.45,
+      this.glow = true,
+      this.fill = true});
+
+  factory _$ThemePlayerVisualizerImpl.fromJson(Map<String, dynamic> json) =>
+      _$$ThemePlayerVisualizerImplFromJson(json);
+
+  @override
+  @JsonKey(unknownEnumValue: VisualizerStyle.bars)
+  final VisualizerStyle style;
+  @override
+  final String? color;
+  @override
+  final String? trackColor;
+  @override
+  @JsonKey()
+  final double opacity;
+  @override
+  @JsonKey()
+  final bool glow;
+  @override
+  @JsonKey()
+  final bool fill;
+
+  @override
+  String toString() {
+    return 'ThemePlayerVisualizer(style: $style, color: $color, trackColor: $trackColor, opacity: $opacity, glow: $glow, fill: $fill)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$ThemePlayerVisualizerImpl &&
+            (identical(other.style, style) || other.style == style) &&
+            (identical(other.color, color) || other.color == color) &&
+            (identical(other.trackColor, trackColor) ||
+                other.trackColor == trackColor) &&
+            (identical(other.opacity, opacity) || other.opacity == opacity) &&
+            (identical(other.glow, glow) || other.glow == glow) &&
+            (identical(other.fill, fill) || other.fill == fill));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode =>
+      Object.hash(runtimeType, style, color, trackColor, opacity, glow, fill);
+
+  /// Create a copy of ThemePlayerVisualizer
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$ThemePlayerVisualizerImplCopyWith<_$ThemePlayerVisualizerImpl>
+      get copyWith => __$$ThemePlayerVisualizerImplCopyWithImpl<
+          _$ThemePlayerVisualizerImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$ThemePlayerVisualizerImplToJson(
+      this,
+    );
+  }
+}
+
+abstract class _ThemePlayerVisualizer implements ThemePlayerVisualizer {
+  const factory _ThemePlayerVisualizer(
+      {@JsonKey(unknownEnumValue: VisualizerStyle.bars)
+      final VisualizerStyle style,
+      final String? color,
+      final String? trackColor,
+      final double opacity,
+      final bool glow,
+      final bool fill}) = _$ThemePlayerVisualizerImpl;
+
+  factory _ThemePlayerVisualizer.fromJson(Map<String, dynamic> json) =
+      _$ThemePlayerVisualizerImpl.fromJson;
+
+  @override
+  @JsonKey(unknownEnumValue: VisualizerStyle.bars)
+  VisualizerStyle get style;
+  @override
+  String? get color;
+  @override
+  String? get trackColor;
+  @override
+  double get opacity;
+  @override
+  bool get glow;
+  @override
+  bool get fill;
+
+  /// Create a copy of ThemePlayerVisualizer
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$ThemePlayerVisualizerImplCopyWith<_$ThemePlayerVisualizerImpl>
+      get copyWith => throw _privateConstructorUsedError;
 }
 
 ThemeTokens _$ThemeTokensFromJson(Map<String, dynamic> json) {

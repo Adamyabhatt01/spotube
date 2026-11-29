@@ -157,6 +157,17 @@ class PreferencesTable extends Table {
   TextColumn get playerDock =>
       textEnum<PlayerDock>().withDefault(const Constant("fullWidth"))();
 
+  /// Draw a real-time audio spectrum visualizer behind the bottom player's
+  /// controls. Only renders where spectrum capture is available; off by
+  /// default and no capture runs while off.
+  BoolColumn get playerVisualizer =>
+      boolean().withDefault(const Constant(false))();
+
+  /// Which linear [VisualizerStyle] the bottom-player visualizer uses.
+  /// Default `bars`. No circular styles. See `playerVisualizer`.
+  TextColumn get playerVisualizerStyle => textEnum<VisualizerStyle>()
+      .withDefault(const Constant("bars"))();
+
   /// User's collapse toggle for the sidebar. Binds `app.sidebarCollapsed`;
   /// `toggleSidebar` flips it.
   BoolColumn get sidebarCollapsed =>
@@ -234,6 +245,8 @@ class PreferencesTable extends Table {
       themeTransitionMs: 250,
       volumeControlMode: VolumeControlMode.always,
       playerDock: PlayerDock.fullWidth,
+      playerVisualizer: false,
+      playerVisualizerStyle: VisualizerStyle.bars,
       sidebarCollapsed: false,
       asideOpen: true,
       lastUpdateCheckMs: 0,

@@ -8,7 +8,6 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/collections/side_bar_tiles.dart';
 import 'package:spotube/collections/spotube_icons.dart';
-import 'package:spotube/models/database/database.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/models/radio/radio_station.dart';
 import 'package:spotube/extensions/constrains.dart';
@@ -48,7 +47,7 @@ class Sidebar extends HookConsumerWidget {
 
   /// Optional footer laid out under [child] in the content column, at most
   /// once. Used by the docked player variant: the bar stops at the sidebar
-  /// edge instead of spanning the whole window as a scaffold footer.
+  /// edge instead of spanning the whole shell.
   final Widget? contentFooter;
 
   /// Draws only the sidebar column, without the content column, divider or
@@ -88,8 +87,6 @@ class Sidebar extends HookConsumerWidget {
 
     final layoutMode =
         ref.watch(userPreferencesProvider.select((s) => s.layoutMode));
-    final playerDock = context.playerDock;
-    final measuredPlayerHeight = ref.watch(bottomPlayerHeightProvider);
     final storedLibraryOrder = ref.watch(
       userPreferencesProvider.select((s) => s.sidebarLibraryOrder),
     );
@@ -284,8 +281,6 @@ class Sidebar extends HookConsumerWidget {
     final bottomClearance = sidebarBottomClearanceOf(
       context,
       playerVisible: bottomPlayerVisibleOf(context, layoutMode),
-      dock: playerDock,
-      playerHeight: measuredPlayerHeight,
     );
     final hasThemeHeader = themeUiSlotExists(ref, 'sidebar.header');
     final hasThemeNavBefore = themeUiSlotExists(ref, 'sidebar.nav.before');
@@ -696,7 +691,7 @@ class Sidebar extends HookConsumerWidget {
         Expanded(
           // `child` carries `appRouterSlotKey` (root_app.dart:27). It must
           // always sit at the same tree depth, otherwise toggling `contentFooter`
-          // (docked ↔ floating player) re-parents the keyed router subtree to a
+          // (docked ↔ full-width player) re-parents the keyed router subtree to a
           // different depth and Flutter reports a duplicate GlobalKey. Wrap it in
           // the same Column/Expanded structure either way and only make the
           // footer conditional, so the router slot's ancestors never change.
@@ -853,48 +848,36 @@ Widget _sidebarDragGhost({
 
 /// How much of the window's bottom edge the sidebar has to keep clear of.
 ///
-/// The bottom player is a `Scaffold` footer, and with `floatingFooter: true` the
-/// body gets the full window height while the footer is painted over its bottom.
-/// So the sidebar's own footer — whose profile row carries the settings button —
-/// needs a reservation, and an under-sized one slides that row underneath the
-/// player where the button can no longer be reached.
+/// The bottom player is laid out in flow — docked under the content or, in
+/// full-width mode, in a stable shell column under the sidebar — so it never
+/// paints over the sidebar. With the bar shown, a small bottom pad is all
+/// the reservation the sidebar's own footer needs, which is what keeps the
+/// profile row carrying the settings button reachable.
 ///
-/// The player is built from paddings, icons and text that all follow
-/// `theme.scaling`, so the reservation has to follow it too. The literals are
-/// what the player measures at scaling 1.
+/// Only the `PlayerOverlay` case needs the historic estimate: where
+/// [playerVisible] is false `BottomPlayer` renders a zero-size
+/// `PlayerOverlay` instead of the bar (compact mode, or below the `lg`
+/// breakpoint in the adaptive layout) and the sliding panel can paint over
+/// the sidebar's bottom. The reservation then follows `theme.scaling`, since
+/// the player's paddings, icons and text all follow it too; the literals are
+/// what the player measures at scaling 1. Nothing here reads the nav switch —
+/// the settings row has to stay reachable in a rail-width sidebar exactly as
+/// much as in a labelled one, and keying the reservation to the nav shape is
+/// how that button went missing once already.
 ///
-/// [playerVisible] is false when `BottomPlayer` renders a zero-size
-/// `PlayerOverlay` instead of the bar, which is the case below the `lg`
-/// breakpoint in the adaptive layout. It gates only what the bar grows by, not
-/// the reservation itself: the literals are what the app has always kept, so
-/// switching on it would move the profile row in layouts this work is not
-/// about. Deliberately nothing here reads the nav switch — the settings row has
-/// to stay reachable in a rail-width sidebar exactly as much as in a labelled
-/// one, and keying the reservation to the nav shape is how that button went
-/// missing once already.
-///
-/// [dock] is the exception: a docked player never overlaps the sidebar at
-/// all, so the reservation collapses to a small bottom pad.
 /// Pure clearance math for [sidebarBottomClearanceOf], kept free of
 /// [BuildContext] so the variant matrix is unit-testable.
 double sidebarClearance({
   required bool lgAndUp,
   required bool playerVisible,
   required bool progressBelow,
-  required PlayerDock dock,
   required double scaling,
-  double? playerHeight,
 }) {
-  // The docked player lays out under the content only and never overlaps the
-  // sidebar, so the nav column runs to the window bottom with a small pad.
-  if (dock == PlayerDock.docked) return 12 * scaling;
-  // Theme player slots can grow the bar past the host's estimate; when the
-  // real height is known, reserve it plus a small pad.
-  if (playerVisible && playerHeight != null && playerHeight > 0) {
-    return playerHeight + 12 * scaling;
-  }
+  // Both docks are in flow and never overlap the sidebar; a small pad is
+  // all the clearance there is.
+  if (playerVisible) return 12 * scaling;
   final clearance = (lgAndUp ? 130 : 65) * scaling;
-  if (!playerVisible || !progressBelow) return clearance;
+  if (!progressBelow) return clearance;
   // `progress: below` adds the seek line under the transport controls.
   return clearance + 12 * scaling;
 }
@@ -902,15 +885,11 @@ double sidebarClearance({
 double sidebarBottomClearanceOf(
   BuildContext context, {
   required bool playerVisible,
-  required PlayerDock dock,
-  double? playerHeight,
 }) {
   return sidebarClearance(
     lgAndUp: MediaQuery.sizeOf(context).lgAndUp,
     playerVisible: playerVisible,
     progressBelow: context.progressBelow,
-    dock: dock,
     scaling: Theme.of(context).scaling,
-    playerHeight: playerHeight,
   );
 }

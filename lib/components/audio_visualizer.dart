@@ -1,0 +1,702 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:shadcn_flutter/shadcn_flutter.dart';
+
+import 'package:spotube/models/visualizer_style.dart';
+import 'package:spotube/services/audio_visualizer/audio_spectrum.dart';
+import 'package:spotube/services/audio_visualizer/frequency_groups.dart';
+
+export 'package:spotube/models/visualizer_style.dart';
+
+/// Rows kept for [VisualizerStyle.ridgelines] / `area` history echo.
+const int kVisualizerHistoryCap = 24;
+
+/// Stacked translucent layers in [VisualizerStyle.area].
+const int kAreaWaveLayers = 3;
+
+/// Real-time FFT spectrum visualizer.
+///
+/// Bars are driven entirely by captured PCM spectrum bands; when nothing is
+/// playing they fall back to a flat baseline instead of animating on their
+/// own. All [VisualizerStyle]s are LINEAR (no circular/radial rendering) and
+/// none fabricates motion — layering/smoothing/history are derived only from
+/// real frames. `bars` is the original look.
+class AudioVisualizer extends StatefulWidget {
+  final List<double> bands;
+  final Color color;
+  final Color track;
+  final VisualizerStyle style;
+
+  /// Edge glow / bloom. Theme `player.visualizer.glow`; default on.
+  final bool glow;
+
+  /// Area fills for `wave`/`area`. Theme `player.visualizer.fill`; default on.
+  final bool fill;
+
+  const AudioVisualizer({
+    required this.bands,
+    required this.color,
+    required this.track,
+    this.style = VisualizerStyle.bars,
+    this.glow = true,
+    this.fill = true,
+    super.key,
+  });
+
+  @override
+  State<AudioVisualizer> createState() => _AudioVisualizerState();
+}
+
+class _AudioVisualizerState extends State<AudioVisualizer> {
+  /// Scrolling spectrum snapshots (real frames only), newest last. Used by
+  /// [VisualizerStyle.ridgelines] and `area`'s history echo.
+  final List<List<double>> _history = [];
+
+  @override
+  void didUpdateWidget(covariant AudioVisualizer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bands.isEmpty) return;
+    if (listEquals(widget.bands, oldWidget.bands)) return;
+    _history.add(List<double>.unmodifiable(widget.bands));
+    while (_history.length > kVisualizerHistoryCap) {
+      _history.removeAt(0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _AudioVisualizerPainter(
+        bands: widget.bands,
+        color: widget.color,
+        track: widget.track,
+        style: widget.style,
+        glow: widget.glow,
+        fill: widget.fill,
+        history: _history,
+      ),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+class _AudioVisualizerPainter extends CustomPainter {
+  final List<double> bands;
+  final Color color;
+  final Color track;
+  final VisualizerStyle style;
+  final bool glow;
+  final bool fill;
+  final List<List<double>> history;
+
+  const _AudioVisualizerPainter({
+    required this.bands,
+    required this.color,
+    required this.track,
+    required this.style,
+    required this.glow,
+    required this.fill,
+    required this.history,
+  });
+
+  // ---- colour helpers -----------------------------------------------------
+
+  /// Slightly saturated variant of the theme colour, so a muted accent still
+  /// reads as a spectrum instead of a grey barcode.
+  Color _vivid(Color color) {
+    final hsl = HSLColor.fromColor(color);
+    if (hsl.saturation >= 0.35) return color;
+    return hsl
+        .withSaturation(0.55)
+        .withLightness(hsl.lightness.clamp(0.52, 0.72))
+        .toColor();
+  }
+
+  /// Extra saturation so the colour pops, hue/lightness unchanged.
+  Color _pop(Color base) {
+    final hsl = HSLColor.fromColor(base);
+    return hsl.withSaturation((hsl.saturation + 0.15).clamp(0.0, 1.0)).toColor();
+  }
+
+  Color _hue(Color base, double degrees) {
+    final hsl = HSLColor.fromColor(base);
+    return hsl.withHue((hsl.hue + degrees) % 360).toColor();
+  }
+
+  /// Same colour, different shade: HSL lightness shifted, hue/saturation
+  /// unchanged. Used to layer `area` back(darker)->front(lighter).
+  Color _shade(Color base, double amount) {
+    final hsl = HSLColor.fromColor(base);
+    return hsl
+        .withLightness((hsl.lightness + amount).clamp(0.0, 1.0))
+        .toColor();
+  }
+
+  // ---- band sampling ------------------------------------------------------
+
+  /// Samples [bands] at [index] of [count] sticks (interpolated; the source
+  /// has only [kAudioSpectrumBandCount] bands). Real data, clamped 0..1.
+  double _bandValue(List<double> bands, int index, int count) {
+    if (bands.isEmpty) return 0;
+    if (count <= 1) return bands.first.clamp(0.0, 1.0).toDouble();
+    final position = index * (bands.length - 1) / (count - 1);
+    final lower = position.floor();
+    final upper = position.ceil();
+    final t = position - lower;
+    final a = bands[lower].clamp(0.0, 1.0).toDouble();
+    final b = bands[upper].clamp(0.0, 1.0).toDouble();
+    return a + (b - a) * t;
+  }
+
+  List<double> _values(int count, [List<double>? source]) {
+    final src = source ?? bands;
+    return List<double>.generate(count, (i) => _bandValue(src, i, count));
+  }
+
+  /// Spatial smoothing across REAL bands (moving average); never invents
+  /// motion, just softens. Returns same length.
+  List<double> _smooth(List<double> v, [int radius = 1]) {
+    if (v.length < 3 || radius <= 0) return v;
+    final out = List<double>.filled(v.length, 0);
+    for (var i = 0; i < v.length; i++) {
+      var sum = 0.0;
+      var n = 0;
+      for (var k = i - radius; k <= i + radius; k++) {
+        if (k < 0 || k >= v.length) continue;
+        sum += v[k];
+        n++;
+      }
+      out[i] = n == 0 ? v[i] : sum / n;
+    }
+    return out;
+  }
+
+  // ---- smooth spectrum path (Catmull-Rom -> cubic) ------------------------
+
+  Path _spectrumPath(
+    List<double> values,
+    Size size,
+    double baseY,
+    double maxHeight,
+  ) {
+    final n = values.length;
+    final path = Path();
+    if (n == 0) return path;
+    if (n == 1) {
+      final y = baseY - values.first.clamp(0.0, 1.0) * maxHeight;
+      return path
+        ..moveTo(0, y)
+        ..lineTo(size.width, y);
+    }
+    final pts = <Offset>[
+      for (var i = 0; i < n; i++)
+        Offset(
+          i * size.width / (n - 1),
+          baseY - values[i].clamp(0.0, 1.0) * maxHeight,
+        ),
+    ];
+    path.moveTo(pts[0].dx, pts[0].dy);
+    for (var i = 0; i < n - 1; i++) {
+      final p0 = pts[i == 0 ? 0 : i - 1];
+      final p1 = pts[i];
+      final p2 = pts[i + 1];
+      final p3 = pts[i + 2 < n ? i + 2 : n - 1];
+      final c1 = Offset(p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6);
+      final c2 = Offset(p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6);
+      path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
+    }
+    return path;
+  }
+
+  // ---- shared paints ------------------------------------------------------
+
+  Paint _barPaint(Size size, double baseline, Color accent) {
+    return Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [
+          accent.withValues(alpha: 0.30),
+          accent,
+          _hue(accent, 32),
+        ],
+      ).createShader(Rect.fromLTRB(0, 0, size.width, baseline));
+  }
+
+  void _trackLine(Canvas canvas, Size size, double y) {
+    canvas.drawLine(
+      Offset(0, y),
+      Offset(size.width, y),
+      Paint()
+        ..color = track.withValues(alpha: 0.4)
+        ..strokeWidth = 1,
+    );
+  }
+
+  // ---- dispatch -----------------------------------------------------------
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    switch (style) {
+      case VisualizerStyle.bars:
+        _paintBars(canvas, size, mirrored: false);
+      case VisualizerStyle.mirrored:
+        _paintBars(canvas, size, mirrored: true);
+      case VisualizerStyle.glow:
+        _paintGlow(canvas, size);
+      case VisualizerStyle.capsules:
+        _paintCapsules(canvas, size);
+      case VisualizerStyle.blocks:
+        _paintBlocks(canvas, size);
+      case VisualizerStyle.dots:
+        _paintDots(canvas, size);
+      case VisualizerStyle.wave:
+        _paintWave(canvas, size);
+      case VisualizerStyle.area:
+        _paintArea(canvas, size);
+      case VisualizerStyle.line:
+        _paintLine(canvas, size);
+      case VisualizerStyle.ridgelines:
+        _paintRidgelines(canvas, size);
+    }
+  }
+
+  // ---- bars / mirrored ----------------------------------------------------
+
+  void _paintBars(Canvas canvas, Size size, {required bool mirrored}) {
+    final count = (size.width / 10).round().clamp(kAudioSpectrumBandCount, 320);
+    final slot = size.width / count;
+    final barWidth = math.min(slot * 0.52, 8.0);
+    final accent = _vivid(color);
+    final radius = Radius.circular(barWidth / 2);
+
+    if (mirrored) {
+      final centerY = size.height * 0.5;
+      final maxHeight = size.height * 0.46;
+      final barPaint = _barPaint(size, size.height, accent);
+      // Soft centre glow line.
+      canvas.drawLine(
+        Offset(0, centerY + 0.5),
+        Offset(size.width, centerY + 0.5),
+        Paint()..color = track.withValues(alpha: 0.4)..strokeWidth = 1,
+      );
+      for (var i = 0; i < count; i++) {
+        final value = _bandValue(bands, i, count);
+        final height = value * maxHeight + 1;
+        final x = i * slot + (slot - barWidth) / 2;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(x, centerY - height, x + barWidth, centerY + height),
+            radius,
+          ),
+          barPaint,
+        );
+      }
+      return;
+    }
+
+    final baseline = size.height * 0.86;
+    final maxHeight = size.height * 0.72;
+    final barPaint = _barPaint(size, baseline, accent);
+    final reflectionPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [accent.withValues(alpha: 0.14), accent.withValues(alpha: 0.0)],
+      ).createShader(Rect.fromLTRB(0, baseline, size.width, size.height));
+    final peakPaint = Paint()..color = _hue(accent, 32);
+    for (var i = 0; i < count; i++) {
+      final value = _bandValue(bands, i, count);
+      final height = value * maxHeight + 2;
+      final x = i * slot + (slot - barWidth) / 2;
+      final top = baseline - height;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTRB(x, top, x + barWidth, baseline), radius),
+        barPaint,
+      );
+      // Bright peak cap.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x, top, x + barWidth, math.min(baseline, top + 2)),
+          radius,
+        ),
+        peakPaint,
+      );
+      // Gradient reflection.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x, baseline + 4, x + barWidth, baseline + 4 + height * 0.18),
+          radius,
+        ),
+        reflectionPaint,
+      );
+    }
+    _trackLine(canvas, size, baseline + 1);
+  }
+
+  // ---- glow ---------------------------------------------------------------
+
+  void _paintGlow(Canvas canvas, Size size) {
+    final count = (size.width / 10).round().clamp(kAudioSpectrumBandCount, 320);
+    final slot = size.width / count;
+    final barWidth = math.min(slot * 0.52, 8.0);
+    final baseline = size.height * 0.9;
+    final maxHeight = size.height * 0.78;
+    final accent = _vivid(color);
+    final radius = Radius.circular(barWidth / 2);
+    final barPaint = _barPaint(size, baseline, accent);
+    final haloPaint = Paint()
+      ..color = accent.withValues(alpha: 0.45)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+    final bloomPaint = Paint()
+      ..color = _hue(accent, 32).withValues(alpha: 0.30)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2)
+      ..blendMode = BlendMode.plus;
+
+    for (var i = 0; i < count; i++) {
+      final value = _bandValue(bands, i, count);
+      final height = value * maxHeight + 2;
+      final x = i * slot + (slot - barWidth) / 2;
+      final rect = Rect.fromLTRB(x, baseline - height, x + barWidth, baseline);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), haloPaint);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), barPaint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(rect.deflate(0.5), radius),
+        bloomPaint,
+      );
+    }
+  }
+
+  // ---- capsules -----------------------------------------------------------
+
+  void _paintCapsules(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(1, 320);
+    final slot = size.width / count;
+    final barWidth = math.min(slot * 0.62, 10.0);
+    final baseline = size.height * 0.92;
+    final maxHeight = size.height * 0.8;
+    final accent = _vivid(color);
+    final paint = _barPaint(size, baseline, accent);
+    final radius = Radius.circular(barWidth / 2);
+    // Subtle top highlight.
+    final highlight = Paint()
+      ..color = Colors.white.withValues(alpha: 0.18)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1);
+
+    for (var i = 0; i < count; i++) {
+      final value = _bandValue(bands, i, count);
+      final height = (value * maxHeight).clamp(0.0, maxHeight) + barWidth;
+      final x = i * slot + (slot - barWidth) / 2;
+      final rect = Rect.fromLTRB(x, baseline - height, x + barWidth, baseline);
+      canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x + barWidth * 0.25, rect.top + 1, x + barWidth * 0.75, rect.top + barWidth * 0.4),
+          radius,
+        ),
+        highlight,
+      );
+    }
+  }
+
+  // ---- blocks (linear LCD / LED) -----------------------------------------
+
+  void _paintBlocks(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(1, 320);
+    final slot = size.width / count;
+    final barWidth = math.min(slot * 0.52, 8.0);
+    final accent = _vivid(color);
+    final baseline = size.height * 0.92;
+    final maxHeight = size.height * 0.8;
+
+    const segments = 8;
+    const gap = 1.5;
+    final segHeight = (maxHeight / segments) - gap;
+    final dimPaint = Paint()..color = accent.withValues(alpha: 0.12);
+
+    for (var i = 0; i < count; i++) {
+      final value = _bandValue(bands, i, count);
+      final lit = (value * segments).round().clamp(0, segments);
+      final x = i * slot + (slot - barWidth) / 2;
+      for (var s = 0; s < segments; s++) {
+        final y = baseline - (s + 1) * (segHeight + gap) + gap;
+        final rect = Rect.fromLTRB(x, y, x + barWidth, y + segHeight);
+        if (s < lit) {
+          // Per-segment color ramp; peak segment brightest.
+          final t = segments <= 1 ? 0.0 : s / (segments - 1);
+          final color = Color.lerp(accent, _hue(accent, 32), t)!;
+          canvas.drawRect(
+            rect,
+            Paint()
+              ..color = color.withValues(alpha: s == lit - 1 ? 1.0 : 0.85),
+          );
+        } else {
+          canvas.drawRect(rect, dimPaint);
+        }
+      }
+    }
+  }
+
+  // ---- dots ---------------------------------------------------------------
+
+  void _paintDots(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(1, 320);
+    final slot = size.width / count;
+    final radius = math.min(slot * 0.22, 2.5);
+    final accent = _vivid(color);
+    final baseline = size.height * 0.9;
+    final maxHeight = size.height * 0.78;
+
+    const segments = 6;
+    final segStep = maxHeight / segments;
+    final dimPaint = Paint()..color = accent.withValues(alpha: 0.12);
+
+    for (var i = 0; i < count; i++) {
+      final value = _bandValue(bands, i, count);
+      final lit = (value * segments).round().clamp(0, segments);
+      final cx = i * slot + slot / 2;
+      for (var s = 0; s < segments; s++) {
+        final cy = baseline - s * segStep - segStep / 2;
+        final t = segments <= 1 ? 0.0 : s / (segments - 1);
+        final color = Color.lerp(accent, _hue(accent, 32), t)!;
+        canvas.drawCircle(
+          Offset(cx, cy),
+          radius,
+          s < lit ? (Paint()..color = color) : dimPaint,
+        );
+      }
+      // Real peak dot on top; dim at silence.
+      canvas.drawCircle(
+        Offset(cx, baseline + radius * 1.5),
+        radius,
+        lit > 0 ? (Paint()..color = accent) : dimPaint,
+      );
+    }
+  }
+
+  // ---- wave (single smooth spectrum wave) --------------------------------
+
+  void _paintWave(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final baseY = size.height * 0.9;
+    final maxHeight = size.height * 0.78;
+    final accent = _vivid(color);
+    final values = _smooth(_values(count));
+    final path = _spectrumPath(values, size, baseY, maxHeight);
+
+    // Light fill.
+    if (fill) {
+      final fillPath = Path.from(path)
+        ..lineTo(size.width, baseY)
+        ..lineTo(0, baseY)
+        ..close();
+      canvas.drawPath(
+        fillPath,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [accent.withValues(alpha: 0.28), accent.withValues(alpha: 0.02)],
+          ).createShader(Rect.fromLTRB(0, 0, size.width, baseY)),
+      );
+    }
+    // Glowing edge.
+    if (glow) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = accent.withValues(alpha: 0.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+    _trackLine(canvas, size, baseY + 1);
+  }
+
+  // ---- area (multi-wave: one linear spectrum wave per FREQUENCY GROUP) ----
+  //
+  // `bass` + `vocal`(mid-range) + `treble`, stacked back->front with
+  // per-layer translucency/hue/offset/gradient. FRONT WAVE IS MOST
+  // PROMINENT. REAL data only (sliced real bands); no fabricated splitting;
+  // no synthetic motion; silence->all flat; NOT time-domain oscilloscope;
+  // NOT true vocal/source separation. Linear; no circular.
+
+  void _paintArea(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final baseY = size.height * 0.9;
+    final maxHeight = size.height * 0.78;
+    // ONE base colour; layers differ by SHADE (lightness), not hue.
+    final baseVivid = _pop(_vivid(color));
+
+    // Back -> front. Vocal in front, bass behind, treble between.
+    const groups = [
+      FrequencyGroup.bass,
+      FrequencyGroup.treble,
+      FrequencyGroup.vocal,
+    ];
+    // Per-layer translucency; front (last) most prominent.
+    const alphas = [0.16, 0.24, 0.46];
+    // SAME colour, different shade: darker in back, lighter in front.
+    const shades = [-0.16, 0.0, 0.14];
+    const edgeWidths = [1.0, 1.0, 1.5];
+    final offsetStep = size.height * 0.02;
+    final layers = groups.length;
+
+    for (var li = 0; li < layers; li++) {
+      final group = groups[li];
+      // Real slice of real bands for this frequency region, smoothed.
+      final raw = groupBands(bands, group);
+      final groupValues = _smooth(_values(count, raw.isEmpty ? bands : raw));
+      final yBase = baseY + li * offsetStep;
+      // Same hue/saturation, different lightness shade.
+      final layerColor = _shade(baseVivid, shades[li]);
+      final path = _spectrumPath(groupValues, size, yBase, maxHeight);
+
+      if (fill) {
+        final fillPath = Path.from(path)
+          ..lineTo(size.width, yBase)
+          ..lineTo(0, yBase)
+          ..close();
+        canvas.drawPath(
+          fillPath,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                layerColor.withValues(alpha: alphas[li] + 0.10),
+                layerColor.withValues(alpha: 0.02),
+              ],
+            ).createShader(Rect.fromLTRB(0, 0, size.width, yBase)),
+        );
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = layerColor.withValues(alpha: (alphas[li] + 0.2).clamp(0.0, 1.0))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = edgeWidths[li]
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    // Front wave is most prominent: lighter shade, highest alpha, thicker
+    // edge, glowing edge on top; glow tints toward white.
+    final frontY = baseY + (layers - 1) * offsetStep;
+    if (glow) {
+      final frontGroup = groups.last;
+      final frontRaw = groupBands(bands, frontGroup);
+      final frontValues =
+          _smooth(_values(count, frontRaw.isEmpty ? bands : frontRaw));
+      final front = _spectrumPath(frontValues, size, frontY, maxHeight);
+      final frontColor = _shade(baseVivid, shades.last);
+      canvas.drawPath(
+        front,
+        Paint()
+          ..color = Color.lerp(frontColor, Colors.white, 0.15)!
+              .withValues(alpha: 0.45)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+    }
+    _trackLine(canvas, size, frontY + 1);
+  }
+
+  // ---- line ---------------------------------------------------------------
+
+  void _paintLine(Canvas canvas, Size size) {
+    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final baseY = size.height * 0.9;
+    final maxHeight = size.height * 0.78;
+    final accent = _vivid(color);
+    final path = _spectrumPath(_smooth(_values(count)), size, baseY, maxHeight);
+    if (glow) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = accent.withValues(alpha: 0.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = accent
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.25
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  // ---- ridgelines (linear waterfall; real history) -----------------------
+
+  void _paintRidgelines(Canvas canvas, Size size) {
+    final accent = _vivid(color);
+    final rows = [...history, if (bands.isNotEmpty) bands];
+    if (rows.isEmpty) {
+      _trackLine(canvas, size, size.height * 0.9);
+      return;
+    }
+    final rowCount = rows.length;
+    final rowStep = (size.height * 0.8) / kVisualizerHistoryCap;
+    final amp = size.height * 0.18;
+    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final baselineBottom = size.height * 0.95;
+
+    for (var r = 0; r < rowCount; r++) {
+      final row = _smooth(_values(count, rows[r]));
+      final age = rowCount - 1 - r;
+      final yBase = baselineBottom - age * rowStep;
+      final alpha = (0.15 + 0.85 * (r / rowCount)).clamp(0.05, 0.9);
+      final color = _hue(accent, age * 1.5);
+      final path = Path();
+      for (var i = 0; i < count; i++) {
+        final x = count <= 1 ? 0.0 : i * size.width / (count - 1);
+        final v = _bandValue(row, i, count).clamp(0.0, 1.0);
+        final y = yBase - v * amp;
+        if (i == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: alpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..isAntiAlias = true
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AudioVisualizerPainter oldDelegate) {
+    return !listEquals(bands, oldDelegate.bands) ||
+        color != oldDelegate.color ||
+        track != oldDelegate.track ||
+        style != oldDelegate.style ||
+        glow != oldDelegate.glow ||
+        fill != oldDelegate.fill ||
+        history.length != oldDelegate.history.length;
+  }
+}

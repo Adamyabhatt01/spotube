@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart' as paths;
 import 'package:shadcn_flutter/shadcn_flutter.dart' hide join;
 import 'package:spotube/models/color.dart';
 import 'package:spotube/models/database/database.dart';
+import 'package:spotube/models/visualizer_style.dart';
 import 'package:spotube/models/equalizer/equalizer.dart';
 import 'package:spotube/models/metadata/market.dart';
 import 'package:spotube/provider/database/database.dart';
@@ -256,6 +257,14 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
 
   void setPlayerDock(PlayerDock dock) {
     setData(PreferencesTableCompanion(playerDock: Value(dock)));
+  }
+
+  void setPlayerVisualizer(bool enabled) {
+    setData(PreferencesTableCompanion(playerVisualizer: Value(enabled)));
+  }
+
+  void setPlayerVisualizerStyle(VisualizerStyle style) {
+    setData(PreferencesTableCompanion(playerVisualizerStyle: Value(style)));
   }
 
   void setTransparentWindow(bool enabled) {

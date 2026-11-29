@@ -10,6 +10,7 @@ import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/collections/spotube_icons.dart';
 import 'package:spotube/components/adaptive/adaptive_select_tile.dart';
 import 'package:spotube/models/database/database.dart';
+import 'package:spotube/models/visualizer_style.dart';
 import 'package:spotube/modules/settings/playback/edit_connect_port_dialog.dart';
 import 'package:spotube/modules/settings/playback/source_priority_dialog.dart';
 import 'package:spotube/modules/settings/section_card_with_heading.dart';
@@ -39,6 +40,8 @@ class SettingsPlaybackSection extends HookConsumerWidget {
         endlessPlayback: p.endlessPlayback,
         enableConnect: p.enableConnect,
         playerDock: p.playerDock,
+        playerVisualizer: p.playerVisualizer,
+        playerVisualizerStyle: p.playerVisualizerStyle,
       ),
     ));
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
@@ -114,6 +117,35 @@ class SettingsPlaybackSection extends HookConsumerWidget {
             ),
           ],
         ),
+        ListTile(
+          leading: const Icon(SpotubeIcons.equalizer),
+          title: Text(context.l10n.player_visualizer),
+          subtitle: Text(context.l10n.player_visualizer_description),
+          trailing: Switch(
+            value: preferences.playerVisualizer,
+            onChanged: preferencesNotifier.setPlayerVisualizer,
+          ),
+          onTap: () => preferencesNotifier
+              .setPlayerVisualizer(!preferences.playerVisualizer),
+        ),
+        if (preferences.playerVisualizer)
+          AdaptiveSelectTile<VisualizerStyle>(
+            secondary: const Icon(SpotubeIcons.equalizer),
+            title: Text(context.l10n.player_visualizer_style),
+            value: preferences.playerVisualizerStyle,
+            onChanged: (value) {
+              if (value != null) {
+                preferencesNotifier.setPlayerVisualizerStyle(value);
+              }
+            },
+            options: [
+              for (final style in VisualizerStyle.values)
+                SelectItemButton(
+                  value: style,
+                  child: Text(_visualizerStyleLabel(context, style)),
+                ),
+            ],
+          ),
         if (sourcePresets.presets.isNotEmpty) ...[
           AdaptiveSelectTile(
             secondary: const Icon(SpotubeIcons.plugin),
@@ -324,4 +356,20 @@ class SettingsPlaybackSection extends HookConsumerWidget {
       ],
     );
   }
+}
+
+String _visualizerStyleLabel(BuildContext context, VisualizerStyle style) {
+  final l10n = context.l10n;
+  return switch (style) {
+    VisualizerStyle.bars => l10n.player_visualizer_style_bars,
+    VisualizerStyle.mirrored => l10n.player_visualizer_style_mirrored,
+    VisualizerStyle.wave => l10n.player_visualizer_style_wave,
+    VisualizerStyle.area => l10n.player_visualizer_style_area,
+    VisualizerStyle.line => l10n.player_visualizer_style_line,
+    VisualizerStyle.capsules => l10n.player_visualizer_style_capsules,
+    VisualizerStyle.blocks => l10n.player_visualizer_style_blocks,
+    VisualizerStyle.dots => l10n.player_visualizer_style_dots,
+    VisualizerStyle.ridgelines => l10n.player_visualizer_style_ridgelines,
+    VisualizerStyle.glow => l10n.player_visualizer_style_glow,
+  };
 }

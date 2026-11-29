@@ -102,12 +102,10 @@ class PlayerRegion extends ConsumerWidget {
         stretch: true,
       );
     }
-    return MeasuredBottomPlayer(
-      child: LayoutBuilder(
-        builder: (context, constraints) => PlayerSeekWidth(
-          width: constraints.maxWidth,
-          child: const BottomPlayer(forceBar: true),
-        ),
+    return LayoutBuilder(
+      builder: (context, constraints) => PlayerSeekWidth(
+        width: constraints.maxWidth,
+        child: const BottomPlayer(forceBar: true),
       ),
     );
   }

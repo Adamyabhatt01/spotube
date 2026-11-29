@@ -96,7 +96,13 @@ extension AppLayoutX on BuildContext {
   ThemeLayout get layout => _layout;
 
   /// The footer shape resolved once by the app root.
-  PlayerDock get playerDock => _appLayout?.playerDock ?? PlayerDock.fullWidth;
+  ///
+  /// Unlike the token getters this one registers a dependency on [AppLayout]:
+  /// the dock is switched at runtime from Settings, and a non-depending read
+  /// left the shell stuck on the old shape until an unrelated rebuild.
+  PlayerDock get playerDock =>
+      dependOnInheritedWidgetOfExactType<AppLayout>()?.playerDock ??
+      PlayerDock.fullWidth;
 
   /// The theme's volume-control override, if it declared one.
   bool? get volumeOverride => _appLayout?.volumeOverride;

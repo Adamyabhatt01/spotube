@@ -7,6 +7,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/remote.dart';
 import 'package:encrypt/encrypt.dart';
 import 'package:spotube/models/color.dart';
+import 'package:spotube/models/visualizer_style.dart';
 import 'package:media_kit/media_kit.dart' hide Track;
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -89,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 31;
+  int get schemaVersion => 33;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1002,6 +1003,50 @@ class AppDatabase extends _$AppDatabase {
               "SET youtube_client_engine = '$replacement' "
               "WHERE youtube_client_engine = 'ytdlpFlutter'",
             );
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from31To32: (m, schema) async {
+          try {
+            // Bottom-player visualizer opt-in; default off.
+            final columns = await m.database
+                .customSelect(
+                  "PRAGMA table_info('preferences_table')",
+                )
+                .get();
+            final names = columns
+                .map((row) => row.read<String>('name'))
+                .toSet();
+            if (!names.contains('player_visualizer')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.playerVisualizer,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from32To33: (m, schema) async {
+          try {
+            // Bottom-player visualizer style; default `bars`.
+            final columns = await m.database
+                .customSelect(
+                  "PRAGMA table_info('preferences_table')",
+                )
+                .get();
+            final names = columns
+                .map((row) => row.read<String>('name'))
+                .toSet();
+            if (!names.contains('player_visualizer_style')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.playerVisualizerStyle,
+              );
+            }
           } catch (e, stack) {
             AppLogger.reportError(e, stack);
             rethrow;

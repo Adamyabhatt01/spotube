@@ -4,6 +4,12 @@ import 'dart:typed_data';
 /// Number of bars the visualizer draws.
 const int kAudioSpectrumBandCount = 28;
 
+/// Lowest analyzed frequency (Hz); log-spaced bands start here.
+const double kAudioSpectrumMinFrequency = 40;
+
+/// Highest analyzed frequency (Hz); log-spaced bands end here.
+const double kAudioSpectrumMaxFrequency = 16000;
+
 /// FFT window and hop. At 44.1 kHz the window is ~46 ms and a new frame is
 /// produced every ~23 ms, which is smooth enough to look live without making
 /// the main isolate work for it.
@@ -22,8 +28,8 @@ class AudioSpectrumAnalyzer {
     this.sampleRate = kAudioSpectrumSampleRate,
     this.bandCount = kAudioSpectrumBandCount,
     this.windowSize = kAudioSpectrumWindowSize,
-    this.minFrequency = 40,
-    this.maxFrequency = 16000,
+    this.minFrequency = kAudioSpectrumMinFrequency,
+    this.maxFrequency = kAudioSpectrumMaxFrequency,
     this.floorDb = -58,
     this.ceilingDb = -6,
     this.tiltDbPerBand = 0.55,
@@ -69,6 +75,25 @@ class AudioSpectrumAnalyzer {
   late final List<double> _smoothed;
   final List<int> _binStart = [];
   final List<int> _binEnd = [];
+
+  /// Log-spaced band edges in Hz, length `bandCount + 1`. Real analyzer
+  /// geometry (not estimated): band `i` spans `bandEdgesHz[i]..bandEdgesHz[i+1]`.
+  List<double> get bandEdgesHz {
+    final ratio = maxFrequency / minFrequency;
+    return [
+      for (var i = 0; i <= bandCount; i++)
+        minFrequency * math.pow(ratio, i / bandCount).toDouble(),
+    ];
+  }
+
+  /// Log-spaced band centers in Hz, length `bandCount`.
+  List<double> get bandCenterHz {
+    final edges = bandEdgesHz;
+    return [for (var i = 0; i < bandCount; i++) (edges[i] + edges[i + 1]) / 2];
+  }
+
+  /// FFT bin range `[start, end)` backing band [band]; exposed read-only.
+  (int, int) bandBinRange(int band) => (_binStart[band], _binEnd[band]);
 
   /// Analyzes [samples] and returns [bandCount] values in `0..1`.
   ///

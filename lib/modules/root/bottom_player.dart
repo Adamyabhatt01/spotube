@@ -7,6 +7,7 @@ import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
 import 'package:spotube/collections/assets.gen.dart';
 import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/collections/spotube_icons.dart';
+import 'package:spotube/components/audio_visualizer.dart';
 import 'package:spotube/models/database/database.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/modules/app_layout/app_layout.dart';
@@ -19,6 +20,7 @@ import 'package:spotube/modules/player/volume_slider.dart';
 import 'package:spotube/extensions/constrains.dart';
 import 'package:spotube/extensions/context.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
+import 'package:spotube/provider/audio_visualizer/audio_spectrum_provider.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/utils/theme_converter.dart';
@@ -29,57 +31,6 @@ import 'package:spotube/modules/player/radio/radio_player_bar.dart';
 import 'package:spotube/modules/player/radio/radio_player_overlay.dart';
 import 'package:spotube/modules/theme_background/real_transparency.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_host.dart';
-
-/// The floating player's height, measured after layout.
-///
-/// Theme player slots can make the bar taller than the host's historic
-/// estimate, so the sidebar reserves the real height.
-final bottomPlayerHeightProvider = StateProvider<double>((ref) => 0);
-
-/// Reports [BottomPlayer]'s laid-out height to [bottomPlayerHeightProvider].
-class MeasuredBottomPlayer extends ConsumerStatefulWidget {
-  final Widget child;
-
-  const MeasuredBottomPlayer({required this.child, super.key});
-
-  @override
-  ConsumerState<MeasuredBottomPlayer> createState() =>
-      _MeasuredBottomPlayerState();
-}
-
-class _MeasuredBottomPlayerState extends ConsumerState<MeasuredBottomPlayer> {
-  final _key = GlobalKey();
-  double? _reported;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
-  }
-
-  void _report() {
-    if (!mounted) return;
-    final box = _key.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.hasSize) return;
-    final height = box.size.height;
-    if (height == _reported) return;
-    _reported = height;
-    ref.read(bottomPlayerHeightProvider.notifier).state = height;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return NotificationListener<SizeChangedLayoutNotification>(
-      onNotification: (_) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _report());
-        return true;
-      },
-      child: SizeChangedLayoutNotifier(
-        child: KeyedSubtree(key: _key, child: widget.child),
-      ),
-    );
-  }
-}
 
 class BottomPlayer extends HookConsumerWidget {
   /// Draws the in-flow bar even where the host would normally swap in the
@@ -131,8 +82,8 @@ class BottomPlayer extends HookConsumerWidget {
 
     // The window breakpoint is not the player's breakpoint: a docked player
     // can be only ~700px wide at a 900px window. Volume is the widest optional
-    // control, so drop it before the row has to overflow. The full-width
-    // footer has no width scope and falls back to the window width.
+    // control, so drop it before the row has to overflow. The full-width bar
+    // has no `PlayerSeekWidth` scope and falls back to the window width.
     final playerWidth =
         PlayerSeekWidth.maybeOf(context) ?? MediaQuery.sizeOf(context).width;
     final showVolume =
@@ -255,25 +206,101 @@ class BottomPlayer extends HookConsumerWidget {
       fillColor: realTransparent ? Colors.transparent : playerBackground,
       borderColor: realTransparent ? null : playerBorderColor,
       borderWidth: realTransparent ? null : playerBorderWidth,
-      child: !playerLayout.showProgress
-          ? bar
-          : hasThemeProgress
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    bar,
-                    const ThemeSlot('player.progress'),
-                  ],
-                )
-              : !progressBelow
-                  ? bar
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        bar,
-                        const PlayerProgress(inline: false),
-                      ],
-                    ),
+      child: _withVisualizer(
+        context,
+        ref,
+        child: !playerLayout.showProgress
+            ? bar
+            : hasThemeProgress
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      bar,
+                      const ThemeSlot('player.progress'),
+                    ],
+                  )
+                : !progressBelow
+                    ? bar
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          bar,
+                          const PlayerProgress(inline: false),
+                        ],
+                      ),
+      ),
+    );
+  }
+
+  /// Lays the live spectrum visualizer (`playerVisualizer` preference)
+  /// BEHIND [child], keeping controls and seek line on top. The visualizer
+  /// is painted inside the bar on its own ground, so it changes nothing
+  /// behind the bar; it renders only when spectrum capture is `live`.
+  Widget _withVisualizer(
+    BuildContext context,
+    WidgetRef ref, {
+    required Widget child,
+  }) {
+    final enabled =
+        ref.watch(userPreferencesProvider.select((s) => s.playerVisualizer));
+    if (!enabled) return child;
+    final style = ref
+        .watch(userPreferencesProvider.select((s) => s.playerVisualizerStyle));
+    return Stack(
+      children: [
+        Positioned.fill(child: BottomBarVisualizer(style: style)),
+        child,
+      ],
+    );
+  }
+}
+
+/// Bottom-bar background spectrum. Only mounted when `playerVisualizer` is
+/// on, so [audioSpectrumProvider] (and its `parec` capture) runs only then;
+/// `autoDispose` stops capture when it unmounts. Renders nothing unless
+/// real FFT frames are arriving; no synthetic motion.
+class BottomBarVisualizer extends ConsumerWidget {
+  const BottomBarVisualizer({this.style = VisualizerStyle.bars, super.key});
+
+  /// Linear rendering style; no circular styles.
+  final VisualizerStyle style;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final spectrum = ref.watch(audioSpectrumProvider).asData?.value;
+    if (spectrum == null ||
+        spectrum.status != AudioSpectrumStatus.live ||
+        spectrum.bands.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final scheme = Theme.of(context).colorScheme;
+    // Theme `layout.player.visualizer`. Applies only where the user has
+    // `playerVisualizer` on; cannot force capture or override honesty.
+    final viz = context.layout.player.visualizer;
+    // Style precedence: an explicit non-`bars` user choice wins; otherwise
+    // the theme's `visualizer.style`, else `bars`.
+    final effectiveStyle = style == VisualizerStyle.bars ? viz.style : style;
+    final accent = _themePlayerColor(context, viz.color) ?? scheme.primary;
+    final track =
+        _themePlayerColor(context, viz.trackColor) ?? Colors.transparent;
+    return IgnorePointer(
+      child: ClipRect(
+        child: Opacity(
+          // Quiet background: controls on top stay legible; the bar's own
+          // ground shows through. Theme-set `opacity`.
+          opacity: viz.opacity.clamp(0.0, 1.0),
+          child: RepaintBoundary(
+            child: AudioVisualizer(
+              bands: spectrum.bands,
+              color: accent,
+              track: track,
+              style: effectiveStyle,
+              glow: viz.glow,
+              fill: viz.fill,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -316,10 +343,10 @@ class BottomPlayerVolume extends HookConsumerWidget {
   }
 }
 
-/// Whether [BottomPlayer] draws the bar at the foot of the window.
+/// Whether [BottomPlayer] draws the in-flow bar.
 ///
 /// The narrow layouts get a floating [PlayerOverlay] instead, which occupies
-/// nothing in the layout — so anything reserving space for this bar has to ask
+/// no in-flow space — so anything reserving space for this bar has to ask
 /// first. The sidebar's bottom reservation is the one that matters: a
 /// reservation made for a bar that is not there just lifts the profile row off
 /// the bottom edge, while one missing for a bar that is there hides the

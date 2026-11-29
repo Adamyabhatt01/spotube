@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:spotube/collections/spotube_icons.dart';
+import 'package:spotube/components/audio_visualizer.dart';
 import 'package:spotube/components/button/back_button.dart';
 import 'package:spotube/components/titlebar/titlebar.dart';
 import 'package:spotube/extensions/context.dart';
@@ -17,7 +17,6 @@ import 'package:spotube/provider/mono_audio_provider.dart';
 import 'package:spotube/provider/spatial_audio_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/provider/volume_provider.dart';
-import 'package:spotube/services/audio_visualizer/audio_spectrum.dart';
 import 'package:spotube/utils/platform.dart';
 
 @RoutePage()
@@ -721,7 +720,7 @@ class _VisualizerCard extends ConsumerWidget {
           const Gap(12),
           SizedBox(
             height: 128,
-            child: _AudioVisualizer(
+            child: AudioVisualizer(
               bands: state?.bands ?? const [],
               color: theme.colorScheme.primary,
               track: theme.colorScheme.border,
@@ -730,148 +729,6 @@ class _VisualizerCard extends ConsumerWidget {
         ],
       ),
     );
-  }
-}
-
-/// Draws the live FFT bands published by [audioSpectrumProvider].
-///
-/// The bars are driven entirely by captured PCM; when nothing is playing they
-/// fall back to the two-pixel baseline instead of animating on their own.
-class _AudioVisualizer extends StatelessWidget {
-  final List<double> bands;
-  final Color color;
-  final Color track;
-
-  const _AudioVisualizer({
-    required this.bands,
-    required this.color,
-    required this.track,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _VisualizerPainter(
-        bands: bands,
-        color: color,
-        track: track,
-      ),
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _VisualizerPainter extends CustomPainter {
-  final List<double> bands;
-  final Color color;
-  final Color track;
-
-  const _VisualizerPainter({
-    required this.bands,
-    required this.color,
-    required this.track,
-  });
-
-  /// Slightly saturated variant of the theme colour, so a muted accent still
-  /// reads as a spectrum instead of a grey barcode.
-  Color _vivid(Color color) {
-    final hsl = HSLColor.fromColor(color);
-    if (hsl.saturation >= 0.35) return color;
-    return hsl
-        .withSaturation(0.55)
-        .withLightness(hsl.lightness.clamp(0.52, 0.72))
-        .toColor();
-  }
-
-  /// Samples [bands] at [index] of [count] sticks.
-  ///
-  /// The captured spectrum only has [kAudioSpectrumBandCount] bands. A wider
-  /// card must not just spread those few sticks apart, so the bands are
-  /// interpolated across however many sticks fit the available width.
-  double _bandValue(List<double> bands, int index, int count) {
-    if (bands.isEmpty) return 0;
-    if (count <= 1) return bands.first.clamp(0.0, 1.0).toDouble();
-
-    final position = index * (bands.length - 1) / (count - 1);
-    final lower = position.floor();
-    final upper = position.ceil();
-    final t = position - lower;
-    final a = bands[lower].clamp(0.0, 1.0).toDouble();
-    final b = bands[upper].clamp(0.0, 1.0).toDouble();
-    return a + (b - a) * t;
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-
-    // Keep roughly one stick every 10 px instead of stretching the source
-    // bands: a fullscreen card gets more sticks, not wider gaps.
-    final count =
-        (size.width / 10).round().clamp(kAudioSpectrumBandCount, 320).toInt();
-    final slot = size.width / count;
-    final barWidth = math.min(slot * 0.52, 8.0);
-    final baseline = size.height * 0.86;
-    final maxHeight = size.height * 0.72;
-    final accent = _vivid(color);
-    final second = HSLColor.fromColor(accent)
-        .withHue((HSLColor.fromColor(accent).hue + 32) % 360)
-        .toColor();
-    final shader = LinearGradient(
-      begin: Alignment.bottomCenter,
-      end: Alignment.topCenter,
-      colors: [
-        accent.withValues(alpha: 0.30),
-        accent,
-        second,
-      ],
-    ).createShader(Rect.fromLTRB(0, 0, size.width, baseline));
-    final barPaint = Paint()..shader = shader;
-    final reflectionPaint = Paint()..color = accent.withValues(alpha: 0.10);
-
-    for (var i = 0; i < count; i++) {
-      final value = _bandValue(bands, i, count);
-      // A two-pixel floor keeps silence visible as a flat line rather than a
-      // blank card; the height above it is entirely real audio.
-      final height = value * maxHeight + 2;
-      final x = i * slot + (slot - barWidth) / 2;
-      final radius = Radius.circular(barWidth / 2);
-
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(x, baseline - height, x + barWidth, baseline),
-          radius,
-        ),
-        barPaint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(
-            x,
-            baseline + 4,
-            x + barWidth,
-            baseline + 4 + height * 0.16,
-          ),
-          radius,
-        ),
-        reflectionPaint,
-      );
-    }
-
-    canvas.drawLine(
-      Offset(0, baseline + 1),
-      Offset(size.width, baseline + 1),
-      Paint()
-        ..color = track.withValues(alpha: 0.4)
-        ..strokeWidth = 1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _VisualizerPainter oldDelegate) {
-    return !listEquals(bands, oldDelegate.bands) ||
-        color != oldDelegate.color ||
-        track != oldDelegate.track;
   }
 }
 

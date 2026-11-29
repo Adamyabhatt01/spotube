@@ -66,6 +66,10 @@ ThemeDefinition sanitizeThemeDefinition(ThemeDefinition definition) {
     layout: definition.layout.copyWith(
       sidebarWidth: _optionalPx(definition.layout.sidebarWidth, max: 1000),
       asideWidth: _optionalPx(definition.layout.asideWidth, max: 1000),
+      player: definition.layout.player.copyWith(
+        visualizer: _sanitizePlayerVisualizer(
+            definition.layout.player.visualizer),
+      ),
     ),
     tokens: tokens.copyWith(
       cardWidth: _between(tokens.cardWidth, min: 80, max: 400, fallback: 150),
@@ -172,3 +176,12 @@ String? _sanitizeFontFamily(String? family) {
 }
 
 final _fontFamilyPattern = RegExp(r"^[A-Za-z0-9][A-Za-z0-9 ._-]*$");
+
+/// Clamps a theme's `layout.player.visualizer`. Colour validity is left to
+/// `_themePlayerColor`; honesty (no synthetic, no circular, host capture
+/// gating) is not theme-overridable. `style` unknown already -> `bars`.
+ThemePlayerVisualizer _sanitizePlayerVisualizer(ThemePlayerVisualizer v) {
+  return v.copyWith(
+    opacity: _between(v.opacity, min: 0, max: 1, fallback: 0.45),
+  );
+}

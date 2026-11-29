@@ -888,6 +888,25 @@ class $PreferencesTableTable extends PreferencesTable
               defaultValue: const Constant("fullWidth"))
           .withConverter<PlayerDock>(
               $PreferencesTableTable.$converterplayerDock);
+  static const VerificationMeta _playerVisualizerMeta =
+      const VerificationMeta('playerVisualizer');
+  @override
+  late final GeneratedColumn<bool> playerVisualizer = GeneratedColumn<bool>(
+      'player_visualizer', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("player_visualizer" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  @override
+  late final GeneratedColumnWithTypeConverter<VisualizerStyle, String>
+      playerVisualizerStyle = GeneratedColumn<String>(
+              'player_visualizer_style', aliasedName, false,
+              type: DriftSqlType.string,
+              requiredDuringInsert: false,
+              defaultValue: const Constant("bars"))
+          .withConverter<VisualizerStyle>(
+              $PreferencesTableTable.$converterplayerVisualizerStyle);
   static const VerificationMeta _sidebarCollapsedMeta =
       const VerificationMeta('sidebarCollapsed');
   @override
@@ -1003,6 +1022,8 @@ class $PreferencesTableTable extends PreferencesTable
         themeTransitionMs,
         volumeControlMode,
         playerDock,
+        playerVisualizer,
+        playerVisualizerStyle,
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
@@ -1140,6 +1161,12 @@ class $PreferencesTableTable extends PreferencesTable
           _themeTransitionMsMeta,
           themeTransitionMs.isAcceptableOrUnknown(
               data['theme_transition_ms']!, _themeTransitionMsMeta));
+    }
+    if (data.containsKey('player_visualizer')) {
+      context.handle(
+          _playerVisualizerMeta,
+          playerVisualizer.isAcceptableOrUnknown(
+              data['player_visualizer']!, _playerVisualizerMeta));
     }
     if (data.containsKey('sidebar_collapsed')) {
       context.handle(
@@ -1291,6 +1318,12 @@ class $PreferencesTableTable extends PreferencesTable
       playerDock: $PreferencesTableTable.$converterplayerDock.fromSql(
           attachedDatabase.typeMapping.read(
               DriftSqlType.string, data['${effectivePrefix}player_dock'])!),
+      playerVisualizer: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}player_visualizer'])!,
+      playerVisualizerStyle: $PreferencesTableTable
+          .$converterplayerVisualizerStyle
+          .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
+              data['${effectivePrefix}player_visualizer_style'])!),
       sidebarCollapsed: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}sidebar_collapsed'])!,
       asideOpen: attachedDatabase.typeMapping
@@ -1360,6 +1393,9 @@ class $PreferencesTableTable extends PreferencesTable
       const EnumNameConverter<VolumeControlMode>(VolumeControlMode.values);
   static JsonTypeConverter2<PlayerDock, String, String> $converterplayerDock =
       const EnumNameConverter<PlayerDock>(PlayerDock.values);
+  static JsonTypeConverter2<VisualizerStyle, String, String>
+      $converterplayerVisualizerStyle =
+      const EnumNameConverter<VisualizerStyle>(VisualizerStyle.values);
   static JsonTypeConverter2<VpnMode, String, String> $convertervpnMode =
       const EnumNameConverter<VpnMode>(VpnMode.values);
 }
@@ -1416,6 +1452,15 @@ class PreferencesTableData extends DataClass
   final VolumeControlMode volumeControlMode;
   final PlayerDock playerDock;
 
+  /// Draw a real-time audio spectrum visualizer behind the bottom player's
+  /// controls. Only renders where spectrum capture is available; off by
+  /// default and no capture runs while off.
+  final bool playerVisualizer;
+
+  /// Which linear [VisualizerStyle] the bottom-player visualizer uses.
+  /// Default `bars`. No circular styles. See `playerVisualizer`.
+  final VisualizerStyle playerVisualizerStyle;
+
   /// User's collapse toggle for the sidebar. Binds `app.sidebarCollapsed`;
   /// `toggleSidebar` flips it.
   final bool sidebarCollapsed;
@@ -1469,6 +1514,8 @@ class PreferencesTableData extends DataClass
       required this.themeTransitionMs,
       required this.volumeControlMode,
       required this.playerDock,
+      required this.playerVisualizer,
+      required this.playerVisualizerStyle,
       required this.sidebarCollapsed,
       required this.asideOpen,
       required this.lastUpdateCheckMs,
@@ -1586,6 +1633,12 @@ class PreferencesTableData extends DataClass
       map['player_dock'] = Variable<String>(
           $PreferencesTableTable.$converterplayerDock.toSql(playerDock));
     }
+    map['player_visualizer'] = Variable<bool>(playerVisualizer);
+    {
+      map['player_visualizer_style'] = Variable<String>($PreferencesTableTable
+          .$converterplayerVisualizerStyle
+          .toSql(playerVisualizerStyle));
+    }
     map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed);
     map['aside_open'] = Variable<bool>(asideOpen);
     map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs);
@@ -1649,6 +1702,8 @@ class PreferencesTableData extends DataClass
       themeTransitionMs: Value(themeTransitionMs),
       volumeControlMode: Value(volumeControlMode),
       playerDock: Value(playerDock),
+      playerVisualizer: Value(playerVisualizer),
+      playerVisualizerStyle: Value(playerVisualizerStyle),
       sidebarCollapsed: Value(sidebarCollapsed),
       asideOpen: Value(asideOpen),
       lastUpdateCheckMs: Value(lastUpdateCheckMs),
@@ -1723,6 +1778,10 @@ class PreferencesTableData extends DataClass
           .fromJson(serializer.fromJson<String>(json['volumeControlMode'])),
       playerDock: $PreferencesTableTable.$converterplayerDock
           .fromJson(serializer.fromJson<String>(json['playerDock'])),
+      playerVisualizer: serializer.fromJson<bool>(json['playerVisualizer']),
+      playerVisualizerStyle: $PreferencesTableTable
+          .$converterplayerVisualizerStyle
+          .fromJson(serializer.fromJson<String>(json['playerVisualizerStyle'])),
       sidebarCollapsed: serializer.fromJson<bool>(json['sidebarCollapsed']),
       asideOpen: serializer.fromJson<bool>(json['asideOpen']),
       lastUpdateCheckMs: serializer.fromJson<int>(json['lastUpdateCheckMs']),
@@ -1792,6 +1851,10 @@ class PreferencesTableData extends DataClass
           .toJson(volumeControlMode)),
       'playerDock': serializer.toJson<String>(
           $PreferencesTableTable.$converterplayerDock.toJson(playerDock)),
+      'playerVisualizer': serializer.toJson<bool>(playerVisualizer),
+      'playerVisualizerStyle': serializer.toJson<String>($PreferencesTableTable
+          .$converterplayerVisualizerStyle
+          .toJson(playerVisualizerStyle)),
       'sidebarCollapsed': serializer.toJson<bool>(sidebarCollapsed),
       'asideOpen': serializer.toJson<bool>(asideOpen),
       'lastUpdateCheckMs': serializer.toJson<int>(lastUpdateCheckMs),
@@ -1844,6 +1907,8 @@ class PreferencesTableData extends DataClass
           int? themeTransitionMs,
           VolumeControlMode? volumeControlMode,
           PlayerDock? playerDock,
+          bool? playerVisualizer,
+          VisualizerStyle? playerVisualizerStyle,
           bool? sidebarCollapsed,
           bool? asideOpen,
           int? lastUpdateCheckMs,
@@ -1895,6 +1960,9 @@ class PreferencesTableData extends DataClass
         themeTransitionMs: themeTransitionMs ?? this.themeTransitionMs,
         volumeControlMode: volumeControlMode ?? this.volumeControlMode,
         playerDock: playerDock ?? this.playerDock,
+        playerVisualizer: playerVisualizer ?? this.playerVisualizer,
+        playerVisualizerStyle:
+            playerVisualizerStyle ?? this.playerVisualizerStyle,
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
         asideOpen: asideOpen ?? this.asideOpen,
         lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
@@ -2010,6 +2078,12 @@ class PreferencesTableData extends DataClass
           : this.volumeControlMode,
       playerDock:
           data.playerDock.present ? data.playerDock.value : this.playerDock,
+      playerVisualizer: data.playerVisualizer.present
+          ? data.playerVisualizer.value
+          : this.playerVisualizer,
+      playerVisualizerStyle: data.playerVisualizerStyle.present
+          ? data.playerVisualizerStyle.value
+          : this.playerVisualizerStyle,
       sidebarCollapsed: data.sidebarCollapsed.present
           ? data.sidebarCollapsed.value
           : this.sidebarCollapsed,
@@ -2077,6 +2151,8 @@ class PreferencesTableData extends DataClass
           ..write('themeTransitionMs: $themeTransitionMs, ')
           ..write('volumeControlMode: $volumeControlMode, ')
           ..write('playerDock: $playerDock, ')
+          ..write('playerVisualizer: $playerVisualizer, ')
+          ..write('playerVisualizerStyle: $playerVisualizerStyle, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
@@ -2130,6 +2206,8 @@ class PreferencesTableData extends DataClass
         themeTransitionMs,
         volumeControlMode,
         playerDock,
+        playerVisualizer,
+        playerVisualizerStyle,
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
@@ -2182,6 +2260,8 @@ class PreferencesTableData extends DataClass
           other.themeTransitionMs == this.themeTransitionMs &&
           other.volumeControlMode == this.volumeControlMode &&
           other.playerDock == this.playerDock &&
+          other.playerVisualizer == this.playerVisualizer &&
+          other.playerVisualizerStyle == this.playerVisualizerStyle &&
           other.sidebarCollapsed == this.sidebarCollapsed &&
           other.asideOpen == this.asideOpen &&
           other.lastUpdateCheckMs == this.lastUpdateCheckMs &&
@@ -2232,6 +2312,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
   final Value<int> themeTransitionMs;
   final Value<VolumeControlMode> volumeControlMode;
   final Value<PlayerDock> playerDock;
+  final Value<bool> playerVisualizer;
+  final Value<VisualizerStyle> playerVisualizerStyle;
   final Value<bool> sidebarCollapsed;
   final Value<bool> asideOpen;
   final Value<int> lastUpdateCheckMs;
@@ -2280,6 +2362,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.themeTransitionMs = const Value.absent(),
     this.volumeControlMode = const Value.absent(),
     this.playerDock = const Value.absent(),
+    this.playerVisualizer = const Value.absent(),
+    this.playerVisualizerStyle = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
@@ -2329,6 +2413,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.themeTransitionMs = const Value.absent(),
     this.volumeControlMode = const Value.absent(),
     this.playerDock = const Value.absent(),
+    this.playerVisualizer = const Value.absent(),
+    this.playerVisualizerStyle = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
@@ -2378,6 +2464,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     Expression<int>? themeTransitionMs,
     Expression<String>? volumeControlMode,
     Expression<String>? playerDock,
+    Expression<bool>? playerVisualizer,
+    Expression<String>? playerVisualizerStyle,
     Expression<bool>? sidebarCollapsed,
     Expression<bool>? asideOpen,
     Expression<int>? lastUpdateCheckMs,
@@ -2432,6 +2520,9 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       if (themeTransitionMs != null) 'theme_transition_ms': themeTransitionMs,
       if (volumeControlMode != null) 'volume_control_mode': volumeControlMode,
       if (playerDock != null) 'player_dock': playerDock,
+      if (playerVisualizer != null) 'player_visualizer': playerVisualizer,
+      if (playerVisualizerStyle != null)
+        'player_visualizer_style': playerVisualizerStyle,
       if (sidebarCollapsed != null) 'sidebar_collapsed': sidebarCollapsed,
       if (asideOpen != null) 'aside_open': asideOpen,
       if (lastUpdateCheckMs != null) 'last_update_check_ms': lastUpdateCheckMs,
@@ -2483,6 +2574,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       Value<int>? themeTransitionMs,
       Value<VolumeControlMode>? volumeControlMode,
       Value<PlayerDock>? playerDock,
+      Value<bool>? playerVisualizer,
+      Value<VisualizerStyle>? playerVisualizerStyle,
       Value<bool>? sidebarCollapsed,
       Value<bool>? asideOpen,
       Value<int>? lastUpdateCheckMs,
@@ -2531,6 +2624,9 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       themeTransitionMs: themeTransitionMs ?? this.themeTransitionMs,
       volumeControlMode: volumeControlMode ?? this.volumeControlMode,
       playerDock: playerDock ?? this.playerDock,
+      playerVisualizer: playerVisualizer ?? this.playerVisualizer,
+      playerVisualizerStyle:
+          playerVisualizerStyle ?? this.playerVisualizerStyle,
       sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
       asideOpen: asideOpen ?? this.asideOpen,
       lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
@@ -2690,6 +2786,14 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       map['player_dock'] = Variable<String>(
           $PreferencesTableTable.$converterplayerDock.toSql(playerDock.value));
     }
+    if (playerVisualizer.present) {
+      map['player_visualizer'] = Variable<bool>(playerVisualizer.value);
+    }
+    if (playerVisualizerStyle.present) {
+      map['player_visualizer_style'] = Variable<String>($PreferencesTableTable
+          .$converterplayerVisualizerStyle
+          .toSql(playerVisualizerStyle.value));
+    }
     if (sidebarCollapsed.present) {
       map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed.value);
     }
@@ -2762,6 +2866,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           ..write('themeTransitionMs: $themeTransitionMs, ')
           ..write('volumeControlMode: $volumeControlMode, ')
           ..write('playerDock: $playerDock, ')
+          ..write('playerVisualizer: $playerVisualizer, ')
+          ..write('playerVisualizerStyle: $playerVisualizerStyle, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
@@ -7662,6 +7768,8 @@ typedef $$PreferencesTableTableCreateCompanionBuilder
   Value<int> themeTransitionMs,
   Value<VolumeControlMode> volumeControlMode,
   Value<PlayerDock> playerDock,
+  Value<bool> playerVisualizer,
+  Value<VisualizerStyle> playerVisualizerStyle,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
@@ -7712,6 +7820,8 @@ typedef $$PreferencesTableTableUpdateCompanionBuilder
   Value<int> themeTransitionMs,
   Value<VolumeControlMode> volumeControlMode,
   Value<PlayerDock> playerDock,
+  Value<bool> playerVisualizer,
+  Value<VisualizerStyle> playerVisualizerStyle,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
@@ -7894,6 +8004,15 @@ class $$PreferencesTableTableFilterComposer
   ColumnWithTypeConverterFilters<PlayerDock, PlayerDock, String>
       get playerDock => $composableBuilder(
           column: $table.playerDock,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<bool> get playerVisualizer => $composableBuilder(
+      column: $table.playerVisualizer,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<VisualizerStyle, VisualizerStyle, String>
+      get playerVisualizerStyle => $composableBuilder(
+          column: $table.playerVisualizerStyle,
           builder: (column) => ColumnWithTypeConverterFilters(column));
 
   ColumnFilters<bool> get sidebarCollapsed => $composableBuilder(
@@ -8083,6 +8202,14 @@ class $$PreferencesTableTableOrderingComposer
   ColumnOrderings<String> get playerDock => $composableBuilder(
       column: $table.playerDock, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get playerVisualizer => $composableBuilder(
+      column: $table.playerVisualizer,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get playerVisualizerStyle => $composableBuilder(
+      column: $table.playerVisualizerStyle,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get sidebarCollapsed => $composableBuilder(
       column: $table.sidebarCollapsed,
       builder: (column) => ColumnOrderings(column));
@@ -8256,6 +8383,13 @@ class $$PreferencesTableTableAnnotationComposer
       $composableBuilder(
           column: $table.playerDock, builder: (column) => column);
 
+  GeneratedColumn<bool> get playerVisualizer => $composableBuilder(
+      column: $table.playerVisualizer, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<VisualizerStyle, String>
+      get playerVisualizerStyle => $composableBuilder(
+          column: $table.playerVisualizerStyle, builder: (column) => column);
+
   GeneratedColumn<bool> get sidebarCollapsed => $composableBuilder(
       column: $table.sidebarCollapsed, builder: (column) => column);
 
@@ -8351,6 +8485,8 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<int> themeTransitionMs = const Value.absent(),
             Value<VolumeControlMode> volumeControlMode = const Value.absent(),
             Value<PlayerDock> playerDock = const Value.absent(),
+            Value<bool> playerVisualizer = const Value.absent(),
+            Value<VisualizerStyle> playerVisualizerStyle = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
@@ -8400,6 +8536,8 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             themeTransitionMs: themeTransitionMs,
             volumeControlMode: volumeControlMode,
             playerDock: playerDock,
+            playerVisualizer: playerVisualizer,
+            playerVisualizerStyle: playerVisualizerStyle,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,
@@ -8450,6 +8588,8 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<int> themeTransitionMs = const Value.absent(),
             Value<VolumeControlMode> volumeControlMode = const Value.absent(),
             Value<PlayerDock> playerDock = const Value.absent(),
+            Value<bool> playerVisualizer = const Value.absent(),
+            Value<VisualizerStyle> playerVisualizerStyle = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
@@ -8499,6 +8639,8 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             themeTransitionMs: themeTransitionMs,
             volumeControlMode: volumeControlMode,
             playerDock: playerDock,
+            playerVisualizer: playerVisualizer,
+            playerVisualizerStyle: playerVisualizerStyle,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,

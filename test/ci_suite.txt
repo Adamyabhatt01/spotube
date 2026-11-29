@@ -143,6 +143,7 @@ test/stream_validation_test.dart
 test/theme_color_roles_test.dart
 test/theme_layout_regions_test.dart
 test/theme_layout_tokens_test.dart
+test/theme_player_visualizer_test.dart
 test/theme_presentation_test.dart
 test/theme_shell_layout_test.dart
 test/theme_shell_test.dart
@@ -209,6 +210,8 @@ test/search_suggestions_test.dart
 test/shell_layout_host_test.dart
 test/shell_rebuild_navigation_test.dart
 test/sidebar_footer_clearance_test.dart
+test/player_visualizer_test.dart
+test/frequency_groups_test.dart
 test/sidebar_reorderable_item_test.dart
 test/sidebar_width_test.dart
 test/source_candidate_key_preserved_test.dart
