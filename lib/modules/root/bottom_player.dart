@@ -193,11 +193,12 @@ class BottomPlayer extends HookConsumerWidget {
     );
 
     final realTransparent = ref.watch(realTransparencyActiveProvider);
-    // `SurfaceCard`/`Card` pads its child; the visualizer must sit on the
-    // FULL bar bounds, not the inner padded content. It is rendered OUTSIDE
-    // the card on an outer Stack, BEHIND an unchanged `SurfaceCard`, so
-    // nothing else (controls, padding, `player.*`, transparency) moves.
-    final barCard = SurfaceCard(
+    return SurfaceCard(
+      // shadcn's CardTheme pads its child (~16*scaling). Take the visualizer
+      // layer to the FULL card bounds by removing that padding here and
+      // re-applying the identical inset around the controls below, so only
+      // the visualizer moves; nothing else shifts.
+      padding: EdgeInsets.zero,
       borderRadius: BorderRadius.zero,
       // In-app blur over a transparent window samples nothing (the
       // compositor owns blur here) while still costing a filter per frame —
@@ -210,27 +211,33 @@ class BottomPlayer extends HookConsumerWidget {
       fillColor: realTransparent ? Colors.transparent : playerBackground,
       borderColor: realTransparent ? null : playerBorderColor,
       borderWidth: realTransparent ? null : playerBorderWidth,
-      child: !playerLayout.showProgress
-          ? bar
-          : hasThemeProgress
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    bar,
-                    const ThemeSlot('player.progress'),
-                  ],
-                )
-              : !progressBelow
-                  ? bar
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        bar,
-                        const PlayerProgress(inline: false),
-                      ],
-                    ),
+      child: _withVisualizer(
+        context,
+        ref,
+        child: Padding(
+          padding: EdgeInsets.all(16 * context.theme.scaling),
+          child: !playerLayout.showProgress
+            ? bar
+            : hasThemeProgress
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      bar,
+                      const ThemeSlot('player.progress'),
+                    ],
+                  )
+                : !progressBelow
+                    ? bar
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          bar,
+                          const PlayerProgress(inline: false),
+                        ],
+                      ),
+          ),
+        ),
     );
-    return _withVisualizer(context, ref, child: barCard);
   }
 
   /// Lays the live spectrum visualizer (`playerVisualizer` preference)
