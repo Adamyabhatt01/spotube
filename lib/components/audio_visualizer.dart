@@ -297,7 +297,7 @@ class _AudioVisualizerPainter extends CustomPainter {
       return;
     }
 
-    final baseline = size.height * 0.86;
+    final baseline = size.height;
     final maxHeight = size.height * 0.72;
     final barPaint = _barPaint(size, baseline, accent);
     final reflectionPaint = Paint()
@@ -333,7 +333,7 @@ class _AudioVisualizerPainter extends CustomPainter {
         reflectionPaint,
       );
     }
-    _trackLine(canvas, size, baseline + 1);
+    _trackLine(canvas, size, size.height - 1);
   }
 
   // ---- glow ---------------------------------------------------------------
@@ -342,7 +342,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final count = (size.width / 10).round().clamp(kAudioSpectrumBandCount, 320);
     final slot = size.width / count;
     final barWidth = math.min(slot * 0.52, 8.0);
-    final baseline = size.height * 0.9;
+    final baseline = size.height;
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
     final radius = Radius.circular(barWidth / 2);
@@ -375,7 +375,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final count = kAudioSpectrumBandCount.clamp(1, 320);
     final slot = size.width / count;
     final barWidth = math.min(slot * 0.62, 10.0);
-    final baseline = size.height * 0.92;
+    final baseline = size.height;
     final maxHeight = size.height * 0.8;
     final accent = _vivid(color);
     final paint = _barPaint(size, baseline, accent);
@@ -408,7 +408,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final slot = size.width / count;
     final barWidth = math.min(slot * 0.52, 8.0);
     final accent = _vivid(color);
-    final baseline = size.height * 0.92;
+    final baseline = size.height;
     final maxHeight = size.height * 0.8;
 
     const segments = 8;
@@ -446,7 +446,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final slot = size.width / count;
     final radius = math.min(slot * 0.22, 2.5);
     final accent = _vivid(color);
-    final baseline = size.height * 0.9;
+    final baseline = size.height;
     final maxHeight = size.height * 0.78;
 
     const segments = 6;
@@ -480,7 +480,7 @@ class _AudioVisualizerPainter extends CustomPainter {
 
   void _paintWave(Canvas canvas, Size size) {
     final count = kAudioSpectrumBandCount.clamp(2, 320);
-    final baseY = size.height * 0.9;
+    final baseY = size.height;
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
     final values = _smooth(_values(count));
@@ -522,7 +522,7 @@ class _AudioVisualizerPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    _trackLine(canvas, size, baseY + 1);
+    _trackLine(canvas, size, size.height - 1);
   }
 
   // ---- area (multi-wave: one linear spectrum wave per FREQUENCY GROUP) ----
@@ -535,7 +535,7 @@ class _AudioVisualizerPainter extends CustomPainter {
 
   void _paintArea(Canvas canvas, Size size) {
     final count = kAudioSpectrumBandCount.clamp(2, 320);
-    final baseY = size.height * 0.9;
+    final baseY = size.height;
     final maxHeight = size.height * 0.78;
     // ONE base colour; layers differ by SHADE (lightness), not hue.
     final baseVivid = _pop(_vivid(color));
@@ -553,13 +553,15 @@ class _AudioVisualizerPainter extends CustomPainter {
     const edgeWidths = [1.0, 1.0, 1.5];
     final offsetStep = size.height * 0.02;
     final layers = groups.length;
+    // `baseY=size.height`; keep back layers on-screen by shifting up.
+    final anchorPad = (layers - 1) * offsetStep;
 
     for (var li = 0; li < layers; li++) {
       final group = groups[li];
       // Real slice of real bands for this frequency region, smoothed.
       final raw = groupBands(bands, group);
       final groupValues = _smooth(_values(count, raw.isEmpty ? bands : raw));
-      final yBase = baseY + li * offsetStep;
+      final yBase = baseY - anchorPad + li * offsetStep;
       // Same hue/saturation, different lightness shade.
       final layerColor = _shade(baseVivid, shades[li]);
       final path = _spectrumPath(groupValues, size, yBase, maxHeight);
@@ -595,7 +597,7 @@ class _AudioVisualizerPainter extends CustomPainter {
 
     // Front wave is most prominent: lighter shade, highest alpha, thicker
     // edge, glowing edge on top; glow tints toward white.
-    final frontY = baseY + (layers - 1) * offsetStep;
+    final frontY = baseY;
     if (glow) {
       final frontGroup = groups.last;
       final frontRaw = groupBands(bands, frontGroup);
@@ -613,14 +615,14 @@ class _AudioVisualizerPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
     }
-    _trackLine(canvas, size, frontY + 1);
+    _trackLine(canvas, size, size.height - 1);
   }
 
   // ---- line ---------------------------------------------------------------
 
   void _paintLine(Canvas canvas, Size size) {
     final count = kAudioSpectrumBandCount.clamp(2, 320);
-    final baseY = size.height * 0.9;
+    final baseY = size.height;
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
     final path = _spectrumPath(_smooth(_values(count)), size, baseY, maxHeight);
@@ -651,14 +653,14 @@ class _AudioVisualizerPainter extends CustomPainter {
     final accent = _vivid(color);
     final rows = [...history, if (bands.isNotEmpty) bands];
     if (rows.isEmpty) {
-      _trackLine(canvas, size, size.height * 0.9);
+      _trackLine(canvas, size, size.height - 1);
       return;
     }
     final rowCount = rows.length;
     final rowStep = (size.height * 0.8) / kVisualizerHistoryCap;
     final amp = size.height * 0.18;
     final count = kAudioSpectrumBandCount.clamp(2, 320);
-    final baselineBottom = size.height * 0.95;
+    final baselineBottom = size.height;
 
     for (var r = 0; r < rowCount; r++) {
       final row = _smooth(_values(count, rows[r]));

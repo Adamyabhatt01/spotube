@@ -193,7 +193,11 @@ class BottomPlayer extends HookConsumerWidget {
     );
 
     final realTransparent = ref.watch(realTransparencyActiveProvider);
-    return SurfaceCard(
+    // `SurfaceCard`/`Card` pads its child; the visualizer must sit on the
+    // FULL bar bounds, not the inner padded content. It is rendered OUTSIDE
+    // the card on an outer Stack, BEHIND an unchanged `SurfaceCard`, so
+    // nothing else (controls, padding, `player.*`, transparency) moves.
+    final barCard = SurfaceCard(
       borderRadius: BorderRadius.zero,
       // In-app blur over a transparent window samples nothing (the
       // compositor owns blur here) while still costing a filter per frame —
@@ -206,36 +210,34 @@ class BottomPlayer extends HookConsumerWidget {
       fillColor: realTransparent ? Colors.transparent : playerBackground,
       borderColor: realTransparent ? null : playerBorderColor,
       borderWidth: realTransparent ? null : playerBorderWidth,
-      child: _withVisualizer(
-        context,
-        ref,
-        child: !playerLayout.showProgress
-            ? bar
-            : hasThemeProgress
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      bar,
-                      const ThemeSlot('player.progress'),
-                    ],
-                  )
-                : !progressBelow
-                    ? bar
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          bar,
-                          const PlayerProgress(inline: false),
-                        ],
-                      ),
-      ),
+      child: !playerLayout.showProgress
+          ? bar
+          : hasThemeProgress
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    bar,
+                    const ThemeSlot('player.progress'),
+                  ],
+                )
+              : !progressBelow
+                  ? bar
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        bar,
+                        const PlayerProgress(inline: false),
+                      ],
+                    ),
     );
+    return _withVisualizer(context, ref, child: barCard);
   }
 
   /// Lays the live spectrum visualizer (`playerVisualizer` preference)
   /// BEHIND [child], keeping controls and seek line on top. The visualizer
-  /// is painted inside the bar on its own ground, so it changes nothing
-  /// behind the bar; it renders only when spectrum capture is `live`.
+  /// sits on the FULL bar bounds (outside `SurfaceCard` padding, on an outer
+  /// `Stack`, still on the bar's own ground, so it changes nothing behind the
+  /// bar); it renders only when spectrum capture is `live`.
   Widget _withVisualizer(
     BuildContext context,
     WidgetRef ref, {
