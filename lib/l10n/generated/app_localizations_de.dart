@@ -1014,6 +1014,25 @@ class AppLocalizationsDe extends AppLocalizations {
   String get equalizer_visualizer => 'Visualizer';
 
   @override
+  String get equalizer_saved_sets => 'Saved EQ sets';
+
+  @override
+  String get equalizer_saved_sets_name => 'Set name';
+
+  @override
+  String get equalizer_saved_sets_save => 'Save set';
+
+  @override
+  String get equalizer_saved_sets_none =>
+      'No saved sets yet. Adjust the bands, then save them under a name.';
+
+  @override
+  String get equalizer_saved_sets_load => 'Load set';
+
+  @override
+  String get equalizer_saved_sets_delete => 'Delete set';
+
+  @override
   String get equalizer_visualizer_live => 'Live';
 
   @override

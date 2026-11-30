@@ -54,6 +54,7 @@ class SettingsEqualizerView extends HookConsumerWidget {
             enabled: p.equalizerEnabled,
             preset: p.equalizerPreset,
             gains: p.equalizerGains,
+            savedPresets: p.equalizerSavedPresets,
             normalizeAudio: p.normalizeAudio,
           )),
     );
@@ -115,6 +116,83 @@ class SettingsEqualizerView extends HookConsumerWidget {
     final presetTabs = _PresetTabs(
       preset: preferences.preset,
       onSelected: selectPreset,
+    );
+
+    final presetName = useTextEditingController();
+    final savedSets = notifier.equalizerSavedPresets;
+    final savedSetsCard = Card(
+      padding: EdgeInsets.all(16 * theme.scaling),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.l10n.equalizer_saved_sets,
+            style: theme.typography.normal.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const Gap(10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: presetName,
+                  hintText: context.l10n.equalizer_saved_sets_name,
+                ),
+              ),
+              const Gap(8),
+              Button(
+                style: ButtonVariance.secondary,
+                onPressed: () {
+                  final name = presetName.text.trim();
+                  if (name.isEmpty) return;
+                  notifier.saveEqualizerPreset(name, draft.value);
+                  presetName.clear();
+                },
+                child: Text(context.l10n.equalizer_saved_sets_save),
+              ),
+            ],
+          ),
+          if (savedSets.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                context.l10n.equalizer_saved_sets_none,
+                style: theme.typography.small.copyWith(
+                  color: theme.colorScheme.mutedForeground,
+                ),
+              ),
+            ),
+          for (final entry in savedSets.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(entry.key)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        variance: ButtonVariance.ghost,
+                        icon: const Icon(Icons.play_arrow),
+                        onPressed: () {
+                          dragging.value = false;
+                          draft.value = entry.value;
+                          notifier.loadEqualizerPreset(entry.key);
+                        },
+                      ),
+                      IconButton(
+                        variance: ButtonVariance.ghost,
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () =>
+                            notifier.deleteEqualizerPreset(entry.key),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
 
     final equalizerCard = Card(
@@ -343,6 +421,8 @@ class SettingsEqualizerView extends HookConsumerWidget {
                     presetTabs,
                     const Gap(18),
                     equalizerCard,
+                    const Gap(12),
+                    savedSetsCard,
                     const Gap(12),
                     const _VolumeCard(),
                     const Gap(12),

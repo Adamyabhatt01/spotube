@@ -2001,6 +2001,42 @@ abstract class AppLocalizations {
   /// **'Visualizer'**
   String get equalizer_visualizer;
 
+  /// No description provided for @equalizer_saved_sets.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved EQ sets'**
+  String get equalizer_saved_sets;
+
+  /// No description provided for @equalizer_saved_sets_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Set name'**
+  String get equalizer_saved_sets_name;
+
+  /// No description provided for @equalizer_saved_sets_save.
+  ///
+  /// In en, this message translates to:
+  /// **'Save set'**
+  String get equalizer_saved_sets_save;
+
+  /// No description provided for @equalizer_saved_sets_none.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved sets yet. Adjust the bands, then save them under a name.'**
+  String get equalizer_saved_sets_none;
+
+  /// No description provided for @equalizer_saved_sets_load.
+  ///
+  /// In en, this message translates to:
+  /// **'Load set'**
+  String get equalizer_saved_sets_load;
+
+  /// No description provided for @equalizer_saved_sets_delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete set'**
+  String get equalizer_saved_sets_delete;
+
   /// No description provided for @equalizer_visualizer_live.
   ///
   /// In en, this message translates to:

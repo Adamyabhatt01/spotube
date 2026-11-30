@@ -82,6 +82,9 @@ class PreferencesTable extends Table {
   // Empty means flat: the model fills missing bands with 0 dB.
   TextColumn get equalizerGains =>
       text().withDefault(const Constant("")).map(const DoubleListConverter())();
+  // JSON map of user-named EQ sets: {"name": [10 gains...]}. Default {}.
+  TextColumn get equalizerSavedPresets =>
+      text().withDefault(const Constant("{}"))();
   BoolColumn get showSystemTrayIcon =>
       boolean().withDefault(const Constant(false))();
   BoolColumn get systemTitleBar =>
@@ -213,6 +216,7 @@ class PreferencesTable extends Table {
       equalizerEnabled: false,
       equalizerPreset: EqualizerPreset.flat,
       equalizerGains: const [],
+      equalizerSavedPresets: '{}',
       showSystemTrayIcon: false,
       systemTitleBar: false,
       skipNonMusic: false,

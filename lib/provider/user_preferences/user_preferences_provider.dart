@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -457,6 +458,63 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
       PreferencesTableCompanion(
         equalizerGains: Value(EqualizerSettings.normalizeGains(gains)),
         equalizerPreset: const Value(EqualizerPreset.custom),
+      ),
+    );
+  }
+
+  /// User-named EQ sets, decoded from the persisted JSON map. Never throws
+  /// on corrupt data; bad entries are dropped and gains normalized.
+  Map<String, List<double>> get equalizerSavedPresets {
+    final raw = state.equalizerSavedPresets;
+    if (raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      final out = <String, List<double>>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is! String || entry.value is! List) continue;
+        final gains = (entry.value as List)
+            .whereType<num>()
+            .map((v) => v.toDouble())
+            .toList();
+        if (gains.isEmpty) continue;
+        out[entry.key as String] = EqualizerSettings.normalizeGains(gains);
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Saves the current (or supplied) band set under [name]. Empty names and
+  /// names already used are ignored by callers; this method overwrites.
+  void saveEqualizerPreset(String name, [List<double>? gains]) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final sets = Map<String, List<double>>.from(equalizerSavedPresets);
+    sets[trimmed] = EqualizerSettings.normalizeGains(
+      gains ?? state.equalizerGains,
+    );
+    setData(
+      PreferencesTableCompanion(
+        equalizerSavedPresets: Value(jsonEncode(sets)),
+      ),
+    );
+  }
+
+  /// Loads a saved set into the live EQ chain in one write.
+  void loadEqualizerPreset(String name) {
+    final gains = equalizerSavedPresets[name];
+    if (gains == null) return;
+    setEqualizerGains(gains);
+  }
+
+  void deleteEqualizerPreset(String name) {
+    final sets = Map<String, List<double>>.from(equalizerSavedPresets);
+    if (sets.remove(name) == null) return;
+    setData(
+      PreferencesTableCompanion(
+        equalizerSavedPresets: Value(jsonEncode(sets)),
       ),
     );
   }

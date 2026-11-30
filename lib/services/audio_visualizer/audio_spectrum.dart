@@ -10,6 +10,20 @@ const double kAudioSpectrumMinFrequency = 40;
 /// Highest analyzed frequency (Hz); log-spaced bands end here.
 const double kAudioSpectrumMaxFrequency = 16000;
 
+/// dBFS floor/ceiling mapped to band 0..1. A LOW ceiling makes loud peaks
+/// saturate sooner, so jumps read dramatically. Was -58/-6 (flat); now
+/// -50/-12 for punchier response on the same real FFT.
+const double kAudioSpectrumFloorDb = -50;
+const double kAudioSpectrumCeilingDb = -12;
+
+/// Attack/release smoothing of real band values (0..1 per frame). Faster
+/// than the old 0.65/0.18: peaks snap up, tails still fall smoothly.
+const double kAudioSpectrumAttack = 0.75;
+const double kAudioSpectrumRelease = 0.32;
+
+/// Gamma lift of quiet detail.
+const double kAudioSpectrumGamma = 0.8;
+
 /// FFT window and hop. At 44.1 kHz the window is ~46 ms and a new frame is
 /// produced every ~23 ms, which is smooth enough to look live without making
 /// the main isolate work for it.
@@ -30,8 +44,8 @@ class AudioSpectrumAnalyzer {
     this.windowSize = kAudioSpectrumWindowSize,
     this.minFrequency = kAudioSpectrumMinFrequency,
     this.maxFrequency = kAudioSpectrumMaxFrequency,
-    this.floorDb = -58,
-    this.ceilingDb = -6,
+    this.floorDb = kAudioSpectrumFloorDb,
+    this.ceilingDb = kAudioSpectrumCeilingDb,
     this.tiltDbPerBand = 0.55,
   }) {
     _window = Float64List(windowSize);
@@ -123,12 +137,12 @@ class AudioSpectrumAnalyzer {
           20 * math.log(amplitude + 1e-9) / math.ln10 + tiltDbPerBand * band;
       var target = ((db - floorDb) / (ceilingDb - floorDb)).clamp(0.0, 1.0);
       // A gentle gamma lifts quiet detail without amplifying noise into bars.
-      target = math.pow(target, 0.8).toDouble();
+      target = math.pow(target, kAudioSpectrumGamma).toDouble();
 
       final previous = _smoothed[band];
       _smoothed[band] = target > previous
-          ? previous + (target - previous) * 0.65
-          : previous + (target - previous) * 0.18;
+          ? previous + (target - previous) * kAudioSpectrumAttack
+          : previous + (target - previous) * kAudioSpectrumRelease;
     }
 
     return List<double>.of(_smoothed);

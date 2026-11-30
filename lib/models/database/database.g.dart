@@ -626,6 +626,14 @@ class $PreferencesTableTable extends PreferencesTable
               defaultValue: const Constant(""))
           .withConverter<List<double>>(
               $PreferencesTableTable.$converterequalizerGains);
+  static const VerificationMeta _equalizerSavedPresetsMeta =
+      const VerificationMeta('equalizerSavedPresets');
+  @override
+  late final GeneratedColumn<String> equalizerSavedPresets =
+      GeneratedColumn<String>('equalizer_saved_presets', aliasedName, false,
+          type: DriftSqlType.string,
+          requiredDuringInsert: false,
+          defaultValue: const Constant("{}"));
   static const VerificationMeta _showSystemTrayIconMeta =
       const VerificationMeta('showSystemTrayIcon');
   @override
@@ -992,6 +1000,7 @@ class $PreferencesTableTable extends PreferencesTable
         equalizerEnabled,
         equalizerPreset,
         equalizerGains,
+        equalizerSavedPresets,
         showSystemTrayIcon,
         systemTitleBar,
         skipNonMusic,
@@ -1077,6 +1086,12 @@ class $PreferencesTableTable extends PreferencesTable
           _equalizerEnabledMeta,
           equalizerEnabled.isAcceptableOrUnknown(
               data['equalizer_enabled']!, _equalizerEnabledMeta));
+    }
+    if (data.containsKey('equalizer_saved_presets')) {
+      context.handle(
+          _equalizerSavedPresetsMeta,
+          equalizerSavedPresets.isAcceptableOrUnknown(
+              data['equalizer_saved_presets']!, _equalizerSavedPresetsMeta));
     }
     if (data.containsKey('show_system_tray_icon')) {
       context.handle(
@@ -1241,6 +1256,9 @@ class $PreferencesTableTable extends PreferencesTable
       equalizerGains: $PreferencesTableTable.$converterequalizerGains.fromSql(
           attachedDatabase.typeMapping.read(
               DriftSqlType.string, data['${effectivePrefix}equalizer_gains'])!),
+      equalizerSavedPresets: attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}equalizer_saved_presets'])!,
       showSystemTrayIcon: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}show_system_tray_icon'])!,
       systemTitleBar: attachedDatabase.typeMapping
@@ -1410,6 +1428,7 @@ class PreferencesTableData extends DataClass
   final bool equalizerEnabled;
   final EqualizerPreset equalizerPreset;
   final List<double> equalizerGains;
+  final String equalizerSavedPresets;
   final bool showSystemTrayIcon;
   final bool systemTitleBar;
   final bool skipNonMusic;
@@ -1484,6 +1503,7 @@ class PreferencesTableData extends DataClass
       required this.equalizerEnabled,
       required this.equalizerPreset,
       required this.equalizerGains,
+      required this.equalizerSavedPresets,
       required this.showSystemTrayIcon,
       required this.systemTitleBar,
       required this.skipNonMusic,
@@ -1544,6 +1564,7 @@ class PreferencesTableData extends DataClass
           .$converterequalizerGains
           .toSql(equalizerGains));
     }
+    map['equalizer_saved_presets'] = Variable<String>(equalizerSavedPresets);
     map['show_system_tray_icon'] = Variable<bool>(showSystemTrayIcon);
     map['system_title_bar'] = Variable<bool>(systemTitleBar);
     map['skip_non_music'] = Variable<bool>(skipNonMusic);
@@ -1668,6 +1689,7 @@ class PreferencesTableData extends DataClass
       equalizerEnabled: Value(equalizerEnabled),
       equalizerPreset: Value(equalizerPreset),
       equalizerGains: Value(equalizerGains),
+      equalizerSavedPresets: Value(equalizerSavedPresets),
       showSystemTrayIcon: Value(showSystemTrayIcon),
       systemTitleBar: Value(systemTitleBar),
       skipNonMusic: Value(skipNonMusic),
@@ -1733,6 +1755,8 @@ class PreferencesTableData extends DataClass
       equalizerPreset: $PreferencesTableTable.$converterequalizerPreset
           .fromJson(serializer.fromJson<String>(json['equalizerPreset'])),
       equalizerGains: serializer.fromJson<List<double>>(json['equalizerGains']),
+      equalizerSavedPresets:
+          serializer.fromJson<String>(json['equalizerSavedPresets']),
       showSystemTrayIcon: serializer.fromJson<bool>(json['showSystemTrayIcon']),
       systemTitleBar: serializer.fromJson<bool>(json['systemTitleBar']),
       skipNonMusic: serializer.fromJson<bool>(json['skipNonMusic']),
@@ -1809,6 +1833,7 @@ class PreferencesTableData extends DataClass
           .$converterequalizerPreset
           .toJson(equalizerPreset)),
       'equalizerGains': serializer.toJson<List<double>>(equalizerGains),
+      'equalizerSavedPresets': serializer.toJson<String>(equalizerSavedPresets),
       'showSystemTrayIcon': serializer.toJson<bool>(showSystemTrayIcon),
       'systemTitleBar': serializer.toJson<bool>(systemTitleBar),
       'skipNonMusic': serializer.toJson<bool>(skipNonMusic),
@@ -1877,6 +1902,7 @@ class PreferencesTableData extends DataClass
           bool? equalizerEnabled,
           EqualizerPreset? equalizerPreset,
           List<double>? equalizerGains,
+          String? equalizerSavedPresets,
           bool? showSystemTrayIcon,
           bool? systemTitleBar,
           bool? skipNonMusic,
@@ -1927,6 +1953,8 @@ class PreferencesTableData extends DataClass
         equalizerEnabled: equalizerEnabled ?? this.equalizerEnabled,
         equalizerPreset: equalizerPreset ?? this.equalizerPreset,
         equalizerGains: equalizerGains ?? this.equalizerGains,
+        equalizerSavedPresets:
+            equalizerSavedPresets ?? this.equalizerSavedPresets,
         showSystemTrayIcon: showSystemTrayIcon ?? this.showSystemTrayIcon,
         systemTitleBar: systemTitleBar ?? this.systemTitleBar,
         skipNonMusic: skipNonMusic ?? this.skipNonMusic,
@@ -1999,6 +2027,9 @@ class PreferencesTableData extends DataClass
       equalizerGains: data.equalizerGains.present
           ? data.equalizerGains.value
           : this.equalizerGains,
+      equalizerSavedPresets: data.equalizerSavedPresets.present
+          ? data.equalizerSavedPresets.value
+          : this.equalizerSavedPresets,
       showSystemTrayIcon: data.showSystemTrayIcon.present
           ? data.showSystemTrayIcon.value
           : this.showSystemTrayIcon,
@@ -2121,6 +2152,7 @@ class PreferencesTableData extends DataClass
           ..write('equalizerEnabled: $equalizerEnabled, ')
           ..write('equalizerPreset: $equalizerPreset, ')
           ..write('equalizerGains: $equalizerGains, ')
+          ..write('equalizerSavedPresets: $equalizerSavedPresets, ')
           ..write('showSystemTrayIcon: $showSystemTrayIcon, ')
           ..write('systemTitleBar: $systemTitleBar, ')
           ..write('skipNonMusic: $skipNonMusic, ')
@@ -2176,6 +2208,7 @@ class PreferencesTableData extends DataClass
         equalizerEnabled,
         equalizerPreset,
         equalizerGains,
+        equalizerSavedPresets,
         showSystemTrayIcon,
         systemTitleBar,
         skipNonMusic,
@@ -2230,6 +2263,7 @@ class PreferencesTableData extends DataClass
           other.equalizerEnabled == this.equalizerEnabled &&
           other.equalizerPreset == this.equalizerPreset &&
           other.equalizerGains == this.equalizerGains &&
+          other.equalizerSavedPresets == this.equalizerSavedPresets &&
           other.showSystemTrayIcon == this.showSystemTrayIcon &&
           other.systemTitleBar == this.systemTitleBar &&
           other.skipNonMusic == this.skipNonMusic &&
@@ -2282,6 +2316,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
   final Value<bool> equalizerEnabled;
   final Value<EqualizerPreset> equalizerPreset;
   final Value<List<double>> equalizerGains;
+  final Value<String> equalizerSavedPresets;
   final Value<bool> showSystemTrayIcon;
   final Value<bool> systemTitleBar;
   final Value<bool> skipNonMusic;
@@ -2332,6 +2367,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.equalizerEnabled = const Value.absent(),
     this.equalizerPreset = const Value.absent(),
     this.equalizerGains = const Value.absent(),
+    this.equalizerSavedPresets = const Value.absent(),
     this.showSystemTrayIcon = const Value.absent(),
     this.systemTitleBar = const Value.absent(),
     this.skipNonMusic = const Value.absent(),
@@ -2383,6 +2419,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.equalizerEnabled = const Value.absent(),
     this.equalizerPreset = const Value.absent(),
     this.equalizerGains = const Value.absent(),
+    this.equalizerSavedPresets = const Value.absent(),
     this.showSystemTrayIcon = const Value.absent(),
     this.systemTitleBar = const Value.absent(),
     this.skipNonMusic = const Value.absent(),
@@ -2434,6 +2471,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     Expression<bool>? equalizerEnabled,
     Expression<String>? equalizerPreset,
     Expression<String>? equalizerGains,
+    Expression<String>? equalizerSavedPresets,
     Expression<bool>? showSystemTrayIcon,
     Expression<bool>? systemTitleBar,
     Expression<bool>? skipNonMusic,
@@ -2485,6 +2523,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       if (equalizerEnabled != null) 'equalizer_enabled': equalizerEnabled,
       if (equalizerPreset != null) 'equalizer_preset': equalizerPreset,
       if (equalizerGains != null) 'equalizer_gains': equalizerGains,
+      if (equalizerSavedPresets != null)
+        'equalizer_saved_presets': equalizerSavedPresets,
       if (showSystemTrayIcon != null)
         'show_system_tray_icon': showSystemTrayIcon,
       if (systemTitleBar != null) 'system_title_bar': systemTitleBar,
@@ -2544,6 +2584,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       Value<bool>? equalizerEnabled,
       Value<EqualizerPreset>? equalizerPreset,
       Value<List<double>>? equalizerGains,
+      Value<String>? equalizerSavedPresets,
       Value<bool>? showSystemTrayIcon,
       Value<bool>? systemTitleBar,
       Value<bool>? skipNonMusic,
@@ -2594,6 +2635,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       equalizerEnabled: equalizerEnabled ?? this.equalizerEnabled,
       equalizerPreset: equalizerPreset ?? this.equalizerPreset,
       equalizerGains: equalizerGains ?? this.equalizerGains,
+      equalizerSavedPresets:
+          equalizerSavedPresets ?? this.equalizerSavedPresets,
       showSystemTrayIcon: showSystemTrayIcon ?? this.showSystemTrayIcon,
       systemTitleBar: systemTitleBar ?? this.systemTitleBar,
       skipNonMusic: skipNonMusic ?? this.skipNonMusic,
@@ -2669,6 +2712,10 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       map['equalizer_gains'] = Variable<String>($PreferencesTableTable
           .$converterequalizerGains
           .toSql(equalizerGains.value));
+    }
+    if (equalizerSavedPresets.present) {
+      map['equalizer_saved_presets'] =
+          Variable<String>(equalizerSavedPresets.value);
     }
     if (showSystemTrayIcon.present) {
       map['show_system_tray_icon'] = Variable<bool>(showSystemTrayIcon.value);
@@ -2836,6 +2883,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           ..write('equalizerEnabled: $equalizerEnabled, ')
           ..write('equalizerPreset: $equalizerPreset, ')
           ..write('equalizerGains: $equalizerGains, ')
+          ..write('equalizerSavedPresets: $equalizerSavedPresets, ')
           ..write('showSystemTrayIcon: $showSystemTrayIcon, ')
           ..write('systemTitleBar: $systemTitleBar, ')
           ..write('skipNonMusic: $skipNonMusic, ')
@@ -7738,6 +7786,7 @@ typedef $$PreferencesTableTableCreateCompanionBuilder
   Value<bool> equalizerEnabled,
   Value<EqualizerPreset> equalizerPreset,
   Value<List<double>> equalizerGains,
+  Value<String> equalizerSavedPresets,
   Value<bool> showSystemTrayIcon,
   Value<bool> systemTitleBar,
   Value<bool> skipNonMusic,
@@ -7790,6 +7839,7 @@ typedef $$PreferencesTableTableUpdateCompanionBuilder
   Value<bool> equalizerEnabled,
   Value<EqualizerPreset> equalizerPreset,
   Value<List<double>> equalizerGains,
+  Value<String> equalizerSavedPresets,
   Value<bool> showSystemTrayIcon,
   Value<bool> systemTitleBar,
   Value<bool> skipNonMusic,
@@ -7873,6 +7923,10 @@ class $$PreferencesTableTableFilterComposer
       get equalizerGains => $composableBuilder(
           column: $table.equalizerGains,
           builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<String> get equalizerSavedPresets => $composableBuilder(
+      column: $table.equalizerSavedPresets,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get showSystemTrayIcon => $composableBuilder(
       column: $table.showSystemTrayIcon,
@@ -8090,6 +8144,10 @@ class $$PreferencesTableTableOrderingComposer
       column: $table.equalizerGains,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<String> get equalizerSavedPresets => $composableBuilder(
+      column: $table.equalizerSavedPresets,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get showSystemTrayIcon => $composableBuilder(
       column: $table.showSystemTrayIcon,
       builder: (column) => ColumnOrderings(column));
@@ -8280,6 +8338,9 @@ class $$PreferencesTableTableAnnotationComposer
       $composableBuilder(
           column: $table.equalizerGains, builder: (column) => column);
 
+  GeneratedColumn<String> get equalizerSavedPresets => $composableBuilder(
+      column: $table.equalizerSavedPresets, builder: (column) => column);
+
   GeneratedColumn<bool> get showSystemTrayIcon => $composableBuilder(
       column: $table.showSystemTrayIcon, builder: (column) => column);
 
@@ -8454,6 +8515,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<bool> equalizerEnabled = const Value.absent(),
             Value<EqualizerPreset> equalizerPreset = const Value.absent(),
             Value<List<double>> equalizerGains = const Value.absent(),
+            Value<String> equalizerSavedPresets = const Value.absent(),
             Value<bool> showSystemTrayIcon = const Value.absent(),
             Value<bool> systemTitleBar = const Value.absent(),
             Value<bool> skipNonMusic = const Value.absent(),
@@ -8506,6 +8568,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             equalizerEnabled: equalizerEnabled,
             equalizerPreset: equalizerPreset,
             equalizerGains: equalizerGains,
+            equalizerSavedPresets: equalizerSavedPresets,
             showSystemTrayIcon: showSystemTrayIcon,
             systemTitleBar: systemTitleBar,
             skipNonMusic: skipNonMusic,
@@ -8557,6 +8620,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<bool> equalizerEnabled = const Value.absent(),
             Value<EqualizerPreset> equalizerPreset = const Value.absent(),
             Value<List<double>> equalizerGains = const Value.absent(),
+            Value<String> equalizerSavedPresets = const Value.absent(),
             Value<bool> showSystemTrayIcon = const Value.absent(),
             Value<bool> systemTitleBar = const Value.absent(),
             Value<bool> skipNonMusic = const Value.absent(),
@@ -8609,6 +8673,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             equalizerEnabled: equalizerEnabled,
             equalizerPreset: equalizerPreset,
             equalizerGains: equalizerGains,
+            equalizerSavedPresets: equalizerSavedPresets,
             showSystemTrayIcon: showSystemTrayIcon,
             systemTitleBar: systemTitleBar,
             skipNonMusic: skipNonMusic,

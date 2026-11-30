@@ -90,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 33;
+  int get schemaVersion => 34;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1045,6 +1045,26 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(
                 schema.preferencesTable,
                 schema.preferencesTable.playerVisualizerStyle,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from33To34: (m, schema) async {
+          try {
+            // User-named equalizer sets; default empty JSON map.
+            final columns = await m.database
+                .customSelect("PRAGMA table_info('preferences_table')")
+                .get();
+            final names = columns
+                .map((row) => row.read<String>('name'))
+                .toSet();
+            if (!names.contains('equalizer_saved_presets')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.equalizerSavedPresets,
               );
             }
           } catch (e, stack) {
