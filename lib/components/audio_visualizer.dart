@@ -15,6 +15,18 @@ const int kVisualizerHistoryCap = 24;
 /// Stacked translucent layers in [VisualizerStyle.area].
 const int kAreaWaveLayers = 3;
 
+/// Lifts a low-chroma theme accent into a colour that reads as a spectrum
+/// over the dark player ground. Hue is kept; only saturation/lightness are
+/// floored. High-chroma accents are left untouched.
+Color vividVisualizerColor(Color color) {
+  final hsl = HSLColor.fromColor(color);
+  if (hsl.saturation >= 0.35) return color;
+  return hsl
+      .withSaturation(0.60)
+      .withLightness(hsl.lightness.clamp(0.56, 0.74))
+      .toColor();
+}
+
 /// Real-time FFT spectrum visualizer.
 ///
 /// Bars are driven entirely by captured PCM spectrum bands; when nothing is
@@ -102,16 +114,9 @@ class _AudioVisualizerPainter extends CustomPainter {
 
   // ---- colour helpers -----------------------------------------------------
 
-  /// Slightly saturated variant of the theme colour, so a muted accent still
-  /// reads as a spectrum instead of a grey barcode.
-  Color _vivid(Color color) {
-    final hsl = HSLColor.fromColor(color);
-    if (hsl.saturation >= 0.35) return color;
-    return hsl
-        .withSaturation(0.55)
-        .withLightness(hsl.lightness.clamp(0.52, 0.72))
-        .toColor();
-  }
+  /// Slightly saturated variant of the theme colour; see
+  /// [vividVisualizerColor] for the policy.
+  Color _vivid(Color color) => vividVisualizerColor(color);
 
   /// Extra saturation so the colour pops, hue/lightness unchanged.
   Color _pop(Color base) {
@@ -211,17 +216,22 @@ class _AudioVisualizerPainter extends CustomPainter {
 
   // ---- shared paints ------------------------------------------------------
 
-  Paint _barPaint(Size size, double baseline, Color accent) {
+  /// Bar gradient, shaded across the bars' actual span (`span`) rather than
+  /// the full widget height: with a 0.72-height cap the old shader meant even
+  /// the tallest bar only reached ~80% of the accent and read as a dark wash.
+  Paint _barPaint(Size size, double baseline, Color accent, double span) {
     return Paint()
       ..shader = LinearGradient(
         begin: Alignment.bottomCenter,
         end: Alignment.topCenter,
         colors: [
-          accent.withValues(alpha: 0.30),
+          accent.withValues(alpha: 0.45),
           accent,
           _hue(accent, 32),
         ],
-      ).createShader(Rect.fromLTRB(0, 0, size.width, baseline));
+      ).createShader(
+        Rect.fromLTRB(0, baseline - span, size.width, baseline),
+      );
   }
 
   void _trackLine(Canvas canvas, Size size, double y) {
@@ -275,7 +285,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     if (mirrored) {
       final centerY = size.height * 0.5;
       final maxHeight = size.height * 0.46;
-      final barPaint = _barPaint(size, size.height, accent);
+      final barPaint = _barPaint(size, size.height, accent, size.height);
       // Soft centre glow line.
       canvas.drawLine(
         Offset(0, centerY + 0.5),
@@ -299,21 +309,56 @@ class _AudioVisualizerPainter extends CustomPainter {
 
     final baseline = size.height;
     final maxHeight = size.height * 0.72;
-    final barPaint = _barPaint(size, baseline, accent);
-    final reflectionPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [accent.withValues(alpha: 0.14), accent.withValues(alpha: 0.0)],
-      ).createShader(Rect.fromLTRB(0, baseline, size.width, size.height));
+    final barPaint = _barPaint(size, baseline, accent, maxHeight);
     final peakPaint = Paint()..color = _hue(accent, 32);
+
+    // `bars` honours the theme's `glow` too: a soft lit ground plus one
+    // blurred skyline pass behind the sharp sticks (one path, not one filter
+    // per bar). All of it is derived from the current REAL band values.
+    if (glow) {
+      final glowTop = baseline - size.height * 0.32;
+      final glowRect = Rect.fromLTRB(0, glowTop, size.width, baseline);
+      canvas.drawRect(
+        glowRect,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              accent.withValues(alpha: 0.18),
+              accent.withValues(alpha: 0.0),
+            ],
+          ).createShader(glowRect),
+      );
+      final halo = Path()..moveTo(0, baseline);
+      for (var i = 0; i < count; i++) {
+        final h = _bandValue(bands, i, count) * maxHeight + 2;
+        final x = i * slot + (slot - barWidth) / 2;
+        halo
+          ..lineTo(x, baseline - h)
+          ..lineTo(x + barWidth, baseline - h);
+      }
+      halo
+        ..lineTo(size.width, baseline)
+        ..close();
+      canvas.drawPath(
+        halo,
+        Paint()
+          ..color = accent.withValues(alpha: 0.35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+      );
+    }
+
     for (var i = 0; i < count; i++) {
       final value = _bandValue(bands, i, count);
       final height = value * maxHeight + 2;
       final x = i * slot + (slot - barWidth) / 2;
       final top = baseline - height;
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTRB(x, top, x + barWidth, baseline), radius),
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(x, top, x + barWidth, baseline),
+          radius,
+        ),
         barPaint,
       );
       // Bright peak cap.
@@ -323,14 +368,6 @@ class _AudioVisualizerPainter extends CustomPainter {
           radius,
         ),
         peakPaint,
-      );
-      // Gradient reflection.
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTRB(x, baseline + 4, x + barWidth, baseline + 4 + height * 0.18),
-          radius,
-        ),
-        reflectionPaint,
       );
     }
     _trackLine(canvas, size, size.height - 1);
@@ -346,7 +383,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
     final radius = Radius.circular(barWidth / 2);
-    final barPaint = _barPaint(size, baseline, accent);
+    final barPaint = _barPaint(size, baseline, accent, maxHeight);
     final haloPaint = Paint()
       ..color = accent.withValues(alpha: 0.45)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
@@ -378,7 +415,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     final baseline = size.height;
     final maxHeight = size.height * 0.8;
     final accent = _vivid(color);
-    final paint = _barPaint(size, baseline, accent);
+    final paint = _barPaint(size, baseline, accent, maxHeight);
     final radius = Radius.circular(barWidth / 2);
     // Subtle top highlight.
     final highlight = Paint()
@@ -414,7 +451,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     const segments = 8;
     const gap = 1.5;
     final segHeight = (maxHeight / segments) - gap;
-    final dimPaint = Paint()..color = accent.withValues(alpha: 0.12);
+    final dimPaint = Paint()..color = accent.withValues(alpha: 0.18);
 
     for (var i = 0; i < count; i++) {
       final value = _bandValue(bands, i, count);
@@ -451,7 +488,7 @@ class _AudioVisualizerPainter extends CustomPainter {
 
     const segments = 6;
     final segStep = maxHeight / segments;
-    final dimPaint = Paint()..color = accent.withValues(alpha: 0.12);
+    final dimPaint = Paint()..color = accent.withValues(alpha: 0.18);
 
     for (var i = 0; i < count; i++) {
       final value = _bandValue(bands, i, count);
@@ -498,7 +535,7 @@ class _AudioVisualizerPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [accent.withValues(alpha: 0.28), accent.withValues(alpha: 0.02)],
+            colors: [accent.withValues(alpha: 0.36), accent.withValues(alpha: 0.10)],
           ).createShader(Rect.fromLTRB(0, 0, size.width, baseY)),
       );
     }
@@ -547,7 +584,7 @@ class _AudioVisualizerPainter extends CustomPainter {
       FrequencyGroup.vocal,
     ];
     // Per-layer translucency; front (last) most prominent.
-    const alphas = [0.16, 0.24, 0.46];
+    const alphas = [0.22, 0.32, 0.55];
     // SAME colour, different shade: darker in back, lighter in front.
     const shades = [-0.16, 0.0, 0.14];
     const edgeWidths = [1.0, 1.0, 1.5];
@@ -579,7 +616,7 @@ class _AudioVisualizerPainter extends CustomPainter {
               end: Alignment.bottomCenter,
               colors: [
                 layerColor.withValues(alpha: alphas[li] + 0.10),
-                layerColor.withValues(alpha: 0.02),
+                layerColor.withValues(alpha: 0.10),
               ],
             ).createShader(Rect.fromLTRB(0, 0, size.width, yBase)),
         );

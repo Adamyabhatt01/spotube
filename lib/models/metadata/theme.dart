@@ -204,8 +204,10 @@ class ThemePlayerLayout with _$ThemePlayerLayout {
 /// (Linux `parec`, never synthetic) and cannot be forced on by a theme.
 /// `style` is LINEAR only (no circular); unknown -> `bars`. `color`/
 /// `trackColor` are `@role` or hex; null -> accent / transparent. `opacity`
-/// is bar-local translucency (0..1); `glow` toggles edge glow; `fill` toggles
-/// area fills. No synthetic motion / no no-synthetic override.
+/// is bar-local translucency (0..1, default [kDefaultVisualizerOpacity]);
+/// `glow` toggles edge glow; `fill` toggles area fills. The user can override
+/// this opacity from Settings without editing the theme. No synthetic motion
+/// / no no-synthetic override.
 @freezed
 class ThemePlayerVisualizer with _$ThemePlayerVisualizer {
   const factory ThemePlayerVisualizer({
@@ -214,7 +216,7 @@ class ThemePlayerVisualizer with _$ThemePlayerVisualizer {
     VisualizerStyle style,
     String? color,
     String? trackColor,
-    @Default(0.45) double opacity,
+    @Default(kDefaultVisualizerOpacity) double opacity,
     @Default(true) bool glow,
     @Default(true) bool fill,
   }) = _ThemePlayerVisualizer;

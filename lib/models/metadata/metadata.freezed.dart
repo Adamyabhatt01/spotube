@@ -9099,7 +9099,7 @@ class _$ThemePlayerVisualizerImpl implements _ThemePlayerVisualizer {
       this.style = VisualizerStyle.bars,
       this.color,
       this.trackColor,
-      this.opacity = 0.45,
+      this.opacity = kDefaultVisualizerOpacity,
       this.glow = true,
       this.fill = true});
 

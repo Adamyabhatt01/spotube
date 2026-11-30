@@ -17,6 +17,7 @@ import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/modules/app_layout/app_layout.dart';
 import 'package:spotube/l10n/generated/app_localizations.dart';
 import 'package:spotube/services/metadata/theme_sanitizer.dart';
+import 'package:spotube/models/visualizer_style.dart';
 
 class _Metrics {
   const _Metrics({
@@ -332,7 +333,7 @@ void main() {
             'style': 'bars',
             'color': null,
             'trackColor': null,
-            'opacity': 0.45,
+            'opacity': kDefaultVisualizerOpacity,
             'glow': true,
             'fill': true,
           },

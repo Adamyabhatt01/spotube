@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show ListTile;
+import 'package:flutter_hooks/flutter_hooks.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -11,6 +12,8 @@ import 'package:spotube/collections/spotube_icons.dart';
 import 'package:spotube/components/adaptive/adaptive_select_tile.dart';
 import 'package:spotube/models/database/database.dart';
 import 'package:spotube/models/visualizer_style.dart';
+import 'package:spotube/modules/app_layout/app_layout.dart';
+import 'package:spotube/services/audio_visualizer/visualizer_brightness.dart';
 import 'package:spotube/modules/settings/playback/edit_connect_port_dialog.dart';
 import 'package:spotube/modules/settings/playback/source_priority_dialog.dart';
 import 'package:spotube/modules/settings/section_card_with_heading.dart';
@@ -42,9 +45,13 @@ class SettingsPlaybackSection extends HookConsumerWidget {
         playerDock: p.playerDock,
         playerVisualizer: p.playerVisualizer,
         playerVisualizerStyle: p.playerVisualizerStyle,
+        playerVisualizerBrightness: p.playerVisualizerBrightness,
       ),
     ));
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
+    // Theme default for the brightness slider, read from the same resolved
+    // layout token the player bar uses (no plugin-provider side effects).
+    final visualizerThemeOpacity = context.layout.player.visualizer.opacity;
     final sourcePresets = ref.watch(audioSourcePresetsProvider);
     final sourcePresetsNotifier =
         ref.watch(audioSourcePresetsProvider.notifier);
@@ -128,7 +135,7 @@ class SettingsPlaybackSection extends HookConsumerWidget {
           onTap: () => preferencesNotifier
               .setPlayerVisualizer(!preferences.playerVisualizer),
         ),
-        if (preferences.playerVisualizer)
+        if (preferences.playerVisualizer) ...[
           AdaptiveSelectTile<VisualizerStyle>(
             secondary: const Icon(SpotubeIcons.equalizer),
             title: Text(context.l10n.player_visualizer_style),
@@ -146,6 +153,8 @@ class SettingsPlaybackSection extends HookConsumerWidget {
                 ),
             ],
           ),
+          _VisualizerBrightnessTile(themeOpacity: visualizerThemeOpacity),
+        ],
         if (sourcePresets.presets.isNotEmpty) ...[
           AdaptiveSelectTile(
             secondary: const Icon(SpotubeIcons.plugin),
@@ -354,6 +363,92 @@ class SettingsPlaybackSection extends HookConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 0–100% brightness for the bottom-bar spectrum.
+///
+/// Null preference = follow the theme; moving the slider stores an explicit
+/// override. The drag is local and committed once at drag end so dragging
+/// doesn't issue a database write (and full provider rebuild) per frame.
+class _VisualizerBrightnessTile extends HookConsumerWidget {
+  const _VisualizerBrightnessTile({required this.themeOpacity});
+
+  final double themeOpacity;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final override = ref.watch(
+      userPreferencesProvider.select((p) => p.playerVisualizerBrightness),
+    );
+    final notifier = ref.watch(userPreferencesProvider.notifier);
+    final dragging = useState<double?>(null);
+    final value = resolveVisualizerBrightness(
+      userOverride: dragging.value ?? override,
+      themeOpacity: themeOpacity,
+    );
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16 * theme.scaling,
+        vertical: 4 * theme.scaling,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(SpotubeIcons.equalizer, size: 16),
+              const Gap(8),
+              Expanded(
+                child: Text(
+                  context.l10n.player_visualizer_brightness,
+                  style: theme.typography.normal,
+                ),
+              ),
+              Text(
+                '${(value * 100).round()}%',
+                style: theme.typography.xSmall.copyWith(
+                  color: theme.colorScheme.mutedForeground,
+                ),
+              ),
+              if (override != null)
+                Tooltip(
+                  tooltip: TooltipContainer(
+                    child: Text(context.l10n.player_visualizer_brightness_reset),
+                  ).call,
+                  child: IconButton(
+                    variance: ButtonVariance.ghost,
+                    icon: const Icon(Icons.restart_alt, size: 16),
+                    onPressed: () =>
+                        notifier.setPlayerVisualizerBrightness(null),
+                  ),
+                ),
+            ],
+          ),
+          Text(
+            context.l10n.player_visualizer_brightness_description,
+            style: theme.typography.small.copyWith(
+              color: theme.colorScheme.mutedForeground,
+            ),
+          ),
+          const Gap(4),
+          Slider(
+            value: SliderValue.single(value),
+            min: 0,
+            max: 1,
+            divisions: 100,
+            onChangeStart: (_) => dragging.value = value,
+            onChanged: (v) => dragging.value = v.value,
+            onChangeEnd: (v) {
+              notifier.setPlayerVisualizerBrightness(v.value);
+              dragging.value = null;
+            },
+          ),
+        ],
+      ),
     );
   }
 }

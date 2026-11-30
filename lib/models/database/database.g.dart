@@ -915,6 +915,12 @@ class $PreferencesTableTable extends PreferencesTable
               defaultValue: const Constant("bars"))
           .withConverter<VisualizerStyle>(
               $PreferencesTableTable.$converterplayerVisualizerStyle);
+  static const VerificationMeta _playerVisualizerBrightnessMeta =
+      const VerificationMeta('playerVisualizerBrightness');
+  @override
+  late final GeneratedColumn<double> playerVisualizerBrightness =
+      GeneratedColumn<double>('player_visualizer_brightness', aliasedName, true,
+          type: DriftSqlType.double, requiredDuringInsert: false);
   static const VerificationMeta _sidebarCollapsedMeta =
       const VerificationMeta('sidebarCollapsed');
   @override
@@ -1033,6 +1039,7 @@ class $PreferencesTableTable extends PreferencesTable
         playerDock,
         playerVisualizer,
         playerVisualizerStyle,
+        playerVisualizerBrightness,
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
@@ -1182,6 +1189,13 @@ class $PreferencesTableTable extends PreferencesTable
           _playerVisualizerMeta,
           playerVisualizer.isAcceptableOrUnknown(
               data['player_visualizer']!, _playerVisualizerMeta));
+    }
+    if (data.containsKey('player_visualizer_brightness')) {
+      context.handle(
+          _playerVisualizerBrightnessMeta,
+          playerVisualizerBrightness.isAcceptableOrUnknown(
+              data['player_visualizer_brightness']!,
+              _playerVisualizerBrightnessMeta));
     }
     if (data.containsKey('sidebar_collapsed')) {
       context.handle(
@@ -1342,6 +1356,9 @@ class $PreferencesTableTable extends PreferencesTable
           .$converterplayerVisualizerStyle
           .fromSql(attachedDatabase.typeMapping.read(DriftSqlType.string,
               data['${effectivePrefix}player_visualizer_style'])!),
+      playerVisualizerBrightness: attachedDatabase.typeMapping.read(
+          DriftSqlType.double,
+          data['${effectivePrefix}player_visualizer_brightness']),
       sidebarCollapsed: attachedDatabase.typeMapping.read(
           DriftSqlType.bool, data['${effectivePrefix}sidebar_collapsed'])!,
       asideOpen: attachedDatabase.typeMapping
@@ -1480,6 +1497,13 @@ class PreferencesTableData extends DataClass
   /// Default `bars`. No circular styles. See `playerVisualizer`.
   final VisualizerStyle playerVisualizerStyle;
 
+  /// User brightness of the bottom-player visualizer (0..1).
+  ///
+  /// Null means "follow the theme's `layout.player.visualizer.opacity`", so
+  /// themes keep control until the user moves the Settings slider. Nullable
+  /// with no default on purpose: existing rows need no data migration.
+  final double? playerVisualizerBrightness;
+
   /// User's collapse toggle for the sidebar. Binds `app.sidebarCollapsed`;
   /// `toggleSidebar` flips it.
   final bool sidebarCollapsed;
@@ -1536,6 +1560,7 @@ class PreferencesTableData extends DataClass
       required this.playerDock,
       required this.playerVisualizer,
       required this.playerVisualizerStyle,
+      this.playerVisualizerBrightness,
       required this.sidebarCollapsed,
       required this.asideOpen,
       required this.lastUpdateCheckMs,
@@ -1660,6 +1685,10 @@ class PreferencesTableData extends DataClass
           .$converterplayerVisualizerStyle
           .toSql(playerVisualizerStyle));
     }
+    if (!nullToAbsent || playerVisualizerBrightness != null) {
+      map['player_visualizer_brightness'] =
+          Variable<double>(playerVisualizerBrightness);
+    }
     map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed);
     map['aside_open'] = Variable<bool>(asideOpen);
     map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs);
@@ -1726,6 +1755,10 @@ class PreferencesTableData extends DataClass
       playerDock: Value(playerDock),
       playerVisualizer: Value(playerVisualizer),
       playerVisualizerStyle: Value(playerVisualizerStyle),
+      playerVisualizerBrightness:
+          playerVisualizerBrightness == null && nullToAbsent
+              ? const Value.absent()
+              : Value(playerVisualizerBrightness),
       sidebarCollapsed: Value(sidebarCollapsed),
       asideOpen: Value(asideOpen),
       lastUpdateCheckMs: Value(lastUpdateCheckMs),
@@ -1806,6 +1839,8 @@ class PreferencesTableData extends DataClass
       playerVisualizerStyle: $PreferencesTableTable
           .$converterplayerVisualizerStyle
           .fromJson(serializer.fromJson<String>(json['playerVisualizerStyle'])),
+      playerVisualizerBrightness:
+          serializer.fromJson<double?>(json['playerVisualizerBrightness']),
       sidebarCollapsed: serializer.fromJson<bool>(json['sidebarCollapsed']),
       asideOpen: serializer.fromJson<bool>(json['asideOpen']),
       lastUpdateCheckMs: serializer.fromJson<int>(json['lastUpdateCheckMs']),
@@ -1880,6 +1915,8 @@ class PreferencesTableData extends DataClass
       'playerVisualizerStyle': serializer.toJson<String>($PreferencesTableTable
           .$converterplayerVisualizerStyle
           .toJson(playerVisualizerStyle)),
+      'playerVisualizerBrightness':
+          serializer.toJson<double?>(playerVisualizerBrightness),
       'sidebarCollapsed': serializer.toJson<bool>(sidebarCollapsed),
       'asideOpen': serializer.toJson<bool>(asideOpen),
       'lastUpdateCheckMs': serializer.toJson<int>(lastUpdateCheckMs),
@@ -1935,6 +1972,7 @@ class PreferencesTableData extends DataClass
           PlayerDock? playerDock,
           bool? playerVisualizer,
           VisualizerStyle? playerVisualizerStyle,
+          Value<double?> playerVisualizerBrightness = const Value.absent(),
           bool? sidebarCollapsed,
           bool? asideOpen,
           int? lastUpdateCheckMs,
@@ -1991,6 +2029,9 @@ class PreferencesTableData extends DataClass
         playerVisualizer: playerVisualizer ?? this.playerVisualizer,
         playerVisualizerStyle:
             playerVisualizerStyle ?? this.playerVisualizerStyle,
+        playerVisualizerBrightness: playerVisualizerBrightness.present
+            ? playerVisualizerBrightness.value
+            : this.playerVisualizerBrightness,
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
         asideOpen: asideOpen ?? this.asideOpen,
         lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
@@ -2115,6 +2156,9 @@ class PreferencesTableData extends DataClass
       playerVisualizerStyle: data.playerVisualizerStyle.present
           ? data.playerVisualizerStyle.value
           : this.playerVisualizerStyle,
+      playerVisualizerBrightness: data.playerVisualizerBrightness.present
+          ? data.playerVisualizerBrightness.value
+          : this.playerVisualizerBrightness,
       sidebarCollapsed: data.sidebarCollapsed.present
           ? data.sidebarCollapsed.value
           : this.sidebarCollapsed,
@@ -2185,6 +2229,7 @@ class PreferencesTableData extends DataClass
           ..write('playerDock: $playerDock, ')
           ..write('playerVisualizer: $playerVisualizer, ')
           ..write('playerVisualizerStyle: $playerVisualizerStyle, ')
+          ..write('playerVisualizerBrightness: $playerVisualizerBrightness, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
@@ -2241,6 +2286,7 @@ class PreferencesTableData extends DataClass
         playerDock,
         playerVisualizer,
         playerVisualizerStyle,
+        playerVisualizerBrightness,
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
@@ -2296,6 +2342,7 @@ class PreferencesTableData extends DataClass
           other.playerDock == this.playerDock &&
           other.playerVisualizer == this.playerVisualizer &&
           other.playerVisualizerStyle == this.playerVisualizerStyle &&
+          other.playerVisualizerBrightness == this.playerVisualizerBrightness &&
           other.sidebarCollapsed == this.sidebarCollapsed &&
           other.asideOpen == this.asideOpen &&
           other.lastUpdateCheckMs == this.lastUpdateCheckMs &&
@@ -2349,6 +2396,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
   final Value<PlayerDock> playerDock;
   final Value<bool> playerVisualizer;
   final Value<VisualizerStyle> playerVisualizerStyle;
+  final Value<double?> playerVisualizerBrightness;
   final Value<bool> sidebarCollapsed;
   final Value<bool> asideOpen;
   final Value<int> lastUpdateCheckMs;
@@ -2400,6 +2448,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.playerDock = const Value.absent(),
     this.playerVisualizer = const Value.absent(),
     this.playerVisualizerStyle = const Value.absent(),
+    this.playerVisualizerBrightness = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
@@ -2452,6 +2501,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.playerDock = const Value.absent(),
     this.playerVisualizer = const Value.absent(),
     this.playerVisualizerStyle = const Value.absent(),
+    this.playerVisualizerBrightness = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
@@ -2504,6 +2554,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     Expression<String>? playerDock,
     Expression<bool>? playerVisualizer,
     Expression<String>? playerVisualizerStyle,
+    Expression<double>? playerVisualizerBrightness,
     Expression<bool>? sidebarCollapsed,
     Expression<bool>? asideOpen,
     Expression<int>? lastUpdateCheckMs,
@@ -2563,6 +2614,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       if (playerVisualizer != null) 'player_visualizer': playerVisualizer,
       if (playerVisualizerStyle != null)
         'player_visualizer_style': playerVisualizerStyle,
+      if (playerVisualizerBrightness != null)
+        'player_visualizer_brightness': playerVisualizerBrightness,
       if (sidebarCollapsed != null) 'sidebar_collapsed': sidebarCollapsed,
       if (asideOpen != null) 'aside_open': asideOpen,
       if (lastUpdateCheckMs != null) 'last_update_check_ms': lastUpdateCheckMs,
@@ -2617,6 +2670,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       Value<PlayerDock>? playerDock,
       Value<bool>? playerVisualizer,
       Value<VisualizerStyle>? playerVisualizerStyle,
+      Value<double?>? playerVisualizerBrightness,
       Value<bool>? sidebarCollapsed,
       Value<bool>? asideOpen,
       Value<int>? lastUpdateCheckMs,
@@ -2670,6 +2724,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       playerVisualizer: playerVisualizer ?? this.playerVisualizer,
       playerVisualizerStyle:
           playerVisualizerStyle ?? this.playerVisualizerStyle,
+      playerVisualizerBrightness:
+          playerVisualizerBrightness ?? this.playerVisualizerBrightness,
       sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
       asideOpen: asideOpen ?? this.asideOpen,
       lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
@@ -2841,6 +2897,10 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           .$converterplayerVisualizerStyle
           .toSql(playerVisualizerStyle.value));
     }
+    if (playerVisualizerBrightness.present) {
+      map['player_visualizer_brightness'] =
+          Variable<double>(playerVisualizerBrightness.value);
+    }
     if (sidebarCollapsed.present) {
       map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed.value);
     }
@@ -2916,6 +2976,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           ..write('playerDock: $playerDock, ')
           ..write('playerVisualizer: $playerVisualizer, ')
           ..write('playerVisualizerStyle: $playerVisualizerStyle, ')
+          ..write('playerVisualizerBrightness: $playerVisualizerBrightness, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
@@ -7819,6 +7880,7 @@ typedef $$PreferencesTableTableCreateCompanionBuilder
   Value<PlayerDock> playerDock,
   Value<bool> playerVisualizer,
   Value<VisualizerStyle> playerVisualizerStyle,
+  Value<double?> playerVisualizerBrightness,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
@@ -7872,6 +7934,7 @@ typedef $$PreferencesTableTableUpdateCompanionBuilder
   Value<PlayerDock> playerDock,
   Value<bool> playerVisualizer,
   Value<VisualizerStyle> playerVisualizerStyle,
+  Value<double?> playerVisualizerBrightness,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
@@ -8068,6 +8131,10 @@ class $$PreferencesTableTableFilterComposer
       get playerVisualizerStyle => $composableBuilder(
           column: $table.playerVisualizerStyle,
           builder: (column) => ColumnWithTypeConverterFilters(column));
+
+  ColumnFilters<double> get playerVisualizerBrightness => $composableBuilder(
+      column: $table.playerVisualizerBrightness,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<bool> get sidebarCollapsed => $composableBuilder(
       column: $table.sidebarCollapsed,
@@ -8268,6 +8335,10 @@ class $$PreferencesTableTableOrderingComposer
       column: $table.playerVisualizerStyle,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<double> get playerVisualizerBrightness => $composableBuilder(
+      column: $table.playerVisualizerBrightness,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<bool> get sidebarCollapsed => $composableBuilder(
       column: $table.sidebarCollapsed,
       builder: (column) => ColumnOrderings(column));
@@ -8451,6 +8522,9 @@ class $$PreferencesTableTableAnnotationComposer
       get playerVisualizerStyle => $composableBuilder(
           column: $table.playerVisualizerStyle, builder: (column) => column);
 
+  GeneratedColumn<double> get playerVisualizerBrightness => $composableBuilder(
+      column: $table.playerVisualizerBrightness, builder: (column) => column);
+
   GeneratedColumn<bool> get sidebarCollapsed => $composableBuilder(
       column: $table.sidebarCollapsed, builder: (column) => column);
 
@@ -8549,6 +8623,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<PlayerDock> playerDock = const Value.absent(),
             Value<bool> playerVisualizer = const Value.absent(),
             Value<VisualizerStyle> playerVisualizerStyle = const Value.absent(),
+            Value<double?> playerVisualizerBrightness = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
@@ -8601,6 +8676,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             playerDock: playerDock,
             playerVisualizer: playerVisualizer,
             playerVisualizerStyle: playerVisualizerStyle,
+            playerVisualizerBrightness: playerVisualizerBrightness,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,
@@ -8654,6 +8730,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<PlayerDock> playerDock = const Value.absent(),
             Value<bool> playerVisualizer = const Value.absent(),
             Value<VisualizerStyle> playerVisualizerStyle = const Value.absent(),
+            Value<double?> playerVisualizerBrightness = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
@@ -8706,6 +8783,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             playerDock: playerDock,
             playerVisualizer: playerVisualizer,
             playerVisualizerStyle: playerVisualizerStyle,
+            playerVisualizerBrightness: playerVisualizerBrightness,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,

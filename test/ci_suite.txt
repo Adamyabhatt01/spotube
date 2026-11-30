@@ -212,6 +212,7 @@ test/shell_rebuild_navigation_test.dart
 test/sidebar_footer_clearance_test.dart
 test/player_visualizer_test.dart
 test/visualizer_placement_probe_test.dart
+test/visualizer_brightness_test.dart
 test/frequency_groups_test.dart
 test/sidebar_reorderable_item_test.dart
 test/sidebar_width_test.dart

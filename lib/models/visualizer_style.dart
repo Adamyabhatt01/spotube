@@ -1,3 +1,11 @@
+/// Default translucency of the bottom-bar visualizer.
+///
+/// Used when neither the user (visualizer brightness preference) nor the
+/// active theme (`layout.player.visualizer.opacity`) specifies a value.
+/// Kept high enough that real spectrum peaks read as colour over the dark
+/// player ground instead of a muted navy wash.
+const double kDefaultVisualizerOpacity = 0.85;
+
 /// Selectable bottom-bar / visualizer rendering style.
 ///
 /// Every style is **linear** (no circular/radial rendering) and reacts to

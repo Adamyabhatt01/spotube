@@ -11,12 +11,14 @@ import 'package:spotube/components/button/back_button.dart';
 import 'package:spotube/components/titlebar/titlebar.dart';
 import 'package:spotube/extensions/context.dart';
 import 'package:spotube/models/equalizer/equalizer.dart';
+import 'package:spotube/modules/app_layout/app_layout.dart';
 import 'package:spotube/modules/settings/equalizer/equalizer_curve_editor.dart';
 import 'package:spotube/provider/audio_visualizer/audio_spectrum_provider.dart';
 import 'package:spotube/provider/mono_audio_provider.dart';
 import 'package:spotube/provider/spatial_audio_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/provider/volume_provider.dart';
+import 'package:spotube/services/audio_visualizer/visualizer_brightness.dart';
 import 'package:spotube/utils/platform.dart';
 
 @RoutePage()
@@ -743,6 +745,13 @@ class _VisualizerCard extends ConsumerWidget {
     final live = state?.status == AudioSpectrumStatus.live;
     final unavailable =
         state != null && state.status == AudioSpectrumStatus.unavailable;
+    // WYSIWYG: the preview paints with the same brightness as the player bar.
+    final opacity = resolveVisualizerBrightness(
+      userOverride: ref.watch(
+        userPreferencesProvider.select((p) => p.playerVisualizerBrightness),
+      ),
+      themeOpacity: context.layout.player.visualizer.opacity,
+    );
 
     return Card(
       padding: EdgeInsets.all(16 * theme.scaling),
@@ -800,10 +809,13 @@ class _VisualizerCard extends ConsumerWidget {
           const Gap(12),
           SizedBox(
             height: 128,
-            child: AudioVisualizer(
-              bands: state?.bands ?? const [],
-              color: theme.colorScheme.primary,
-              track: theme.colorScheme.border,
+            child: Opacity(
+              opacity: opacity,
+              child: AudioVisualizer(
+                bands: state?.bands ?? const [],
+                color: theme.colorScheme.primary,
+                track: theme.colorScheme.border,
+              ),
             ),
           ),
         ],

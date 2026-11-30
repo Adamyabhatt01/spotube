@@ -268,6 +268,17 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
     setData(PreferencesTableCompanion(playerVisualizerStyle: Value(style)));
   }
 
+  /// User brightness override for the visualizer (0..1); `null` follows the
+  /// active theme. Written on slider drag-end, not on every tick.
+  void setPlayerVisualizerBrightness(double? brightness) {
+    final value = brightness?.isNaN == true
+        ? null
+        : brightness?.clamp(0.0, 1.0).toDouble();
+    setData(
+      PreferencesTableCompanion(playerVisualizerBrightness: Value(value)),
+    );
+  }
+
   void setTransparentWindow(bool enabled) {
     setData(PreferencesTableCompanion(transparentWindow: Value(enabled)));
   }

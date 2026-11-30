@@ -1476,6 +1476,16 @@ class AppLocalizationsFi extends AppLocalizations {
   String get player_visualizer_style => 'Visualizer style';
 
   @override
+  String get player_visualizer_brightness => 'Brightness';
+
+  @override
+  String get player_visualizer_brightness_description =>
+      'How strongly the live spectrum paints over the player bar.';
+
+  @override
+  String get player_visualizer_brightness_reset => 'Use theme default';
+
+  @override
   String get player_visualizer_style_bars => 'Bars';
 
   @override

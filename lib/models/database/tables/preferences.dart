@@ -171,6 +171,13 @@ class PreferencesTable extends Table {
   TextColumn get playerVisualizerStyle => textEnum<VisualizerStyle>()
       .withDefault(const Constant("bars"))();
 
+  /// User brightness of the bottom-player visualizer (0..1).
+  ///
+  /// Null means "follow the theme's `layout.player.visualizer.opacity`", so
+  /// themes keep control until the user moves the Settings slider. Nullable
+  /// with no default on purpose: existing rows need no data migration.
+  RealColumn get playerVisualizerBrightness => real().nullable()();
+
   /// User's collapse toggle for the sidebar. Binds `app.sidebarCollapsed`;
   /// `toggleSidebar` flips it.
   BoolColumn get sidebarCollapsed =>
@@ -251,6 +258,7 @@ class PreferencesTable extends Table {
       playerDock: PlayerDock.fullWidth,
       playerVisualizer: false,
       playerVisualizerStyle: VisualizerStyle.bars,
+      playerVisualizerBrightness: null,
       sidebarCollapsed: false,
       asideOpen: true,
       lastUpdateCheckMs: 0,

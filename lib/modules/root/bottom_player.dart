@@ -21,6 +21,7 @@ import 'package:spotube/extensions/constrains.dart';
 import 'package:spotube/extensions/context.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_visualizer/audio_spectrum_provider.dart';
+import 'package:spotube/services/audio_visualizer/visualizer_brightness.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/utils/theme_converter.dart';
@@ -292,12 +293,22 @@ class BottomBarVisualizer extends ConsumerWidget {
     final accent = _themePlayerColor(context, viz.color) ?? scheme.primary;
     final track =
         _themePlayerColor(context, viz.trackColor) ?? Colors.transparent;
+    // User brightness wins when set; otherwise the theme's opacity (which
+    // defaults to 0.85). Both are clamped so no invalid layer opacity reaches
+    // the compositor.
+    final userBrightness = ref.watch(
+      userPreferencesProvider.select((s) => s.playerVisualizerBrightness),
+    );
+    final opacity = resolveVisualizerBrightness(
+      userOverride: userBrightness,
+      themeOpacity: viz.opacity,
+    );
     return IgnorePointer(
       child: ClipRect(
         child: Opacity(
-          // Quiet background: controls on top stay legible; the bar's own
-          // ground shows through. Theme-set `opacity`.
-          opacity: viz.opacity.clamp(0.0, 1.0),
+          // The spectrum paints over the bar's own ground; controls stay on
+          // top. Only REAL FFT bars are blended, never synthetic motion.
+          opacity: opacity,
           child: RepaintBoundary(
             child: AudioVisualizer(
               bands: spectrum.bands,

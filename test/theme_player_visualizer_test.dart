@@ -44,7 +44,8 @@ void main() {
     expect(v.style, VisualizerStyle.bars);
     expect(v.color, isNull);
     expect(v.trackColor, isNull);
-    expect(v.opacity, 0.45);
+    expect(v.opacity, kDefaultVisualizerOpacity);
+    expect(kDefaultVisualizerOpacity, 0.85);
     expect(v.glow, isTrue);
     expect(v.fill, isTrue);
   });

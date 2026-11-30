@@ -90,7 +90,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 34;
+  int get schemaVersion => 35;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1065,6 +1065,27 @@ class AppDatabase extends _$AppDatabase {
               await m.addColumn(
                 schema.preferencesTable,
                 schema.preferencesTable.equalizerSavedPresets,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from34To35: (m, schema) async {
+          try {
+            // User visualizer brightness override. Nullable, so existing
+            // rows keep following the theme without a backfill.
+            final columns = await m.database
+                .customSelect("PRAGMA table_info('preferences_table')")
+                .get();
+            final names = columns
+                .map((row) => row.read<String>('name'))
+                .toSet();
+            if (!names.contains('player_visualizer_brightness')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.playerVisualizerBrightness,
               );
             }
           } catch (e, stack) {

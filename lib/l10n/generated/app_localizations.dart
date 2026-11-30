@@ -2853,6 +2853,24 @@ abstract class AppLocalizations {
   /// **'Visualizer style'**
   String get player_visualizer_style;
 
+  /// No description provided for @player_visualizer_brightness.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get player_visualizer_brightness;
+
+  /// No description provided for @player_visualizer_brightness_description.
+  ///
+  /// In en, this message translates to:
+  /// **'How strongly the live spectrum paints over the player bar.'**
+  String get player_visualizer_brightness_description;
+
+  /// No description provided for @player_visualizer_brightness_reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use theme default'**
+  String get player_visualizer_brightness_reset;
+
   /// No description provided for @player_visualizer_style_bars.
   ///
   /// In en, this message translates to:

@@ -872,7 +872,8 @@ _$ThemePlayerVisualizerImpl _$$ThemePlayerVisualizerImplFromJson(Map json) =>
           VisualizerStyle.bars,
       color: json['color'] as String?,
       trackColor: json['trackColor'] as String?,
-      opacity: (json['opacity'] as num?)?.toDouble() ?? 0.45,
+      opacity:
+          (json['opacity'] as num?)?.toDouble() ?? kDefaultVisualizerOpacity,
       glow: json['glow'] as bool? ?? true,
       fill: json['fill'] as bool? ?? true,
     );
