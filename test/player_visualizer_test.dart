@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:spotube/components/audio_visualizer.dart';
-import 'package:spotube/models/visualizer_style.dart';
 import 'package:spotube/modules/root/bottom_player.dart';
 import 'package:spotube/provider/audio_visualizer/audio_spectrum_provider.dart';
 
@@ -53,6 +52,15 @@ void main() {
     await tester.pump();
     expect(find.byType(AudioVisualizer), findsOneWidget);
     expect(find.byType(IgnorePointer), findsWidgets);
+    // Bar-local contrast guard: a paint-only vertical fade, not hit-testing.
+    expect(find.byType(ShaderMask), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ShaderMask),
+        matching: find.byType(AudioVisualizer),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -69,32 +77,51 @@ void main() {
     ));
     await tester.pump();
     expect(find.byType(AudioVisualizer), findsNothing);
+    expect(find.byType(ShaderMask), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
 
 void _styleRendering() {
-  testWidgets('every linear style renders without throwing', (tester) async {
+  testWidgets('every linear style renders at any surface size', (tester) async {
+    const sizes = [
+      // Docked bar (small), real full-width bar, wide bar (wide) and Equalizer
+      // preview (tall); the cell-grid styles size their columns/rows from the
+      // surface.
+      Size(600, 64),
+      Size(908, 88),
+      Size(1600, 72),
+      Size(1200, 128),
+    ];
+    const bands = [0.1, 0.4, 0.9, 0.5, 0.2, 0.7, 0.3, 0.6];
     for (final style in VisualizerStyle.values) {
-      await tester.pumpWidget(
-        ShadcnApp(
-          home: Scaffold(
-            child: SizedBox(
-              height: 64,
-              width: 600,
-              child: AudioVisualizer(
-                bands: const [0.1, 0.4, 0.9, 0.5, 0.2, 0.7, 0.3, 0.6],
-                color: const Color(0xFF8A5CF6),
-                track: const Color(0x00000000),
-                style: style,
+      for (final size in sizes) {
+        for (final values in [bands, const <double>[]]) {
+          await tester.pumpWidget(
+            ShadcnApp(
+              home: Scaffold(
+                child: SizedBox(
+                  height: size.height,
+                  width: size.width,
+                  child: AudioVisualizer(
+                    bands: values,
+                    color: const Color(0xFF8A5CF6),
+                    track: const Color(0x00000000),
+                    style: style,
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(tester.takeException(), isNull, reason: 'style $style');
+          );
+          await tester.pump(const Duration(milliseconds: 16));
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'style $style at $size (silent: ${values.isEmpty})',
+          );
+        }
+      }
     }
   });
 }

@@ -275,6 +275,20 @@ class BottomBarVisualizer extends ConsumerWidget {
   /// Linear rendering style; no circular styles.
   final VisualizerStyle style;
 
+  /// Contrast guard for the bar spectrum: strongest at the bottom, gently
+  /// faded under the track details / controls. Paint-only (`dstIn`); no
+  /// hit-testing effect. Not applied to the Equalizer preview.
+  static const LinearGradient barSpectrumFade = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0x33000000),
+      Color(0x8C000000),
+      Color(0xFF000000),
+    ],
+    stops: [0.0, 0.45, 1.0],
+  );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final spectrum = ref.watch(audioSpectrumProvider).asData?.value;
@@ -310,13 +324,17 @@ class BottomBarVisualizer extends ConsumerWidget {
           // top. Only REAL FFT bars are blended, never synthetic motion.
           opacity: opacity,
           child: RepaintBoundary(
-            child: AudioVisualizer(
-              bands: spectrum.bands,
-              color: accent,
-              track: track,
-              style: effectiveStyle,
-              glow: viz.glow,
-              fill: viz.fill,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: barSpectrumFade.createShader,
+              child: AudioVisualizer(
+                bands: spectrum.bands,
+                color: accent,
+                track: track,
+                style: effectiveStyle,
+                glow: viz.glow,
+                fill: viz.fill,
+              ),
             ),
           ),
         ),

@@ -62,15 +62,27 @@ class AudioVisualizer extends StatefulWidget {
 
 class _AudioVisualizerState extends State<AudioVisualizer> {
   /// Scrolling spectrum snapshots (real frames only), newest last. Used by
-  /// [VisualizerStyle.ridgelines] and `area`'s history echo.
+  /// [VisualizerStyle.ridgelines]. Seeded on [initState] and appended when a
+  /// real frame changes; the current frame is already the newest entry.
   final List<List<double>> _history = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _recordHistory(widget.bands);
+  }
 
   @override
   void didUpdateWidget(covariant AudioVisualizer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.bands.isEmpty) return;
     if (listEquals(widget.bands, oldWidget.bands)) return;
-    _history.add(List<double>.unmodifiable(widget.bands));
+    _recordHistory(widget.bands);
+  }
+
+  void _recordHistory(List<double> bands) {
+    if (bands.isEmpty) return;
+    _history.add(List<double>.unmodifiable(bands));
     while (_history.length > kVisualizerHistoryCap) {
       _history.removeAt(0);
     }
@@ -86,7 +98,7 @@ class _AudioVisualizerState extends State<AudioVisualizer> {
         style: widget.style,
         glow: widget.glow,
         fill: widget.fill,
-        history: _history,
+        history: List<List<double>>.unmodifiable(_history),
       ),
       child: const SizedBox.expand(),
     );
@@ -121,7 +133,9 @@ class _AudioVisualizerPainter extends CustomPainter {
   /// Extra saturation so the colour pops, hue/lightness unchanged.
   Color _pop(Color base) {
     final hsl = HSLColor.fromColor(base);
-    return hsl.withSaturation((hsl.saturation + 0.15).clamp(0.0, 1.0)).toColor();
+    return hsl
+        .withSaturation((hsl.saturation + 0.15).clamp(0.0, 1.0))
+        .toColor();
   }
 
   Color _hue(Color base, double degrees) {
@@ -136,6 +150,34 @@ class _AudioVisualizerPainter extends CustomPainter {
     return hsl
         .withLightness((hsl.lightness + amount).clamp(0.0, 1.0))
         .toColor();
+  }
+
+  /// Shared level ramp for the cell-grid styles: bottom (0) keeps the accent,
+  /// top (1) drifts ~22 degrees and lightens slightly, in the same family as
+  /// `bars`' peak cap.
+  Color _levelColor(Color accent, double t) {
+    final p = t.clamp(0.0, 1.0).toDouble();
+    return _shade(_hue(accent, 22 * p), -0.02 + 0.12 * p);
+  }
+
+  /// One column per [pitch] logical px (interpolated from the real bands,
+  /// like `bars`), clamped to [min]..[max] so batched paths stay bounded.
+  int _gridColumns(
+    Size size,
+    double pitch, {
+    required int max,
+    int min = kAudioSpectrumBandCount,
+  }) {
+    return (size.width / pitch).round().clamp(min, max);
+  }
+
+  /// Level of [value] in whole cells plus the fractional leading cell, so the
+  /// top edge moves smoothly instead of stepping between rows.
+  ({int full, double fraction}) _cellLevel(double value, int rows) {
+    final exact =
+        (value.clamp(0.0, 1.0).toDouble() * rows).clamp(0.0, rows.toDouble());
+    final full = exact.floor();
+    return (full: full, fraction: exact - full);
   }
 
   // ---- band sampling ------------------------------------------------------
@@ -207,8 +249,10 @@ class _AudioVisualizerPainter extends CustomPainter {
       final p1 = pts[i];
       final p2 = pts[i + 1];
       final p3 = pts[i + 2 < n ? i + 2 : n - 1];
-      final c1 = Offset(p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6);
-      final c2 = Offset(p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6);
+      final c1 =
+          Offset(p1.dx + (p2.dx - p0.dx) / 6, p1.dy + (p2.dy - p0.dy) / 6);
+      final c2 =
+          Offset(p2.dx - (p3.dx - p1.dx) / 6, p2.dy - (p3.dy - p1.dy) / 6);
       path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p2.dx, p2.dy);
     }
     return path;
@@ -242,6 +286,20 @@ class _AudioVisualizerPainter extends CustomPainter {
         ..color = track.withValues(alpha: 0.4)
         ..strokeWidth = 1,
     );
+  }
+
+  /// Alpha for the dim unlit cell-grid panel (`blocks` / `dots`). A faint
+  /// placeholder when no real bands exist, but fades toward silence so a
+  /// paused bar isn't a full-brightness texture. Never invents level: driven
+  /// by the real peak band.
+  double _panelAlpha() {
+    if (bands.isEmpty) return 0.12;
+    var peak = 0.0;
+    for (final b in bands) {
+      if (b > peak) peak = b;
+    }
+    final p = peak.clamp(0.0, 1.0).toDouble();
+    return 0.02 + 0.10 * p;
   }
 
   // ---- dispatch -----------------------------------------------------------
@@ -290,7 +348,9 @@ class _AudioVisualizerPainter extends CustomPainter {
       canvas.drawLine(
         Offset(0, centerY + 0.5),
         Offset(size.width, centerY + 0.5),
-        Paint()..color = track.withValues(alpha: 0.4)..strokeWidth = 1,
+        Paint()
+          ..color = track.withValues(alpha: 0.4)
+          ..strokeWidth = 1,
       );
       for (var i = 0; i < count; i++) {
         final value = _bandValue(bands, i, count);
@@ -404,12 +464,15 @@ class _AudioVisualizerPainter extends CustomPainter {
         bloomPaint,
       );
     }
+    _trackLine(canvas, size, size.height - 1);
   }
 
   // ---- capsules -----------------------------------------------------------
 
   void _paintCapsules(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(1, 320);
+    // Width-aware like `bars`: one capsule per ~16 px, 28..160 columns
+    // (interpolated from the real bands).
+    final count = _gridColumns(size, 16, max: 160);
     final slot = size.width / count;
     final barWidth = math.min(slot * 0.62, 10.0);
     final baseline = size.height;
@@ -430,93 +493,230 @@ class _AudioVisualizerPainter extends CustomPainter {
       canvas.drawRRect(RRect.fromRectAndRadius(rect, radius), paint);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTRB(x + barWidth * 0.25, rect.top + 1, x + barWidth * 0.75, rect.top + barWidth * 0.4),
+          Rect.fromLTRB(x + barWidth * 0.25, rect.top + 1, x + barWidth * 0.75,
+              rect.top + barWidth * 0.4),
           radius,
         ),
         highlight,
       );
     }
+    _trackLine(canvas, size, size.height - 1);
   }
 
-  // ---- blocks (linear LCD / LED) -----------------------------------------
+  // ---- blocks (dense segmented LCD / LED ladder) --------------------------
+  //
+  // Width-aware like `bars` (interpolated from the 28 real bands) and rounded
+  // like the rest of the family. Chunky cells: ~30 px column pitch (28-column
+  // floor), ~18 px row pitch, with separation kept. The fractional top segment
+  // and its bright cap come from the current REAL level, so the ladder never
+  // animates on its own. Cells are batched into one path per row.
 
   void _paintBlocks(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(1, 320);
-    final slot = size.width / count;
-    final barWidth = math.min(slot * 0.52, 8.0);
     final accent = _vivid(color);
     final baseline = size.height;
-    final maxHeight = size.height * 0.8;
+    final maxHeight = size.height * 0.86;
+    // Column pitch scales with block width so separation is kept; never fewer
+    // than 28 columns (one per real source band) at narrow widths.
+    final columns = _gridColumns(size, 30, max: 160);
+    final cell = size.width / columns;
+    final blockWidth = math.max(1.0, cell * 0.75);
+    // length x1.5: ~1/3 fewer lines, ~18 px row pitch, separation kept.
+    final rows = (maxHeight / 18).round().clamp(2, 9);
+    final pitch = maxHeight / rows;
+    final gap = (pitch * 0.18).clamp(1.5, 2.5);
+    final segHeight = math.max(1.5, pitch - gap);
+    final radius = Radius.circular(math.min(blockWidth, segHeight) * 0.28);
+    final values = _values(columns);
 
-    const segments = 8;
-    const gap = 1.5;
-    final segHeight = (maxHeight / segments) - gap;
-    final dimPaint = Paint()..color = accent.withValues(alpha: 0.18);
+    final dimPath = Path();
+    final litPaths = List<Path>.generate(rows, (_) => Path());
+    final partialPaths = List<Path>.generate(rows, (_) => Path());
+    final capPath = Path();
+    final glowPath = Path();
 
-    for (var i = 0; i < count; i++) {
-      final value = _bandValue(bands, i, count);
-      final lit = (value * segments).round().clamp(0, segments);
-      final x = i * slot + (slot - barWidth) / 2;
-      for (var s = 0; s < segments; s++) {
-        final y = baseline - (s + 1) * (segHeight + gap) + gap;
-        final rect = Rect.fromLTRB(x, y, x + barWidth, y + segHeight);
-        if (s < lit) {
-          // Per-segment color ramp; peak segment brightest.
-          final t = segments <= 1 ? 0.0 : s / (segments - 1);
-          final color = Color.lerp(accent, _hue(accent, 32), t)!;
-          canvas.drawRect(
-            rect,
-            Paint()
-              ..color = color.withValues(alpha: s == lit - 1 ? 1.0 : 0.85),
-          );
-        } else {
-          canvas.drawRect(rect, dimPaint);
-        }
-      }
-    }
-  }
+    double topOf(int row) => baseline - (row + 1) * pitch + gap;
 
-  // ---- dots ---------------------------------------------------------------
-
-  void _paintDots(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(1, 320);
-    final slot = size.width / count;
-    final radius = math.min(slot * 0.22, 2.5);
-    final accent = _vivid(color);
-    final baseline = size.height;
-    final maxHeight = size.height * 0.78;
-
-    const segments = 6;
-    final segStep = maxHeight / segments;
-    final dimPaint = Paint()..color = accent.withValues(alpha: 0.18);
-
-    for (var i = 0; i < count; i++) {
-      final value = _bandValue(bands, i, count);
-      final lit = (value * segments).round().clamp(0, segments);
-      final cx = i * slot + slot / 2;
-      for (var s = 0; s < segments; s++) {
-        final cy = baseline - s * segStep - segStep / 2;
-        final t = segments <= 1 ? 0.0 : s / (segments - 1);
-        final color = Color.lerp(accent, _hue(accent, 32), t)!;
-        canvas.drawCircle(
-          Offset(cx, cy),
-          radius,
-          s < lit ? (Paint()..color = color) : dimPaint,
+    for (var i = 0; i < columns; i++) {
+      final left = i * cell + (cell - blockWidth) / 2;
+      final right = left + blockWidth;
+      for (var r = 0; r < rows; r++) {
+        final top = topOf(r);
+        dimPath.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(left, top, right, top + segHeight),
+            radius,
+          ),
         );
       }
-      // Real peak dot on top; dim at silence.
-      canvas.drawCircle(
-        Offset(cx, baseline + radius * 1.5),
-        radius,
-        lit > 0 ? (Paint()..color = accent) : dimPaint,
+
+      final level = _cellLevel(values[i], rows);
+      for (var r = 0; r < level.full; r++) {
+        final top = topOf(r);
+        final rect = Rect.fromLTRB(left, top, right, top + segHeight);
+        final rrect = RRect.fromRectAndRadius(rect, radius);
+        litPaths[r].addRRect(rrect);
+        if (glow) glowPath.addRRect(rrect);
+      }
+
+      // Leading edge: a fractional segment growing out of the next row's
+      // floor, plus a thin bright cap that marks the exact level (both the
+      // fractional and the fully lit top get one).
+      var capTop = topOf(level.full - 1);
+      var hasCap = level.full > 0;
+      if (level.fraction > 0.02 && level.full < rows) {
+        final height = math.max(1.2, segHeight * level.fraction);
+        final top = baseline - level.full * pitch - height;
+        final rrect = RRect.fromRectAndRadius(
+          Rect.fromLTRB(left, top, right, top + height),
+          Radius.circular(math.min(radius.x, height / 2)),
+        );
+        partialPaths[level.full].addRRect(rrect);
+        if (glow) glowPath.addRRect(rrect);
+        capTop = top;
+        hasCap = true;
+      }
+      if (hasCap) {
+        capPath.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(
+              left + blockWidth * 0.15,
+              capTop,
+              right - blockWidth * 0.15,
+              capTop + 1.4,
+            ),
+            const Radius.circular(0.7),
+          ),
+        );
+      }
+    }
+
+    canvas.drawPath(
+      dimPath,
+      Paint()..color = accent.withValues(alpha: _panelAlpha()),
+    );
+
+    if (glow) {
+      canvas.drawPath(
+        glowPath,
+        Paint()
+          ..color = accent.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
     }
+
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var r = 0; r < rows; r++) {
+      paint.color = _levelColor(accent, rows <= 1 ? 0 : r / (rows - 1))
+          .withValues(alpha: 0.92);
+      canvas.drawPath(litPaths[r], paint);
+      paint.color = _levelColor(accent, rows <= 1 ? 0 : r / (rows - 1));
+      canvas.drawPath(partialPaths[r], paint);
+    }
+    canvas.drawPath(
+      capPath,
+      Paint()
+        ..color = Color.lerp(_levelColor(accent, 1), Colors.white, 0.24)!
+            .withValues(alpha: 0.92),
+    );
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- dots (dense dot-matrix) -------------------------------------------
+  //
+  // Same width-aware grid as `blocks`, but with round cells small enough to
+  // leave breathing room between them. The whole unlit matrix is drawn dim so
+  // the panel reads even at silence; lit rows use the shared level ramp, the
+  // leading dot is bright, and a fractional leading dot keeps the top edge
+  // smooth. Batched into one path per row instead of a Paint per dot.
+
+  void _paintDots(Canvas canvas, Size size) {
+    final accent = _vivid(color);
+    final baseline = size.height;
+    final maxHeight = size.height * 0.86;
+    final columns = _gridColumns(size, 9, max: 220);
+    final cell = size.width / columns;
+    final rows = (maxHeight / cell).floor().clamp(5, 12);
+    final radius = cell * 0.30;
+    final values = _values(columns);
+
+    final dimPath = Path();
+    final litPaths = List<Path>.generate(rows, (_) => Path());
+    final capPath = Path();
+    final glowPath = Path();
+    final dimColour = accent.withValues(alpha: _panelAlpha());
+    double cy(int row) => baseline - (row + 0.5) * cell;
+
+    for (var i = 0; i < columns; i++) {
+      final cx = (i + 0.5) * cell;
+      final level = _cellLevel(values[i], rows);
+      final hasPartial = level.fraction > 0.02 && level.full < rows;
+      // The leading dot is the top full dot, or a rising partial dot when a
+      // fraction is in progress.
+      final litCount =
+          !hasPartial && level.full > 0 ? level.full - 1 : level.full;
+
+      for (var r = 0; r < rows; r++) {
+        dimPath.addOval(
+          Rect.fromCircle(center: Offset(cx, cy(r)), radius: radius),
+        );
+      }
+
+      for (var r = 0; r < litCount; r++) {
+        final oval = Rect.fromCircle(center: Offset(cx, cy(r)), radius: radius);
+        litPaths[r].addOval(oval);
+        if (glow) glowPath.addOval(oval);
+      }
+
+      if (hasPartial) {
+        // Leading dot rises continuously between rows; radius grows as it
+        // fills. Center sits `(full + fraction - 0.5)` cells above baseline.
+        final centerY = baseline - (level.full + level.fraction - 0.5) * cell;
+        final leadingRadius = radius * (0.4 + 0.6 * level.fraction);
+        final oval = Rect.fromCircle(
+          center: Offset(cx, centerY),
+          radius: leadingRadius,
+        );
+        capPath.addOval(oval);
+        if (glow) glowPath.addOval(oval);
+      } else if (level.full > 0) {
+        final oval = Rect.fromCircle(
+          center: Offset(cx, cy(level.full - 1)),
+          radius: radius,
+        );
+        capPath.addOval(oval);
+        if (glow) glowPath.addOval(oval);
+      }
+    }
+
+    canvas.drawPath(dimPath, Paint()..color = dimColour);
+
+    if (glow) {
+      canvas.drawPath(
+        glowPath,
+        Paint()
+          ..color = accent.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+    }
+
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var r = 0; r < rows; r++) {
+      paint.color = _levelColor(accent, rows <= 1 ? 0 : r / (rows - 1));
+      canvas.drawPath(litPaths[r], paint);
+    }
+    canvas.drawPath(
+      capPath,
+      Paint()
+        ..color = Color.lerp(_levelColor(accent, 1), Colors.white, 0.16)!
+            .withValues(alpha: 0.92),
+    );
+    _trackLine(canvas, size, size.height - 1);
   }
 
   // ---- wave (single smooth spectrum wave) --------------------------------
 
   void _paintWave(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final count = _gridColumns(size, 16, max: 320);
     final baseY = size.height;
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
@@ -535,20 +735,23 @@ class _AudioVisualizerPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [accent.withValues(alpha: 0.36), accent.withValues(alpha: 0.10)],
+            colors: [
+              accent.withValues(alpha: 0.36),
+              accent.withValues(alpha: 0.10)
+            ],
           ).createShader(Rect.fromLTRB(0, 0, size.width, baseY)),
       );
     }
     // Glowing edge.
     if (glow) {
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = accent.withValues(alpha: 0.5)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = accent.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
     }
     canvas.drawPath(
       path,
@@ -571,7 +774,7 @@ class _AudioVisualizerPainter extends CustomPainter {
   // NOT true vocal/source separation. Linear; no circular.
 
   void _paintArea(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final count = _gridColumns(size, 16, max: 320);
     final baseY = size.height;
     final maxHeight = size.height * 0.78;
     // ONE base colour; layers differ by SHADE (lightness), not hue.
@@ -588,7 +791,9 @@ class _AudioVisualizerPainter extends CustomPainter {
     // SAME colour, different shade: darker in back, lighter in front.
     const shades = [-0.16, 0.0, 0.14];
     const edgeWidths = [1.0, 1.0, 1.5];
-    final offsetStep = size.height * 0.02;
+    // Visible per-layer offset so bass / treble / vocal read as three waves,
+    // not one shape. Front (vocal) stays on the baseline.
+    final offsetStep = size.height * 0.08;
     final layers = groups.length;
     // `baseY=size.height`; keep back layers on-screen by shifting up.
     final anchorPad = (layers - 1) * offsetStep;
@@ -624,7 +829,8 @@ class _AudioVisualizerPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = layerColor.withValues(alpha: (alphas[li] + 0.2).clamp(0.0, 1.0))
+          ..color =
+              layerColor.withValues(alpha: (alphas[li] + 0.2).clamp(0.0, 1.0))
           ..style = PaintingStyle.stroke
           ..strokeWidth = edgeWidths[li]
           ..strokeCap = StrokeCap.round
@@ -658,20 +864,20 @@ class _AudioVisualizerPainter extends CustomPainter {
   // ---- line ---------------------------------------------------------------
 
   void _paintLine(Canvas canvas, Size size) {
-    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    final count = _gridColumns(size, 16, max: 320);
     final baseY = size.height;
     final maxHeight = size.height * 0.78;
     final accent = _vivid(color);
     final path = _spectrumPath(_smooth(_values(count)), size, baseY, maxHeight);
     if (glow) {
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = accent.withValues(alpha: 0.5)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-    );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = accent.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
     }
     canvas.drawPath(
       path,
@@ -688,22 +894,28 @@ class _AudioVisualizerPainter extends CustomPainter {
 
   void _paintRidgelines(Canvas canvas, Size size) {
     final accent = _vivid(color);
-    final rows = [...history, if (bands.isNotEmpty) bands];
+    // `_AudioVisualizerState` already holds the newest real frame last; no
+    // duplicate current row is appended here.
+    final rows = history;
     if (rows.isEmpty) {
       _trackLine(canvas, size, size.height - 1);
       return;
     }
     final rowCount = rows.length;
     final rowStep = (size.height * 0.8) / kVisualizerHistoryCap;
-    final amp = size.height * 0.18;
-    final count = kAudioSpectrumBandCount.clamp(2, 320);
+    // Keep ridges distinct: amplitude no greater than the row pitch instead
+    // of ~5x overlap; never larger than `height * 0.18`.
+    final amp = math.min(rowStep * 0.9, size.height * 0.18);
+    final count = _gridColumns(size, 16, max: 320);
     final baselineBottom = size.height;
 
     for (var r = 0; r < rowCount; r++) {
       final row = _smooth(_values(count, rows[r]));
       final age = rowCount - 1 - r;
       final yBase = baselineBottom - age * rowStep;
-      final alpha = (0.15 + 0.85 * (r / rowCount)).clamp(0.05, 0.9);
+      // Newest row always full strength; oldest fades toward 0.15.
+      final t = rowCount <= 1 ? 1.0 : r / (rowCount - 1);
+      final alpha = (0.15 + 0.85 * t).clamp(0.05, 0.9);
       final color = _hue(accent, age * 1.5);
       final path = Path();
       for (var i = 0; i < count; i++) {
@@ -726,6 +938,7 @@ class _AudioVisualizerPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       );
     }
+    _trackLine(canvas, size, size.height - 1);
   }
 
   @override

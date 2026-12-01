@@ -130,7 +130,8 @@ class SettingsEqualizerView extends HookConsumerWidget {
         children: [
           Text(
             context.l10n.equalizer_saved_sets,
-            style: theme.typography.normal.copyWith(fontWeight: FontWeight.w600),
+            style:
+                theme.typography.normal.copyWith(fontWeight: FontWeight.w600),
           ),
           const Gap(10),
           Row(
@@ -752,6 +753,14 @@ class _VisualizerCard extends ConsumerWidget {
       ),
       themeOpacity: context.layout.player.visualizer.opacity,
     );
+    // Same precedence as the player bar: an explicit non-`bars` user pick
+    // wins, otherwise the theme's style, else `bars`.
+    final viz = context.layout.player.visualizer;
+    final userStyle = ref.watch(
+      userPreferencesProvider.select((p) => p.playerVisualizerStyle),
+    );
+    final previewStyle =
+        userStyle == VisualizerStyle.bars ? viz.style : userStyle;
 
     return Card(
       padding: EdgeInsets.all(16 * theme.scaling),
@@ -815,6 +824,9 @@ class _VisualizerCard extends ConsumerWidget {
                 bands: state?.bands ?? const [],
                 color: theme.colorScheme.primary,
                 track: theme.colorScheme.border,
+                style: previewStyle,
+                glow: viz.glow,
+                fill: viz.fill,
               ),
             ),
           ),

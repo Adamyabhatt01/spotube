@@ -31,10 +31,13 @@ enum VisualizerStyle {
   /// Rounded capsule bars, shrinking toward dots when quiet.
   capsules,
 
-  /// Segmented LCD/LED blocks per band (linear; not circular).
+  /// Dense segmented LCD/LED ladder: rounded segments, one column per ~30 px
+  /// (28-column floor, interpolated from the real bands), fractional leading
+  /// segment + cap.
   blocks,
 
-  /// Dot-matrix column per band.
+  /// Dense dot-matrix panel: one round cell per ~9 px grid cell, dim matrix at
+  /// silence and a bright leading dot.
   dots,
 
   /// Linear waterfall: stacked scrolling spectrum history, newest at bottom
