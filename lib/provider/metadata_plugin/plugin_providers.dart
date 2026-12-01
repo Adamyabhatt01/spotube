@@ -238,41 +238,124 @@ final themeUiProvider = FutureProvider<ThemeUiDocument?>((ref) async {
   return ref.watch(pluginThemeUiProvider.future);
 });
 
-/// The theme definition to paint with right now: live wins, the warm-start
-/// cache seeds the first paint.
+/// The palette and chrome currently on screen, as one coherent pair.
 ///
-/// Mirrors `main.dart`'s shell choice so slots paint their structure
-/// immediately instead of waiting for the database + static-file + shell
-/// resolution to finish. The cache is already plugin-identity checked
-/// (`cachedThemeDefinitionProvider`), so a stale entry can only describe
-/// the selected theme, and it is overwritten silently when live resolves.
+/// Theme reloads are not atomic: `themeDefinitionProvider` recomputes for a
+/// shell scheme rewrite and `themeUiProvider` may additionally wait for a
+/// `getUi()` answer. Reading both independently makes the app render every
+/// intermediate combination — most visibly a new palette under the old
+/// theme's chrome, or a built-in frame while both are loading.
 ///
-/// This is a StateProvider for its identity-based change detection: a normal
-/// Provider compares ThemeDefinition values, and each comparison walks the
-/// payload's nested maps. Theme payloads are replaced by identity when the
-/// selected theme changes, so identity is the correct change signal.
-final effectiveThemeDefinitionProvider = StateProvider<ThemeDefinition?>((ref) {
-  return ref.watch(themeDefinitionProvider).asData?.value ??
-      ref.watch(cachedThemeDefinitionProvider).asData?.value;
+/// This provider is the one place that decides when a new theme becomes
+/// visible: the pair is replaced only once the new definition has settled and
+/// its UI document has settled too. Until then the previous pair stays, so a
+/// theme switch, a wallpaper-driven palette refresh and a UI-document reload
+/// all render as one change. A settled `null` definition (no theme, or the
+/// theme was removed) still clears immediately — that is a real state, not a
+/// loading artefact.
+typedef ActiveThemeSnapshot = ({
+  ThemeDefinition definition,
+  ThemeUiDocument? ui,
 });
 
-/// The UI document to paint with right now: live wins, the cached inline
-/// tree seeds the first paint.
+class ActiveThemeNotifier extends Notifier<ActiveThemeSnapshot?> {
+  /// The last coherent pair. An instance field (not just `state`) because
+  /// `build` re-runs for both dependency updates and we need the old pair
+  /// while the new one is still assembling.
+  ActiveThemeSnapshot? _retained;
+
+  @override
+  ActiveThemeSnapshot? build() {
+    final definitionState = ref.watch(themeDefinitionProvider);
+    final uiState = ref.watch(themeUiProvider);
+    final cached = ref.watch(cachedThemeDefinitionProvider).asData?.value;
+
+    // A settled null is authoritative: built-in shell. Errors are treated the
+    // same way — the live definition provider already catches and returns
+    // null for recoverable failures, so an error here means there is nothing
+    // trustworthy left to paint.
+    if (!definitionState.isLoading &&
+        (definitionState.valueOrNull == null || definitionState.hasError)) {
+      _retained = null;
+      return null;
+    }
+
+    final definition = definitionState.valueOrNull;
+    final ui = uiState.valueOrNull;
+
+    // First paint / cold start: seed from the warm cache so the splash gate
+    // and the first themed frame do not wait for the live resolution. A
+    // cached theme that has no inline UI (a `getUi()` theme) keeps its
+    // definition and paints host chrome until the VM answers; there is no
+    // previous theme to stay consistent with yet.
+    if (_retained == null) {
+      if (definition != null && !definitionState.isLoading) {
+        if (uiState.isLoading && cached != null) {
+          _retained = (definition: cached, ui: cached.ui);
+        } else {
+          _retained = (definition: definition, ui: ui);
+        }
+        return _retained;
+      }
+      if (cached != null) {
+        _retained = (definition: cached, ui: cached.ui);
+        return _retained;
+      }
+      return null;
+    }
+
+    // Live definition still loading (or a refresh that kept its previous
+    // value): hold the pair that is already on screen.
+    if (definition == null || definitionState.isLoading) return _retained;
+
+    // A no-op shell rewrite resolves to an equal payload. Keep the retained
+    // instance so downstream memo keys (ThemeData, presentations) do not
+    // recompute for a change the user cannot see. The UI may still have
+    // become available for this same definition (slow `getUi()`), so fold
+    // it in without replacing the palette instance.
+    if (_retained!.definition == definition) {
+      if (!uiState.isLoading && !identical(_retained!.ui, ui)) {
+        _retained = (definition: _retained!.definition, ui: ui);
+      }
+      return _retained;
+    }
+
+    // A new theme identity: wait for its UI document so the palette, the
+    // theme's slots and the wallpaper/veil all flip together. `null` UI is a
+    // legitimate settled answer (the theme has no UI), not a reason to wait.
+    if (uiState.isLoading) return _retained;
+
+    _retained = (definition: definition, ui: ui);
+    return _retained;
+  }
+}
+
+final activeThemeProvider =
+    NotifierProvider<ActiveThemeNotifier, ActiveThemeSnapshot?>(
+  ActiveThemeNotifier.new,
+);
+
+/// The definition (palette, background, surfaces, geometry) to paint with
+/// right now.
 ///
-/// Themes that answer from `getUi()` ship no inline tree, so their cached
-/// definitions carry no UI and this is simply the live document — they
-/// still wait for the VM, by design. A `specVersion: 3` cache never
-/// contributes (sanitizer already strips its tree, and live rejects it).
-///
-/// StateProvider for the same identity-based change detection reason as
-/// the effective theme definition provider.
-final effectiveThemeUiProvider = StateProvider<ThemeUiDocument?>((ref) {
-  final live = ref.watch(themeUiProvider).asData?.value;
-  if (live != null) return live;
-  final cached = ref.watch(cachedThemeDefinitionProvider).asData?.value;
-  if (cached == null || cached.specVersion == 3) return null;
-  return cached.ui;
-});
+/// A plain [Provider], not a StateProvider: a StateProvider owns its state and
+/// can keep serving the value from its first build even after a watched
+/// dependency changes, which left the whole tree on the old definition while
+/// the retained pair had already moved on. This provider recomputes from the
+/// pair; the notifier already suppresses equal payloads, so equality here only
+/// runs when a real change is being announced.
+final activeThemeDefinitionProvider = Provider<ThemeDefinition?>(
+  (ref) => ref.watch(activeThemeProvider)?.definition,
+);
+
+/// The definition alias every consumer already imports.
+final effectiveThemeDefinitionProvider = activeThemeDefinitionProvider;
+
+/// The UI document to paint with right now. Null means either "no theme" or
+/// "the active theme declares no UI"; both fall back to host chrome.
+final effectiveThemeUiProvider = Provider<ThemeUiDocument?>(
+  (ref) => ref.watch(activeThemeProvider)?.ui,
+);
 
 /// In-memory cache for MetadataPlugin instances (Hetu VMs).
 /// Scoped to provider lifecycle with explicit disposal. Generic so the

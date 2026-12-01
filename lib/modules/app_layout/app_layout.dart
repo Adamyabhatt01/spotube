@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
@@ -73,6 +74,128 @@ class AppLayout extends InheritedWidget {
         oldWidget.motion != motion ||
         oldWidget.spacingScale != spacingScale ||
         oldWidget.semanticColors != semanticColors;
+  }
+}
+
+/// An [AppLayout] whose corner radii and status colours fade with the theme.
+///
+/// The palette crossfade already runs for a user-chosen duration; leaving the
+/// radii and semantic colours out of it made cards and status icons jump to
+/// their new values on the first frame while every colour around them was
+/// still moving. Structural geometry ([AppLayout.layout], spacing, tokens)
+/// stays snapped on purpose — a sidebar cannot animate its width coherently.
+///
+/// [Duration.zero] (transitions off, reduced motion, or no scope) is a true
+/// snap: `ImplicitlyAnimatedWidget` completes a zero-length controller
+/// synchronously.
+class AppLayoutTransition extends ImplicitlyAnimatedWidget {
+  final ThemeRadius radii;
+  final ThemeSemanticColors semanticColors;
+  final Widget Function(
+    BuildContext context,
+    ThemeRadius radii,
+    ThemeSemanticColors semanticColors,
+  ) builder;
+
+  const AppLayoutTransition({
+    super.key,
+    required this.radii,
+    required this.semanticColors,
+    required this.builder,
+    required super.duration,
+    super.curve,
+  });
+
+  @override
+  AnimatedWidgetBaseState<AppLayoutTransition> createState() =>
+      _AppLayoutTransitionState();
+}
+
+class _AppLayoutTransitionState
+    extends AnimatedWidgetBaseState<AppLayoutTransition> {
+  _ThemeRadiusTween? _radii;
+  _SemanticColorsTween? _semanticColors;
+
+  @override
+  void forEachTween(TweenVisitor<dynamic> visitor) {
+    _radii = visitor(
+      _radii,
+      widget.radii,
+      (value) => _ThemeRadiusTween(value as ThemeRadius),
+    ) as _ThemeRadiusTween?;
+    _semanticColors = visitor(
+      _semanticColors,
+      widget.semanticColors,
+      (value) => _SemanticColorsTween(value as ThemeSemanticColors),
+    ) as _SemanticColorsTween?;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(
+      context,
+      _radii!.evaluate(animation),
+      _semanticColors!.evaluate(animation),
+    );
+  }
+}
+
+class _ThemeRadiusTween extends Tween<ThemeRadius> {
+  _ThemeRadiusTween(ThemeRadius begin) : super(begin: begin);
+
+  @override
+  ThemeRadius lerp(double t) {
+    final a = begin!;
+    final b = end!;
+    return ThemeRadius(
+      small: lerpDouble(a.small, b.small, t)!,
+      medium: lerpDouble(a.medium, b.medium, t)!,
+      large: lerpDouble(a.large, b.large, t)!,
+      pill: lerpDouble(a.pill, b.pill, t)!,
+    );
+  }
+}
+
+class _SemanticColorsTween extends Tween<ThemeSemanticColors> {
+  _SemanticColorsTween(ThemeSemanticColors begin) : super(begin: begin);
+
+  @override
+  ThemeSemanticColors lerp(double t) {
+    final a = begin!;
+    final b = end!;
+    return ThemeSemanticColors(
+      success: _lerpHex(a.success, b.success, t),
+      successForeground:
+          _lerpHex(a.successForeground, b.successForeground, t),
+      warning: _lerpHex(a.warning, b.warning, t),
+      warningForeground:
+          _lerpHex(a.warningForeground, b.warningForeground, t),
+      info: _lerpHex(a.info, b.info, t),
+      infoForeground: _lerpHex(a.infoForeground, b.infoForeground, t),
+      chart6: _lerpHex(a.chart6, b.chart6, t),
+    );
+  }
+}
+
+/// Colour lerp in the hex-string currency [ThemeSemanticColors] uses.
+///
+/// The endpoints stay byte-identical (important for equality checks that run
+/// outside the animation); only intermediate frames pay the parse/format cost.
+String _lerpHex(String a, String b, double t) {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  if (a == b) return a;
+  try {
+    final color = Color.lerp(
+      ThemeConverter.parseColor(a),
+      ThemeConverter.parseColor(b),
+      t,
+    )!;
+    return '#${color.toARGB32().toRadixString(16).padLeft(8, '0')}';
+  } catch (_) {
+    // A malformed role should behave like the rest of the theme code: fall
+    // back rather than crash a frame.
+    return t < .5 ? a : b;
   }
 }
 

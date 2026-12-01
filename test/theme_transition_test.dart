@@ -14,8 +14,8 @@
 //   - the endpoint must be the same scaled palette the package would have shown,
 //     for every ThemeMode x platform brightness, so switching the feature on can
 //     neither resize the UI nor pick the wrong side;
-//   - a palette-only change must not move surface blur/opacity, because those
-//     feed `BackdropFilter` sigmas and re-rastering them is the costly part.
+//   - surface blur/opacity move on the same clock as colour when the transition
+//     is on, and snap in one frame when it is off.
 //
 // Hermetic: in-memory drift, no media_kit, no network. The two migration tests
 // use a throwaway temp file, because reopening the same database is the only
@@ -133,16 +133,20 @@ Widget _harness({
   required Duration duration,
   required _Palette out,
   AdaptiveScaling scaling = const AdaptiveScaling.only(),
+  ThemeData? lightTheme,
+  ThemeData? darkTheme,
 }) {
+  final light = lightTheme ?? _light;
+  final dark = darkTheme ?? _dark;
   return ShadcnApp(
     localizationsDelegates: const [AppLocalizations.delegate],
     scaling: scaling,
-    theme: _light,
-    darkTheme: _dark,
+    theme: light,
+    darkTheme: dark,
     themeMode: themeMode,
     builder: (context, child) => PaletteTransitionScope(
-      theme: _light,
-      darkTheme: _dark,
+      theme: light,
+      darkTheme: dark,
       scaling: scaling,
       brightness: brightness,
       duration: duration,
@@ -185,6 +189,15 @@ void main() {
     test('off is Duration.zero whatever the stored length says', () {
       expect(resolveThemeTransition(false, 250), Duration.zero);
       expect(resolveThemeTransition(false, 1000), Duration.zero);
+    });
+
+    test('reduced motion snaps regardless of preference', () {
+      expect(
+          resolveThemeTransition(true, 250, reduceMotion: true), Duration.zero);
+      expect(resolveThemeTransition(true, 1000, reduceMotion: true),
+          Duration.zero);
+      expect(resolveThemeTransition(false, 250, reduceMotion: true),
+          Duration.zero);
     });
 
     test('on clamps into a range where a fade is meaningful', () {
@@ -235,6 +248,35 @@ void main() {
       // The package's own tween is still mid-flight at +50ms; if its inherited
       // text colour reached the probe, "off" would only be half off.
       expect(palette.textColor, _darkForeground);
+    });
+
+    testWidgets('frost snaps with the palette when the transition is off', (
+      tester,
+    ) async {
+      final palette = _Palette();
+      final dark = _dark.copyWith(
+        surfaceBlur: () => 24.0,
+        surfaceOpacity: () => 1.0,
+      );
+      Widget app(Brightness brightness, {ThemeData? darkTheme}) => _harness(
+            themeMode: brightness == Brightness.dark
+                ? ThemeMode.dark
+                : ThemeMode.light,
+            brightness: brightness,
+            duration: Duration.zero,
+            out: palette,
+            darkTheme: darkTheme,
+          );
+
+      await tester.pumpWidget(app(Brightness.light));
+      await tester.pumpWidget(app(Brightness.dark, darkTheme: dark));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      // Duration.zero must also bypass the interpolated frost, which now
+      // rides the same clock as colour when the transition is on.
+      expect(palette.onDark, isTrue);
+      expect(palette.blur, 24);
+      expect(palette.opacity, 1.0);
     });
 
     test('an identical re-read is not a second animation source', () {
@@ -421,7 +463,9 @@ void main() {
       expect(palette.textColor, _darkForeground);
     });
 
-    testWidgets('blur and opacity do not move during the fade', (tester) async {
+    testWidgets('an equal frost target does not start an animation', (
+      tester,
+    ) async {
       final palette = _Palette();
       Widget app(Brightness brightness) => _harness(
             themeMode: brightness == Brightness.dark
@@ -443,10 +487,54 @@ void main() {
       expect(palette.onDark, isFalse);
     });
 
-    test('a palette-only lerp keeps the surface sigmas constant', () {
-      final mid = ThemeData.lerp(_light, _dark, .5);
-      expect(mid.surfaceBlur, _light.surfaceBlur);
-      expect(mid.surfaceOpacity, _light.surfaceOpacity);
+    testWidgets('surface blur/opacity fade with the palette', (tester) async {
+      final palette = _Palette();
+      final dark = _dark.copyWith(
+        surfaceBlur: () => 24.0,
+        surfaceOpacity: () => 1.0,
+      );
+      Widget app(Brightness brightness, {ThemeData? darkTheme}) => _harness(
+            themeMode: brightness == Brightness.dark
+                ? ThemeMode.dark
+                : ThemeMode.light,
+            brightness: brightness,
+            duration: const Duration(milliseconds: 1000),
+            out: palette,
+            darkTheme: darkTheme,
+          );
+
+      await tester.pumpWidget(app(Brightness.light));
+      await tester.pumpWidget(app(Brightness.dark, darkTheme: dark));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      // Frost is part of the same visual change as colour: snapping it made
+      // every translucent card pop while the palette around it was still
+      // moving. `ThemeData.lerp` interpolates both.
+      expect(palette.blur, greaterThan(12));
+      expect(palette.blur, lessThan(24));
+      expect(palette.opacity, greaterThan(.8));
+      expect(palette.opacity, lessThan(1.0));
+      expect(palette.onDark, isFalse);
+
+      await tester.pumpAndSettle();
+      expect(palette.blur, 24);
+      expect(palette.opacity, 1.0);
+    });
+
+    test('surface sigmas are part of the theme lerp', () {
+      final frosted = _dark.copyWith(
+        surfaceBlur: () => 24.0,
+        surfaceOpacity: () => 1.0,
+      );
+      final mid = ThemeData.lerp(_light, frosted, .5);
+      expect(mid.surfaceBlur, 18);
+      expect(mid.surfaceOpacity, closeTo(.9, 1e-9));
+
+      // Equal endpoints stay put, so a palette-only change does not start a
+      // frost animation.
+      final equal = ThemeData.lerp(_light, _dark, .5);
+      expect(equal.surfaceBlur, _light.surfaceBlur);
+      expect(equal.surfaceOpacity, _light.surfaceOpacity);
     });
   });
 

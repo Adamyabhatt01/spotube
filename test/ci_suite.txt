@@ -140,6 +140,7 @@ test/sidebar_pin_play_test.dart
 test/sourced_track_presets_test.dart
 test/startup_reliability_test.dart
 test/stream_validation_test.dart
+test/theme_active_retention_test.dart
 test/theme_color_roles_test.dart
 test/theme_layout_regions_test.dart
 test/theme_layout_tokens_test.dart

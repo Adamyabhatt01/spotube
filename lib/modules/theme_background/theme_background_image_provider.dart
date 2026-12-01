@@ -7,7 +7,6 @@ import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/modules/theme_background/theme_shell_source.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_assets.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
-import 'package:spotube/services/theme_definition_cache.dart';
 
 /// Quantizes a backdrop decode side the way the lyrics backdrop does: the
 /// provider's cache key includes the decode size, so rounding the window up
@@ -34,22 +33,15 @@ final themeBackdropUrlProvider = Provider<String?>((ref) {
   // change, without touching the rest of the theme.
   ref.watch(shellBackgroundSignalProvider);
 
-  // Stale-while-revalidate across theme reloads: while the live definition
-  // is loading (theme switch) `asData` is null, so the source alone would
-  // read "no backdrop" — dropping the transparent scaffold for an opaque
-  // one for the reload duration (the black pop). The last-good cached theme
-  // holds the previous source until the live one lands. The palette in main
-  // already falls back the same way; the ground must match it.
-  final liveSource = ref.watch(
-    themeDefinitionProvider.select((s) => s.asData?.value?.background.source),
-  );
-  final cachedSource = ref.watch(
-    cachedThemeDefinitionProvider.select(
-      (s) => s.asData?.value?.background.source,
-    ),
+  // Reads the retained active pair: while a theme reloads, the raw live
+  // definition is null and the source alone would read "no backdrop" —
+  // dropping the transparent scaffold for an opaque one (the black pop).
+  // The active provider keeps the previous theme until the new one is whole.
+  final source = ref.watch(
+    activeThemeDefinitionProvider.select((d) => d?.background.source),
   );
 
-  if ((liveSource ?? cachedSource) != ThemeBackgroundSource.shell) {
+  if (source != ThemeBackgroundSource.shell) {
     return null;
   }
 
@@ -63,18 +55,13 @@ final themeBackdropUrlProvider = Provider<String?>((ref) {
 /// so the scaffold only turns transparent once there is a real image behind
 /// it instead of a failed resolve flashing the desktop/black ground.
 final themeBackgroundAssetFileProvider = Provider<File?>((ref) {
-  final live = ref.watch(
-    themeDefinitionProvider.select((s) => s.asData?.value?.background),
+  final background = ref.watch(
+    activeThemeDefinitionProvider.select((d) => d?.background),
   );
-  final cached = ref.watch(
-    cachedThemeDefinitionProvider.select((s) => s.asData?.value?.background),
-  );
-  final background = live?.source == ThemeBackgroundSource.asset
-      ? live
-      : cached?.source == ThemeBackgroundSource.asset
-          ? cached
-          : null;
-  if (background == null) return null;
+  if (background == null ||
+      background.source != ThemeBackgroundSource.asset) {
+    return null;
+  }
 
   final assets = ref.watch(themeUiAssetsProvider).asData?.value;
   final file = assets?.resolve(background.asset);

@@ -6,13 +6,53 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 /// preferences.
 ///
 /// [Duration.zero] is the only "off" signal — the scope collapses that case to
-/// a plain [Theme], so a disabled transition costs nothing at runtime. The
-/// clamp exists because the column is user-editable data like every other
-/// preference: `0ms` would collide with "off" and a huge value would leave the
-/// app permanently crossfading.
-Duration resolveThemeTransition(bool enabled, int milliseconds) {
-  if (!enabled) return Duration.zero;
+/// a plain [Theme], so a disabled transition costs nothing at runtime. `off`
+/// or `reduceMotion` yields [Duration.zero]; otherwise the clamp exists because
+/// the column is user-editable data like every other preference: `0ms` would
+/// collide with "off" and a huge value would leave the app permanently
+/// crossfading.
+Duration resolveThemeTransition(
+  bool enabled,
+  int milliseconds, {
+  bool reduceMotion = false,
+}) {
+  if (!enabled || reduceMotion) return Duration.zero;
   return Duration(milliseconds: milliseconds.clamp(50, 2000));
+}
+
+/// The curve every piece of the theme transition runs on.
+///
+/// `easeOutCubic` front-loads the movement (~70 % done in the first 30 % of a
+/// 1 s fade) and then crawls; with a long user-chosen duration that reads as
+/// "snap, then nothing". `easeInOutCubic` keeps the start and the end equally
+/// gentle, which is what makes a palette/veil swap look like one motion.
+const kThemeTransitionCurve = Curves.easeInOutCubic;
+
+/// Publishes the palette-fade clock to widgets that animate their own theme
+/// values (veil, surface tint, backdrop opacity/blur).
+///
+/// These widgets cannot read the clock from [Theme.of] — that is the animated
+/// *result*, and they need the duration/curve to run an implicit animation of
+/// their own. All of them start on the same `Spotube.build` frame as
+/// `ShadcnAnimatedTheme`, so sharing the constants is enough to stay in step.
+/// Absent (tests, previews) means [Duration.zero]: snap.
+class ThemeTransitionScope extends InheritedWidget {
+  final Duration duration;
+  final Curve curve;
+
+  const ThemeTransitionScope({
+    super.key,
+    required this.duration,
+    this.curve = kThemeTransitionCurve,
+    required super.child,
+  });
+
+  static ThemeTransitionScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ThemeTransitionScope>();
+
+  @override
+  bool updateShouldNotify(ThemeTransitionScope oldWidget) =>
+      oldWidget.duration != duration || oldWidget.curve != curve;
 }
 
 /// Crossfades the colour palette when the theme changes, on this app's clock.
@@ -69,10 +109,15 @@ class PaletteTransitionScope extends HookWidget {
       [scaling, theme, darkTheme, brightness],
     );
 
+    // `ShadcnApp` provides the Material theme above this point and rebuilds
+    // this widget on every animation tick; read it once per `build`, not in
+    // every `Builder`. `materialTheme` is not on the animation clock.
+    final materialBase = material.Theme.of(context);
+
     return ShadcnAnimatedTheme(
       data: resolved,
       duration: duration,
-      curve: Curves.easeOutCubic,
+      curve: kThemeTransitionCurve,
       // A plain Builder, not a Consumer: this scope sits on the frame-exact
       // theme-transition clock, and a provider subscription inside it
       // rebuilds the subtree on the provider's schedule instead of the
@@ -94,21 +139,33 @@ class PaletteTransitionScope extends HookWidget {
           // while the inherited text below crossfades — the "plain black/white"
           // gap. Re-issuing the Material surfaces from the *animated* background
           // puts them on this scope's clock, so ground and text move together.
-          return material.Theme(
-            data: material.Theme.of(context).copyWith(
-              // Real transparency: Material grounds go clear with the
-              // rest, instead of covering the compositor.
-              scaffoldBackgroundColor: realTransparent
-                  ? material.Colors.transparent
-                  : background,
-              canvasColor:
-                  realTransparent ? material.Colors.transparent : background,
-            ),
-            child: DefaultTextStyle.merge(
-              style: animated.typography.base.copyWith(color: foreground),
-              child: IconTheme.merge(
-                data: animated.iconTheme.medium.copyWith(color: foreground),
-                child: child,
+          //
+          // `surfaceOpacity` / `surfaceBlur` are deliberately not re-issued
+          // here: `ThemeData.lerp` already interpolates both, and snapping them
+          // to the target made every frosted card pop in a single frame. The
+          // blur sigma is quantized where it feeds `BackdropFilter`, which is
+          // the only place re-rastering actually costs anything.
+          return ThemeTransitionScope(
+            duration: duration,
+            child: material.Theme(
+              data: materialBase.copyWith(
+                // Real transparency: Material grounds go clear with the
+                // rest, instead of covering the compositor.
+                scaffoldBackgroundColor: realTransparent
+                    ? material.Colors.transparent
+                    : background,
+                canvasColor:
+                    realTransparent ? material.Colors.transparent : background,
+              ),
+              child: Theme(
+                data: animated,
+                child: DefaultTextStyle.merge(
+                  style: animated.typography.base.copyWith(color: foreground),
+                  child: IconTheme.merge(
+                    data: animated.iconTheme.medium.copyWith(color: foreground),
+                    child: child,
+                  ),
+                ),
               ),
             ),
           );

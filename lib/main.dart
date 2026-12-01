@@ -501,10 +501,13 @@ class Spotube extends HookConsumerWidget {
     final router = useMemoized(() => AppRouter(ref), []);
     final hasTouchSupport = useHasTouch();
 
-    // Live theme wins; cached theme seeds the first paint instantly
-    // and is silently replaced when live resolves. Built-in otherwise.
-    final pluginTheme =
-        themeDefinition.asData?.value ?? cachedThemeDefinition.asData?.value;
+    // One retained (palette, chrome) pair for the whole app. The provider
+    // holds the previous pair while a reload is still assembling and swaps
+    // only when both sides are ready, so a theme switch never flashes the
+    // built-in shell or pairs a new palette with old chrome. It also seeds
+    // the first paint from the warm-start cache.
+    final activeTheme = ref.watch(activeThemeProvider);
+    final pluginTheme = activeTheme?.definition;
     // Compare theme instances by identity in memo keys; value equality on
     // the full payload is the expensive path.
     final pluginThemeKey = IdentityKey(pluginTheme);
@@ -801,6 +804,23 @@ class Spotube extends HookConsumerWidget {
       ),
       [pluginDensity, lightPresentation],
     );
+    // The plugin radii, scaled like every other read of `AppLayoutX`. Kept
+    // separate from the widget so `AppLayoutTransition` can fade between two
+    // themes' values instead of snapping them while the palette crossfades.
+    final pluginRadii = useMemoized(
+      () => pluginTheme == null
+          ? const ThemeRadius()
+          : pluginTheme.radius.copyWith(
+              small: pluginTheme.radius.small *
+                  lightPresentation.radiusScale,
+              medium: pluginTheme.radius.medium *
+                  lightPresentation.radiusScale,
+              large: pluginTheme.radius.large *
+                  lightPresentation.radiusScale,
+              pill: pluginTheme.radius.pill * lightPresentation.radiusScale,
+            ),
+      [pluginThemeKey, lightPresentation.radiusScale],
+    );
 
     final appTheme = useMemoized(
       () => ThemeData(
@@ -913,9 +933,18 @@ class Spotube extends HookConsumerWidget {
     // what `materialBrightness` above already computed, so handing it to the
     // scope cannot make the fade land on a different palette than the one the
     // package would have shown.
+    // Honor platform reduced-motion: no palette crossfade. `ShadcnApp`'s own
+    // `ShadcnAnimatedTheme` cannot be turned off in shadcn_flutter 0.0.47
+    // (`enableThemeAnimation` is a no-op there); this nested scope is the
+    // controllable clock under `builder`.
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final themeTransitionDuration = useMemoized(
-      () => resolveThemeTransition(themeTransition, themeTransitionMs),
-      [themeTransition, themeTransitionMs],
+      () => resolveThemeTransition(
+        themeTransition,
+        themeTransitionMs,
+        reduceMotion: reduceMotion,
+      ),
+      [themeTransition, themeTransitionMs, reduceMotion],
     );
 
     if (!splashReady) {
@@ -964,6 +993,11 @@ class Spotube extends HookConsumerWidget {
           );
         }
 
+        // `child` is the nullable builder parameter; the transition builder
+        // below is a closure, and flow analysis does not promote captured
+        // nullable locals inside one.
+        final content = child;
+
         return PaletteTransitionScope(
           theme: appTheme,
           darkTheme: appDarkTheme,
@@ -973,36 +1007,31 @@ class Spotube extends HookConsumerWidget {
           // The scope itself stays provider-free (frame-exact clock); the
           // one watch lives here with the other preference watches.
           realTransparent: ref.watch(realTransparencyActiveProvider),
-          child: AppLayout(
-            tokens: pluginTheme?.tokens ?? const ThemeTokens(),
-            radii: pluginTheme == null
-                ? const ThemeRadius()
-                : pluginTheme.radius.copyWith(
-                    small: pluginTheme.radius.small *
-                        lightPresentation.radiusScale,
-                    medium: pluginTheme.radius.medium *
-                        lightPresentation.radiusScale,
-                    large: pluginTheme.radius.large *
-                        lightPresentation.radiusScale,
-                    pill:
-                        pluginTheme.radius.pill * lightPresentation.radiusScale,
-                  ),
-            spacing: lightPresentation.spacing,
-            motion: lightPresentation.motion,
-            spacingScale: lightPresentation.spacingScale,
-            // Breakpoint variants are resolved at the window width, so a
-            // theme's `responsive` override reaches every consumer through
-            // the same `context.layout` the base layout uses.
-            layout: resolvedLayout.layout,
-            playerDock: resolvedLayout.playerDock,
-            volumeOverride: resolvedLayout.volumeOverride,
+          child: AppLayoutTransition(
+            radii: pluginRadii,
             semanticColors: materialBrightness == Brightness.dark
                 ? darkSemanticColors
                 : lightSemanticColors,
-            child: ThemeUiRuntimeScopeHost(
-              child: ScrollMotionScope(
-                child: ThemeBackgroundScope(
-                  child: ThemeSurfacesScope(child: child),
+            duration: themeTransitionDuration,
+            curve: kThemeTransitionCurve,
+            builder: (context, radii, semanticColors) => AppLayout(
+              tokens: pluginTheme?.tokens ?? const ThemeTokens(),
+              radii: radii,
+              spacing: lightPresentation.spacing,
+              motion: lightPresentation.motion,
+              spacingScale: lightPresentation.spacingScale,
+              // Breakpoint variants are resolved at the window width, so a
+              // theme's `responsive` override reaches every consumer through
+              // the same `context.layout` the base layout uses.
+              layout: resolvedLayout.layout,
+              playerDock: resolvedLayout.playerDock,
+              volumeOverride: resolvedLayout.volumeOverride,
+              semanticColors: semanticColors,
+              child: ThemeUiRuntimeScopeHost(
+                child: ScrollMotionScope(
+                  child: ThemeBackgroundScope(
+                    child: ThemeSurfacesScope(child: content),
+                  ),
                 ),
               ),
             ),

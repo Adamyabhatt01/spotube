@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/modules/root/spotube_navigation_bar.dart';
+import 'package:spotube/modules/theme_background/palette_transition_scope.dart';
 import 'package:spotube/modules/theme_background/real_transparency.dart';
 import 'package:spotube/modules/theme_background/theme_background_image_provider.dart';
 import 'package:spotube/modules/theme_background/theme_background_layer.dart';
@@ -84,13 +85,6 @@ Future<void> _pumpLayer(
         // The layer and the gate fall back to the cached theme while live
         // reloads; the real cached provider needs SharedPreferences plus the
         // app logger, so hermetic tests pin it explicitly.
-        cachedThemeDefinitionProvider.overrideWith(
-          (ref) => Future.value(
-            cachedOverlay == null && liveGate == null
-                ? null
-                : _themed(overlay: cachedOverlay ?? overlay),
-          ),
-        ),
         cachedThemeDefinitionProvider.overrideWith(
           (ref) => Future.value(
             cachedOverlay == null && liveGate == null
@@ -235,4 +229,155 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets('the veil fades between themes on the transition clock', (
+    tester,
+  ) async {
+    final themeA = _themed(overlay: '#80000000');
+    final themeB = _themed(overlay: '#ff000000');
+    final active = StateProvider<ThemeDefinition?>((ref) => themeA);
+    final container = ProviderContainer(
+      overrides: [
+        themeShellSourceProvider.overrideWithValue(_ShellSource()),
+        themeDefinitionProvider.overrideWith((ref) async => ref.watch(active)),
+        themeUiProvider.overrideWith((ref) async => null),
+        cachedThemeDefinitionProvider.overrideWith((ref) async => null),
+        realTransparencyActiveProvider.overrideWithValue(true),
+        chromeBlurFrozen.overrideWithValue(false),
+        themeBackgroundImageProvider.overrideWith((ref, side) => null),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Resolve the initial theme before the first frame: otherwise the veil
+    // mounts while the theme is still loading and fades in from transparent,
+    // which is a different assertion from "old theme -> new theme".
+    await container.read(themeDefinitionProvider.future);
+    await container.read(themeUiProvider.future);
+    expect(container.read(activeThemeProvider), isNotNull);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: ThemeTransitionScope(
+            duration: Duration(milliseconds: 1000),
+            child: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 600,
+                child: ThemeBackgroundLayer(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final old = ThemeConverter.adaptOverlayForBrightness(
+      ThemeConverter.parseColor('#80000000'),
+      Brightness.light,
+    );
+    final target = ThemeConverter.adaptOverlayForBrightness(
+      ThemeConverter.parseColor('#ff000000'),
+      Brightness.light,
+    );
+    expect(_veilColor(tester), old);
+
+    container.read(active.notifier).state = themeB;
+    // The provider graph settles over a few microtask/frame cycles; poll the
+    // retained definition rather than hard-coding a pump count.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump();
+      if (container.read(activeThemeDefinitionProvider)?.background.overlay ==
+          '#ff000000') {
+        break;
+      }
+    }
+    expect(container.read(activeThemeDefinitionProvider)?.background.overlay,
+        '#ff000000');
+    // One more frame for the layer to receive the new target and start the
+    // implicit animation; a zero-duration pump does not advance its clock.
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final mid = _veilColor(tester);
+    expect(mid, isNot(old), reason: 'the veil snapped instead of fading');
+    expect(mid, isNot(target));
+    expect(mid.a, greaterThan(old.a));
+    expect(mid.a, lessThan(target.a));
+
+    await tester.pumpAndSettle();
+    expect(_veilColor(tester), target);
+  });
+
+  testWidgets('a wallpaper swap crossfades instead of popping', (
+    tester,
+  ) async {
+    final image = StateProvider<ImageProvider?>(
+      (ref) => MemoryImage(_transparentPng),
+    );
+    final container = ProviderContainer(
+      overrides: [
+        themeShellSourceProvider.overrideWithValue(_ShellSource()),
+        themeDefinitionProvider.overrideWith(
+          (ref) async => _themed(overlay: '#80000000'),
+        ),
+        themeUiProvider.overrideWith((ref) async => null),
+        cachedThemeDefinitionProvider.overrideWith((ref) async => null),
+        realTransparencyActiveProvider.overrideWithValue(false),
+        chromeBlurFrozen.overrideWithValue(false),
+        themeBackgroundImageProvider.overrideWith(
+          (ref, side) => ref.watch(image),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          home: ThemeTransitionScope(
+            duration: Duration(milliseconds: 1000),
+            child: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 600,
+                child: ThemeBackgroundLayer(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(Image), findsOneWidget);
+
+    // A new decode: both the outgoing and the incoming wallpaper stay
+    // mounted during the crossfade, instead of replacing each other in one
+    // frame.
+    container.read(image.notifier).state =
+        MemoryImage(_transparentPng, scale: 2);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(Image), findsNWidgets(2));
+
+    // Capped at 400ms regardless of the 1s palette duration.
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byType(Image), findsOneWidget);
+  });
+}
+
+Color _veilColor(WidgetTester tester) {
+  return tester
+      .widget<ColoredBox>(
+        find.descendant(
+          of: find.byType(ThemeBackgroundLayer),
+          matching: find.byType(ColoredBox),
+        ),
+      )
+      .color;
 }

@@ -508,6 +508,93 @@ void main() {
     expect(demand.sources, contains('audioPlayer'));
   });
 
+  testWidgets('a live switch keeps the old theme until the new UI lands',
+      (tester) async {
+    const oldUi = ThemeUiDocument(slots: {
+      'sidebar.header': ThemeUiSlot(children: [
+        {'type': 'text', 'text': 'OLD THEME'},
+      ]),
+    });
+    const newUi = ThemeUiDocument(slots: {
+      'sidebar.header': ThemeUiSlot(children: [
+        {'type': 'text', 'text': 'NEW THEME'},
+      ]),
+    });
+    final oldTheme = ThemeDefinition(
+      specVersion: 4,
+      light: builtInLightThemeColors(),
+      dark: builtInDarkThemeColors(),
+      ui: oldUi,
+    );
+    final newTheme = ThemeDefinition(
+      specVersion: 4,
+      light: builtInLightThemeColors(),
+      dark: builtInDarkThemeColors(),
+      ui: newUi,
+    );
+
+    final definitionGate = Completer<ThemeDefinition?>();
+    final uiGate = Completer<ThemeUiDocument?>();
+    final phase = StateProvider<int>((ref) => 0);
+    final container = ProviderContainer(
+      overrides: [
+        themeDefinitionProvider.overrideWith((ref) async {
+          if (ref.watch(phase) == 0) return oldTheme;
+          return definitionGate.future;
+        }),
+        themeUiProvider.overrideWith((ref) async {
+          if (ref.watch(phase) == 0) return oldUi;
+          return uiGate.future;
+        }),
+        cachedThemeDefinitionProvider.overrideWith((ref) async => null),
+        themeUiAssetsProvider
+            .overrideWith((ref) async => const ThemeUiAssets()),
+        themeUiFontsProvider.overrideWith((ref) async {}),
+        recentSearchesProvider.overrideWith(_EmptyRecents.new),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(
+          const ThemeSlot(
+            'sidebar.header',
+            fallback: Text('HOST HEADER'),
+            bindings: bindings,
+          ),
+          scroll: true,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('OLD THEME'), findsOneWidget);
+
+    // The switch starts: the DB/payload invalidation makes both providers
+    // load. The host must keep drawing the old theme, not native chrome.
+    container.read(phase.notifier).state = 1;
+    await tester.pump();
+    expect(find.text('OLD THEME'), findsOneWidget);
+    expect(find.text('HOST HEADER'), findsNothing);
+
+    // The palette landed, the new UI is still booting. Swapping the
+    // definition alone here is the "new palette under old chrome" frame.
+    definitionGate.complete(newTheme);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('OLD THEME'), findsOneWidget);
+    expect(find.text('HOST HEADER'), findsNothing);
+
+    // Both sides ready: one coherent swap.
+    uiGate.complete(newUi);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('NEW THEME'), findsOneWidget);
+    expect(find.text('OLD THEME'), findsNothing);
+    expect(find.text('HOST HEADER'), findsNothing);
+  });
+
   testWidgets('cached slot does not leak into the next theme identity',
       (tester) async {
     const cachedUi = ThemeUiDocument(slots: {

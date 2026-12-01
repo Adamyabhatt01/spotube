@@ -190,6 +190,88 @@ void main() {
     },
   );
 
+  test(
+    'unselecting the active theme clears the selection without removing the '
+    'plugin or promoting another',
+    () async {
+      final active = _config('Active Theme');
+      final inactive = _config('Inactive Theme');
+      await insert(active, selected: true);
+      await insert(inactive, selected: false);
+      await writeFiles(active);
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        'spotube.theme_default_plugin_key.v1',
+        themePluginKey(active),
+      );
+
+      await start(plugins: [active, inactive], defaultTheme: 0);
+
+      container.read(themeUiOverrideProvider.notifier).state =
+          const ThemeUiDocument();
+      container.read(themeUiScreenStackProvider.notifier).state = const [
+        'now-playing',
+      ];
+
+      final directory = await PluginStorage().extractionDir(active);
+
+      await container
+          .read(metadataPluginsProvider.notifier)
+          .clearDefaultThemePlugin();
+
+      // No theme is selected; nothing is promoted; nothing is uninstalled.
+      final rows = await db.pluginsTable.select().get();
+      expect(rows.map((row) => row.name).toSet(), {
+        active.name,
+        inactive.name,
+      });
+      expect(rows.every((row) => !row.selectedForTheme), isTrue);
+      expect(await directory.exists(), isTrue);
+      expect(prefs.getString('spotube.theme_default_plugin_key.v1'), isNull);
+
+      // Screens / overrides from the old identity are dropped.
+      expect(container.read(themeUiOverrideProvider), isNull);
+      expect(container.read(themeUiScreenStackProvider), isEmpty);
+    },
+  );
+
+  test(
+    'switching themes never emits an empty selection to the table watcher',
+    () async {
+      final oldTheme = _config('Old Theme');
+      final nextTheme = _config('Next Theme');
+      await insert(oldTheme, selected: true);
+      await insert(nextTheme, selected: false);
+      await start(plugins: [oldTheme, nextTheme], defaultTheme: 0);
+
+      final selections = <List<bool>>[];
+      final subscription = db.pluginsTable.select().watch().listen((rows) {
+        selections.add(rows.map((row) => row.selectedForTheme).toList());
+      });
+      addTearDown(subscription.cancel);
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(selections, isNotEmpty);
+      expect(selections.last.where((selected) => selected).length, 1);
+
+      await container
+          .read(metadataPluginsProvider.notifier)
+          .setDefaultThemePlugin(nextTheme);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      // Clear + select are one transaction. A watcher that saw the
+      // intermediate all-unselected table would tear the live theme down to
+      // the built-in shell for a frame on every switch.
+      expect(
+        selections.every((emission) => emission.any((selected) => selected)),
+        isTrue,
+        reason: 'an intermediate no-theme emission blanks the active theme',
+      );
+      expect(selections.last.where((selected) => selected).length, 1);
+    },
+  );
+
   test('a row whose version fails the path guard is still removable', () async {
     // An install from before the extraction-directory guard, or a hand-edited
     // database, must not leave the user with a plugin they cannot delete.

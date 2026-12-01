@@ -337,7 +337,7 @@ class MetadataInstalledPluginItem extends HookConsumerWidget {
                             : context.l10n.set_default_audio_source,
                       ),
                     ),
-                  if (plugin.abilities.contains(PluginAbilities.theme))
+                  if (plugin.abilities.contains(PluginAbilities.theme)) ...[
                     Button.secondary(
                       enabled: !isDefaultTheme,
                       onPressed: () async {
@@ -366,6 +366,17 @@ class MetadataInstalledPluginItem extends HookConsumerWidget {
                             : context.l10n.set_default_theme,
                       ),
                     ),
+                    // Unselect a theme without uninstalling it: clears
+                    // `selected_for_theme` and falls back to the built-in
+                    // shell. (Literal string; no l10n key.)
+                    if (isDefaultTheme)
+                      Button.secondary(
+                        onPressed: () async {
+                          await pluginsNotifier.clearDefaultThemePlugin();
+                        },
+                        child: const Text('Remove theme'),
+                      ),
+                  ],
                   // Literal strings: no radio l10n keys exist and regenerating
                   // the localization files is out of scope for this change.
                   if (plugin.abilities.contains(PluginAbilities.radio))

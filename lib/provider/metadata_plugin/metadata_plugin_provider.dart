@@ -652,20 +652,26 @@ class MetadataPluginNotifier extends AsyncNotifier<MetadataPluginState> {
       'Plugin does not have the theme ability',
     );
 
-    await database.pluginsTable.update().write(
-          const PluginsTableCompanion(
-            selectedForTheme: Value(false),
-          ),
-        );
+    // One transaction, not two writes: `MetadataPluginNotifier` watches the
+    // table, so clearing every row and then selecting the target emitted an
+    // intermediate "no theme selected" state. That tore the live theme down
+    // to the built-in shell for a frame or two on every switch.
+    await database.transaction(() async {
+      await database.pluginsTable.update().write(
+            const PluginsTableCompanion(
+              selectedForTheme: Value(false),
+            ),
+          );
 
-    await (database.pluginsTable.update()
-          ..where((tbl) =>
-              tbl.name.equals(plugin.name) &
-              tbl.author.equals(plugin.author) &
-              tbl.version.equals(plugin.version)))
-        .write(
-      const PluginsTableCompanion(selectedForTheme: Value(true)),
-    );
+      await (database.pluginsTable.update()
+            ..where((tbl) =>
+                tbl.name.equals(plugin.name) &
+                tbl.author.equals(plugin.author) &
+                tbl.version.equals(plugin.version)))
+          .write(
+        const PluginsTableCompanion(selectedForTheme: Value(true)),
+      );
+    });
 
     // Identity for the startup theme cache (DB-free validation).
     await writeThemePluginKey(themePluginKey(plugin));
@@ -673,6 +679,23 @@ class MetadataPluginNotifier extends AsyncNotifier<MetadataPluginState> {
     // Screens, overrides and pages belong to the old theme. A theme switch
     // must not leave a pushed screen pointing at a screen the new payload
     // does not define.
+    _resetThemeUiForIdentityChange();
+  }
+
+  /// Unselects the active theme plugin without removing it.
+  ///
+  /// Clears `selected_for_theme` everywhere (a theme is optional; at most one
+  /// theme is active) and falls back to the built-in shell. Unlike
+  /// metadata/audio/radio, this does not promote another installed theme and
+  /// does not delete the plugin's files or row.
+  Future<void> clearDefaultThemePlugin() async {
+    await (database.pluginsTable.update()).write(
+      const PluginsTableCompanion(selectedForTheme: Value(false)),
+    );
+
+    // Drop the startup theme cache, any open screens/overrides, and anything
+    // pinned to the old identity, then re-evaluate the built-in shell.
+    await writeThemePluginKey(null);
     _resetThemeUiForIdentityChange();
   }
 
