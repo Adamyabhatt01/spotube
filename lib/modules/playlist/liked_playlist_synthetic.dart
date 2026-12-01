@@ -1,12 +1,8 @@
 import 'package:spotube/collections/assets.gen.dart';
 import 'package:spotube/models/metadata/metadata.dart';
+import 'package:spotube/provider/playlist/liked_tracks_playlist_id.dart';
 
-/// Stable id of the synthetic "Liked Tracks" playlist entry.
-///
-/// Built in UI (not in a provider) because its display name needs `l10n`,
-/// which providers cannot reach. Shared by the sidebar, the sidebar order
-/// dialog and the Playlists page so all three agree on its identity.
-const likedTracksPlaylistId = "user-liked-tracks";
+export 'package:spotube/provider/playlist/liked_tracks_playlist_id.dart';
 
 /// Owner placeholder for the synthetic entry when the account is signed in
 /// but the live profile fetch is unavailable (offline: `user.me()` has no

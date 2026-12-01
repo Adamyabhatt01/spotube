@@ -12,8 +12,11 @@ import 'package:spotube/provider/metadata_plugin/core/scrobble.dart';
 import 'package:spotube/provider/server/sourced_track_provider.dart';
 import 'package:spotube/provider/skip_segments/skip_segments.dart';
 import 'package:spotube/provider/scrobbler/scrobbler.dart';
+import 'package:spotube/provider/car_browse/car_browse_delegate.dart';
 import 'package:spotube/services/audio_player/audio_player_port.dart';
 import 'package:spotube/services/audio_services/audio_services.dart';
+import 'package:spotube/services/audio_services/car_queue_window.dart';
+import 'package:spotube/services/audio_services/track_media_item.dart';
 import 'package:spotube/services/logger/logger.dart';
 
 class AudioPlayerStreamListeners {
@@ -36,20 +39,34 @@ class AudioPlayerStreamListeners {
   /// of piling up concurrent seeks.
   bool _seekingSponsorSkip = false;
 
+  // ------------------------------------------------------------ car queue
+  /// Last queue published to the platform media session (Android Auto),
+  /// keyed for change detection. See `car_queue_window.dart`.
+  List<SpotubeTrackObject> _lastCarQueueTracks = const [];
+  CarQueueWindow _carQueueWindow = const CarQueueWindow(start: 0, end: 0);
+  int _lastCarCurrentIndex = -1;
+  ProviderSubscription<AudioPlayerState>? _carQueueSub;
+
   AudioPlayerStreamListeners(this.ref) {
-    AudioServices.create(ref.read(audioPlayerProvider.notifier).stop, player).then(
-      (value) {
-        notificationService = value;
-        final pending = _pendingNotification.take();
-        if (pending != null) {
-          try {
-            value.addTrack(pending);
-          } catch (e, stack) {
-            AppLogger.reportError(e, stack);
-          }
+    AudioServices.create(
+      ref.read(audioPlayerProvider.notifier).stop,
+      player,
+      carBrowse: ref.read(carBrowseDelegateProvider),
+    ).then((value) {
+      notificationService = value;
+      final pending = _pendingNotification.take();
+      if (pending != null) {
+        try {
+          value.addTrack(pending);
+        } catch (e, stack) {
+          AppLogger.reportError(e, stack);
         }
-      },
-    );
+      }
+      // A queue may already exist before the service is ready.
+      _syncCarQueue(ref.read(audioPlayerProvider));
+    });
+
+    _startCarQueueSync();
 
     final subscriptions = [
       subscribeToPlaylist(),
@@ -63,7 +80,70 @@ class AudioPlayerStreamListeners {
       for (final subscription in subscriptions) {
         subscription.cancel();
       }
+      _carQueueSub?.close();
+      _carQueueSub = null;
     });
+  }
+
+  void _startCarQueueSync() {
+    _carQueueSub = ref.listen<AudioPlayerState>(
+      audioPlayerProvider,
+      (previous, next) => _syncCarQueue(next),
+    );
+  }
+
+  /// Publish the current track window to the platform media session
+  /// (Android Auto / MPRIS "queue"). Rebuilds only on queue change or when
+  /// the playing index nears the window edges; otherwise just moves
+  /// `PlaybackState.queueIndex`.
+  Future<void> _syncCarQueue(AudioPlayerState state) async {
+    final service = notificationService;
+    if (service == null) return;
+    try {
+      final tracks = state.tracks;
+      final currentIndex = state.currentIndex;
+      final length = tracks.length;
+
+      final queueChanged = !_sameTracks(tracks, _lastCarQueueTracks);
+      final window =
+          carQueueWindowFor(length: length, currentIndex: currentIndex);
+      final rebuild = carQueueWindowShouldRebuild(
+        previous: _carQueueWindow,
+        next: window,
+        currentIndex: currentIndex,
+        queueChanged: queueChanged,
+      );
+
+      if (rebuild) {
+        _lastCarQueueTracks = List.of(tracks);
+        _carQueueWindow = window;
+        await service.syncCarQueue(
+          window: [
+            for (final track in tracks.sublist(window.start, window.end))
+              trackToMediaItem(track),
+          ],
+          queueWindow: window,
+          currentIndex: currentIndex,
+        );
+      } else if (currentIndex != _lastCarCurrentIndex) {
+        await service.syncCarQueueIndex(currentIndex);
+      }
+      _lastCarCurrentIndex = currentIndex;
+    } catch (e, stack) {
+      AppLogger.reportError(e, stack);
+    }
+  }
+
+  static bool _sameTracks(
+    List<SpotubeTrackObject> a,
+    List<SpotubeTrackObject> b,
+  ) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id) return false;
+    }
+    return true;
   }
 
   ScrobblerNotifier get scrobbler => ref.read(scrobblerProvider.notifier);

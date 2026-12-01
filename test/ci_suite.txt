@@ -240,3 +240,7 @@ test/yt_dlp_binary_resolution_test.dart
 test/playback_generation_test.dart
 test/source_negative_cache_test.dart
 test/queue_order_sync_test.dart
+test/car_media_id_test.dart
+test/car_queue_window_test.dart
+test/track_media_item_test.dart
+test/car_browse_delegate_test.dart
