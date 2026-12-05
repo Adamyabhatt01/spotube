@@ -2835,6 +2835,11 @@ class NeonMaximalistThemeApi {
                                 "props": {}
                               },
                               {
+                                "type": "hostWidget",
+                                "id": "player.video",
+                                "props": {}
+                              },
+                              {
                                 "type": "text",
                                 "bind": "audio.speed",
                                 "size": "sm",

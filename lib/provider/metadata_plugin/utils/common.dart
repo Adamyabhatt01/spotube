@@ -30,8 +30,19 @@ final metadataSessionRefresherProvider =
     final plugin = await ref.read(metadataPluginProvider.future);
     if (plugin == null) return false;
 
-    await plugin.auth.refresh();
-    return true;
+    try {
+      await plugin.auth.refresh();
+    } catch (_) {
+      // `MetadataAuthEndpoint.refresh` rethrows; a failed re-mint is not a
+      // recovered session.
+      return false;
+    }
+
+    // `refresh()` resolving does NOT mean the plugin actually re-minted a
+    // token: the plugin can return normally while storing nothing usable
+    // (e.g. no stored cookies, or `accessToken == null`). Report the real
+    // answer, not "we tried". `isAuthenticated` is total (never throws).
+    return plugin.auth.isAuthenticated();
   };
 });
 
@@ -101,19 +112,19 @@ mixin MetadataPluginMixin<K>
 
   /// Reads from a plugin through the session [RateLimitGate] without waiting
   /// out a cooldown: a 429 strikes the gate and surfaces immediately, so the
-  /// next read fails fast instead of re-probing Spotify's rate limiter. Used
+  /// next read fails fast instead of re-probing the provider's rate limiter. Used
   /// by provider `build()`s, which back navigation-rebuilt screens.
   Future<T> fetchGated<T>(Future<T> Function() request) =>
       runGated(rateLimitGate, request);
 
-  /// Runs [request], absorbing transient Spotify 429 rate limits with a
+  /// Runs [request], absorbing transient provider 429 rate limits with a
   /// bounded cooldown-retry. Every 429 also strikes the session-wide
   /// [RateLimitGate], so once throttled, further gated requests fail fast
   /// (with [RateLimitedUntilException]) instead of re-probing the wall on
   /// every provider build. Any other error rethrows as AsyncError.
   ///
   /// A rejected credential (401/403) gets one extra attempt: the session is
-  /// refreshed from its stored cookies and the request is retried. Spotify
+  /// refreshed from its stored cookies and the request is retried. The provider
   /// invalidates access tokens before their stated expiry, and the plugin's
   /// own refresh timer only fires at that expiry — so without this the app
   /// stays 401-ing (with a stale library) until the user signed in again,

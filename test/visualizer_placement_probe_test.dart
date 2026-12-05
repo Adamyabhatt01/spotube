@@ -20,7 +20,8 @@ void main() {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: RepaintBoundary(key: visKey, child: const SizedBox.expand()),
+                      child: RepaintBoundary(
+                          key: visKey, child: const SizedBox.expand()),
                     ),
                     const Padding(
                       padding: EdgeInsets.all(16),
@@ -38,7 +39,8 @@ void main() {
     final card = tester.getRect(find.byKey(cardKey));
     final vis = tester.getRect(find.byKey(visKey));
     // ignore: avoid_print
-    print('CARD=$card VIS=$vis bottom-gap=${card.bottom - vis.bottom} top-gap=${vis.top - card.top}');
+    print(
+        'CARD=$card VIS=$vis bottom-gap=${card.bottom - vis.bottom} top-gap=${vis.top - card.top}');
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -33,8 +33,8 @@ fn now_secs() -> u64 {
 
 /// $XDG_CACHE_HOME/yt-extract, falling back to $HOME/.cache/yt-extract.
 /// An embedding app that needs a specific location can set XDG_CACHE_HOME
-/// before calling in.
-fn session_dir() -> Option<PathBuf> {
+/// before calling in, or pass an explicit directory to `with_cache_dir`.
+fn default_session_dir() -> Option<PathBuf> {
     if let Some(cache) = std::env::var_os("XDG_CACHE_HOME") {
         let p = PathBuf::from(cache);
         if p.is_absolute() {
@@ -45,9 +45,19 @@ fn session_dir() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".cache").join("yt-extract"))
 }
 
-fn load_session() -> Session {
+/// Where `session.json` lives. An explicit app-provided cache directory wins
+/// (needed on Android/iOS, which have no usable `$HOME`), otherwise the
+/// platform default applies.
+fn session_dir(cache_dir: Option<&Path>) -> Option<PathBuf> {
+    match cache_dir {
+        Some(dir) => Some(dir.join("yt-extract")),
+        None => default_session_dir(),
+    }
+}
+
+fn load_session(cache_dir: Option<&Path>) -> Session {
     let fresh = |s: &Session| now_secs().saturating_sub(s.created_at) <= SESSION_TTL.as_secs();
-    let Some(dir) = session_dir() else {
+    let Some(dir) = session_dir(cache_dir) else {
         return Session::default();
     };
     let Ok(Ok(session)) = std::fs::read_to_string(dir.join("session.json"))
@@ -72,8 +82,8 @@ fn load_session() -> Session {
 
 /// Cookies are credentials: write 0600, through a temp file, then rename, so
 /// a crash mid-write never leaves a half-written (or half-permissioned) jar.
-fn save_session(session: &Session) {
-    let Some(dir) = session_dir() else {
+fn save_session(session: &Session, cache_dir: Option<&Path>) {
+    let Some(dir) = session_dir(cache_dir) else {
         return;
     };
     if std::fs::create_dir_all(&dir).is_err() {
@@ -94,8 +104,8 @@ fn save_session(session: &Session) {
     let _ = std::fs::rename(&tmp, dir.join("session.json"));
 }
 
-fn delete_session_file() {
-    if let Some(dir) = session_dir() {
+fn delete_session_file(cache_dir: Option<&Path>) {
+    if let Some(dir) = session_dir(cache_dir) {
         let _ = std::fs::remove_file(dir.join("session.json"));
     }
 }
@@ -103,7 +113,7 @@ fn delete_session_file() {
 /// Store name=value pairs from Set-Cookie headers. A Set-Cookie that deletes
 /// (Max-Age=0 or an empty value) removes the cookie instead of planting a
 /// corpse in the jar. Never touches created_at — TTL counts from formation.
-fn harvest_cookies(headers: &HeaderMap, session: &Mutex<Session>) {
+fn harvest_cookies(headers: &HeaderMap, session: &Mutex<Session>, cache_dir: Option<&Path>) {
     let mut ops = Vec::new();
     for value in headers.get_all(SET_COOKIE) {
         let Ok(text) = value.to_str() else { continue };
@@ -137,18 +147,27 @@ fn harvest_cookies(headers: &HeaderMap, session: &Mutex<Session>) {
         session.created_at = now_secs();
     }
     if changed {
-        save_session(&session);
+        save_session(&session, cache_dir);
     }
 }
 
 pub struct InnerTube {
     http: Http,
     session: Arc<Mutex<Session>>,
+    /// Where the anonymous session jar is persisted. `None` uses the platform
+    /// default (`$XDG_CACHE_HOME`/`$HOME`); mobile apps must pass their own
+    /// cache directory. The `yt-extract` subdirectory is added inside.
+    cache_dir: Option<PathBuf>,
 }
 
 impl InnerTube {
     pub fn new() -> Result<Self> {
-        let session = Arc::new(Mutex::new(load_session()));
+        Self::with_cache_dir(None)
+    }
+
+    /// Same as [`InnerTube::new`], persisting the session under `cache_dir`.
+    pub fn with_cache_dir(cache_dir: Option<PathBuf>) -> Result<Self> {
+        let session = Arc::new(Mutex::new(load_session(cache_dir.as_deref())));
         let http = Http::builder()
             // Bootstrap follows redirects manually so Set-Cookie headers
             // from every hop are captured, not just the final one.
@@ -156,7 +175,11 @@ impl InnerTube {
             .timeout(Duration::from_secs(15))
             .build()
             .context("building http client")?;
-        Ok(Self { http, session })
+        Ok(Self {
+            http,
+            session,
+            cache_dir,
+        })
     }
 
     /// YouTube bot-gates cold anonymous player calls ("Sign in to confirm
@@ -191,7 +214,7 @@ impl InnerTube {
                     return;
                 }
             };
-            harvest_cookies(resp.headers(), &self.session);
+            harvest_cookies(resp.headers(), &self.session, self.cache_dir.as_deref());
             let next = resp
                 .headers()
                 .get(reqwest::header::LOCATION)
@@ -217,7 +240,7 @@ impl InnerTube {
         if session.created_at == 0 {
             session.created_at = now_secs();
         }
-        save_session(&session);
+        save_session(&session, self.cache_dir.as_deref());
         let vd_len = session.visitor_data.as_ref().map(String::len);
         drop(session);
         match vd_len {
@@ -230,7 +253,7 @@ impl InnerTube {
     /// fresh one. Used when a stored session starts getting bot-gated.
     pub fn reset_session(&mut self) {
         *self.session.lock().unwrap() = Session::default();
-        delete_session_file();
+        delete_session_file(self.cache_dir.as_deref());
         eprintln!("  session reset (bot-gated); re-bootstrapping");
     }
 
@@ -306,7 +329,14 @@ impl InnerTube {
     }
 
     async fn post(&self, path: &str, client: Client, body: Value) -> Result<Value> {
-        let url = format!("https://www.youtube.com/youtubei/v1/{path}?prettyPrint=false&alt=json");
+        // WEB_REMIX is the YouTube Music web identity: its endpoints live on
+        // the music host. Everything else stays on www.
+        let host = if client == Client::WebRemix {
+            "music.youtube.com"
+        } else {
+            "www.youtube.com"
+        };
+        let url = format!("https://{host}/youtubei/v1/{path}?prettyPrint=false&alt=json");
         let headers = self.headers(client)?;
         // 429/5xx are transient rate limits, not verdicts: back off and try
         // twice more before surfacing the failure.
@@ -343,7 +373,7 @@ impl InnerTube {
                 .json()
                 .await
                 .with_context(|| format!("decoding {path} response"))?;
-            harvest_cookies(&headers_clone, &self.session);
+            harvest_cookies(&headers_clone, &self.session, self.cache_dir.as_deref());
             // Any API answer carries a visitorData the next call can present;
             // picking it up here lets the session form without ever fetching a
             // watch page.
@@ -355,7 +385,7 @@ impl InnerTube {
                 if session.created_at == 0 {
                     session.created_at = now_secs();
                 }
-                save_session(&session);
+                save_session(&session, self.cache_dir.as_deref());
             }
             return Ok(value);
         }
@@ -385,6 +415,37 @@ impl InnerTube {
             }),
         )
         .await
+    }
+
+    /// Search with the `params` field (base64 filter protobuf used by the
+    /// Songs/Videos/Albums/Artists/Playlists scoping). Also exposes browse
+    /// for playlists and artist/album pages.
+    pub async fn search_params(
+        &self,
+        client: Client,
+        query: &str,
+        params: Option<&str>,
+    ) -> Result<Value> {
+        let mut body = json!({
+            "context": { "client": self.player_context(client) },
+            "query": query,
+        });
+        if let Some(p) = params {
+            body["params"] = json!(p);
+        }
+        self.post("search", client, body).await
+    }
+
+    /// Generic browse endpoint: playlists (`playlistId`), artist pages
+    /// (`browseId`), continuations (`continuation`).
+    pub async fn browse(&self, client: Client, body: Value) -> Result<Value> {
+        let mut full = json!({ "context": { "client": self.player_context(client) } });
+        if let Some(obj) = body.as_object() {
+            for (k, v) in obj {
+                full[k] = v.clone();
+            }
+        }
+        self.post("browse", client, full).await
     }
 }
 

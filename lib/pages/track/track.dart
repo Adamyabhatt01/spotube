@@ -46,8 +46,7 @@ class TrackPage extends HookConsumerWidget {
     // playing/loop/shuffle toggles.
     final activeTrackId =
         ref.watch(audioPlayerProvider.select((s) => s.activeTrack?.id));
-    final queueTracks =
-        ref.watch(audioPlayerProvider.select((s) => s.tracks));
+    final queueTracks = ref.watch(audioPlayerProvider.select((s) => s.tracks));
     final playlistNotifier = ref.watch(audioPlayerProvider.notifier);
 
     final isActive = activeTrackId == trackId;
@@ -106,23 +105,23 @@ class TrackPage extends HookConsumerWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     image: DecorationImage(
-                    image: UniversalImage.imageProvider(
-                      track.album.images.asUrlString(
-                        placeholder: ImagePlaceholder.albumArt,
+                      image: UniversalImage.imageProvider(
+                        track.album.images.asUrlString(
+                          placeholder: ImagePlaceholder.albumArt,
+                        ),
+                        width: backdropSide,
+                        height: backdropSide,
                       ),
-                      width: backdropSide,
-                      height: backdropSide,
+                      fit: BoxFit.cover,
+                      colorFilter: ColorFilter.mode(
+                        colorScheme.background.withValues(alpha: 0.5),
+                        BlendMode.srcOver,
+                      ),
+                      alignment: Alignment.topCenter,
                     ),
-                    fit: BoxFit.cover,
-                    colorFilter: ColorFilter.mode(
-                      colorScheme.background.withValues(alpha: 0.5),
-                      BlendMode.srcOver,
-                    ),
-                    alignment: Alignment.topCenter,
                   ),
                 ),
               ),
-            ),
             Positioned.fill(
               child: BackdropFilter(
                 // A blur over a transparent window samples nothing (the
@@ -227,8 +226,8 @@ class TrackPage extends HookConsumerWidget {
                                     children: [
                                       const Gap(5),
                                       if (!isActive &&
-                                          !queueTracks
-                                              .containsBy(track, (t) => t.id))
+                                          !queueTracks.containsBy(
+                                              track, (t) => t.id))
                                         Button.outline(
                                           leading:
                                               const Icon(SpotubeIcons.queueAdd),
@@ -239,8 +238,8 @@ class TrackPage extends HookConsumerWidget {
                                         ),
                                       const Gap(5),
                                       if (!isActive &&
-                                          !queueTracks
-                                              .containsBy(track, (t) => t.id))
+                                          !queueTracks.containsBy(
+                                              track, (t) => t.id))
                                         Tooltip(
                                           tooltip: TooltipContainer(
                                             child: Text(context.l10n.play_next),

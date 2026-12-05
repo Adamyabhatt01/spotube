@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:auto_route/auto_route.dart';
@@ -19,6 +20,7 @@ import 'package:spotube/provider/download_manager_provider.dart';
 import 'package:spotube/provider/download_manager/download_tasks.dart';
 import 'package:spotube/provider/local_tracks/local_tracks_provider.dart';
 import 'package:spotube/provider/playlist_download_provider.dart';
+import 'package:spotube/provider/video_player/video_session.dart';
 import 'package:spotube/provider/metadata_plugin/core/auth.dart';
 import 'package:spotube/provider/metadata_plugin/library/playlists.dart';
 import 'package:spotube/provider/metadata_plugin/library/tracks.dart';
@@ -40,6 +42,7 @@ enum TrackOptionValue {
   details,
   download,
   startRadio,
+  watchVideo,
 }
 
 class TrackOptionsActions {
@@ -275,6 +278,15 @@ class TrackOptionsActions {
         break;
       case TrackOptionValue.startRadio:
         actionStartRadio(context);
+        break;
+      case TrackOptionValue.watchVideo:
+        // watchTrack decoupled from audio source; pushes route immediately.
+        unawaited(ref.read(videoPlaybackProvider.notifier).watchTrack(track));
+        if (context.mounted) {
+          await context.navigateTo(
+            VideoRoute(videoId: routeKeyForTrack(track)),
+          );
+        }
         break;
     }
   }

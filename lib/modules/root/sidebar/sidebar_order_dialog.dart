@@ -304,13 +304,13 @@ class _SidebarOrderDialogState extends ConsumerState<SidebarOrderDialog> {
               ),
           ],
         ),
-          actions: [
-            Button.outline(
-              child: Text(context.l10n.close),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
+        actions: [
+          Button.outline(
+            child: Text(context.l10n.close),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ],
+      ),
     );
   }
 }

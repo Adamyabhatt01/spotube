@@ -16,15 +16,8 @@ import '../lib/validator.dart';
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
     ..addMultiOption('file', help: 'v3 payload JSON to migrate.', abbr: 'f')
-    ..addOption(
-      'out',
-      help: 'Output file (default: stdout).',
-      abbr: 'o',
-    )
-    ..addOption(
-      'report',
-      help: 'Report file (default: stderr).',
-    )
+    ..addOption('out', help: 'Output file (default: stdout).', abbr: 'o')
+    ..addOption('report', help: 'Report file (default: stderr).')
     ..addFlag('quiet', help: 'Write the report only.', negatable: false);
 
   final options = parser.parse(arguments);

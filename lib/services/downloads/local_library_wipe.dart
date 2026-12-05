@@ -25,10 +25,8 @@ List<String> selectFilesToDelete({
       .map(normalize)
       .toList();
 
-  final userRoots = libraryLocations
-      .where((root) => root.isNotEmpty)
-      .map(normalize)
-      .toList();
+  final userRoots =
+      libraryLocations.where((root) => root.isNotEmpty).map(normalize).toList();
 
   final selected = <String>{};
   for (final path in filePaths) {

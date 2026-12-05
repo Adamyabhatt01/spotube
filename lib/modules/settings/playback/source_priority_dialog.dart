@@ -34,9 +34,7 @@ class _SettingsPlaybackSourcePriorityDialogState
   }
 
   void _persist() {
-    ref
-        .read(userPreferencesProvider.notifier)
-        .setSourcePriority(_priority);
+    ref.read(userPreferencesProvider.notifier).setSourcePriority(_priority);
   }
 
   @override
@@ -70,11 +68,9 @@ class _SettingsPlaybackSourcePriorityDialogState
     }
 
     String labelFor(String id) {
-      final engine = availableEngines
-          .firstWhereOrNull((e) => e.label == id);
+      final engine = availableEngines.firstWhereOrNull((e) => e.label == id);
       if (engine != null) return "${engine.label} (engine)";
-      final plugin =
-          audioSourcePlugins.firstWhereOrNull((p) => p.slug == id);
+      final plugin = audioSourcePlugins.firstWhereOrNull((p) => p.slug == id);
       if (plugin != null) return "${plugin.name} (audio source)";
       return id;
     }
@@ -121,7 +117,8 @@ class _SettingsPlaybackSourcePriorityDialogState
                       children: [
                         IconButton.outline(
                           icon: const Icon(Icons.arrow_upward),
-                          onPressed: index == 0 ? null : () => move(index, index - 1),
+                          onPressed:
+                              index == 0 ? null : () => move(index, index - 1),
                         ),
                         IconButton.outline(
                           icon: const Icon(Icons.arrow_downward),

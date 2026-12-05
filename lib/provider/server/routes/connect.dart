@@ -208,16 +208,14 @@ class ServerConnectRoutes {
         );
 
         // AudioPlayer state events don't fire on subscribe.
-        connectionResources
-            .addEvent(WebSocketPlayingEvent(player.isPlaying));
+        connectionResources.addEvent(WebSocketPlayingEvent(player.isPlaying));
         connectionResources.addEvent(
           WebSocketPositionEvent(player.position),
         );
         connectionResources.addEvent(
           WebSocketDurationEvent(player.duration),
         );
-        connectionResources
-            .addEvent(WebSocketShuffleEvent(player.isShuffled));
+        connectionResources.addEvent(WebSocketShuffleEvent(player.isShuffled));
         connectionResources.addEvent(WebSocketLoopEvent(player.loopMode));
         connectionResources.addEvent(WebSocketVolumeEvent(player.volume));
 

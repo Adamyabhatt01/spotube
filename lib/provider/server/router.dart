@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
+import 'package:spotube/provider/server/media_proxy.dart';
 import 'package:spotube/provider/server/routes/connect.dart';
 import 'package:spotube/provider/server/routes/playback.dart';
 
@@ -58,11 +59,21 @@ final serverRouterProvider = Provider((ref) {
 
   router.head("/stream/<trackId>",
       loopbackOnlyStream(playbackRoutes.headStreamTrackId));
-  router.get("/stream/<trackId>",
-      loopbackOnlyStream(playbackRoutes.getStreamTrackId));
+  router.get(
+      "/stream/<trackId>", loopbackOnlyStream(playbackRoutes.getStreamTrackId));
 
-  router.get("/playback/toggle-playback",
-      loopbackOnly(playbackRoutes.togglePlayback));
+  final mediaProxyRoutes = MediaProxyRoutes(ref);
+  router.head(
+    "/media/<token>",
+    loopbackOnlyStream(mediaProxyRoutes.head),
+  );
+  router.get(
+    "/media/<token>",
+    loopbackOnlyStream(mediaProxyRoutes.get),
+  );
+
+  router.get(
+      "/playback/toggle-playback", loopbackOnly(playbackRoutes.togglePlayback));
   router.get("/playback/previous", loopbackOnly(playbackRoutes.previousTrack));
   router.get("/playback/next", loopbackOnly(playbackRoutes.nextTrack));
 

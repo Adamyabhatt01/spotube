@@ -27,9 +27,13 @@ void main() {
 
   /// The payload the theme published before it moved to v4. Users still have
   /// it installed, so the rejection and the migration path are pinned here.
-  final legacy = jsonDecode(
-    File('$repoRoot/conformance/legacy/spotify-shell.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final legacy =
+      jsonDecode(
+            File(
+              '$repoRoot/conformance/legacy/spotify-shell.json',
+            ).readAsStringSync(),
+          )
+          as Map<String, dynamic>;
 
   /// Every `asset://` string anywhere in a tree.
   Set<String> assetPaths(Object? node) {
@@ -137,8 +141,9 @@ void main() {
       final legacyReport = validateLegacyThemePayload(legacy);
       expect(legacyReport.hasErrors, isFalse);
       expect(
-        legacyReport.issues
-            .where((issue) => issue.severity == Severity.warning),
+        legacyReport.issues.where(
+          (issue) => issue.severity == Severity.warning,
+        ),
         isEmpty,
         reason: legacyReport.issues.join('\n'),
       );
@@ -192,9 +197,9 @@ void main() {
       expect(
         nodes(ui)
             .where((node) => node['type'] == 'textField')
-            .expand((node) => [
-                  if (node['action'] is Map) node['action'] as Map,
-                ])
+            .expand(
+              (node) => [if (node['action'] is Map) node['action'] as Map],
+            )
             .map((action) => action['type']),
         contains('setQuery'),
       );
@@ -402,7 +407,10 @@ void main() {
       final progress = slots['player.progress'];
       expect(progress, isNotNull);
       final names = bindings(progress).toSet();
-      expect(names, containsAll(<String>['player.position', 'player.duration']));
+      expect(
+        names,
+        containsAll(<String>['player.position', 'player.duration']),
+      );
     });
 
     test('each page body reads its own scope, never another page\'s', () {
@@ -424,7 +432,8 @@ void main() {
             // The home top bar owns the app's search input, so it reads the
             // global query. That is chrome, not the search page's data.
             .where(
-              (name) => !(entry.key == 'home.content' && name == 'search.query'),
+              (name) =>
+                  !(entry.key == 'home.content' && name == 'search.query'),
             );
         expect(
           found.where((name) => !name.startsWith(entry.value)),
@@ -441,8 +450,11 @@ void main() {
             node['type'] == 'textField' &&
             node['placeholder'] == 'What do you want to play?',
       );
-      expect(field, isNotEmpty,
-          reason: 'the chrome field must focus in place, not navigate');
+      expect(
+        field,
+        isNotEmpty,
+        reason: 'the chrome field must focus in place, not navigate',
+      );
       expect(
         field.map((node) => node['bind']),
         everyElement('search.query'),

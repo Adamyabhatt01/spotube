@@ -86,8 +86,7 @@ void main() {
             scaling: scaling,
           );
 
-          expect(seen.clearance, 12 * scaling,
-              reason: '$width at $scaling');
+          expect(seen.clearance, 12 * scaling, reason: '$width at $scaling');
           expect(seen.fromBottom, greaterThanOrEqualTo(seen.clearance),
               reason: '$width at $scaling');
           expect(tester.takeException(), isNull, reason: '$width at $scaling');
@@ -95,8 +94,7 @@ void main() {
       }
     });
 
-    testWidgets('scales the overlay case when no bar is shown',
-        (tester) async {
+    testWidgets('scales the overlay case when no bar is shown', (tester) async {
       for (final (scaling, expected) in [
         (1.0, 65.0),
         (1.5, 97.5),

@@ -308,10 +308,8 @@ class ThemeUiWavyProgress extends StatelessWidget {
       borderWidth: 0,
       borderColor: scheme.border,
       color: _styleColor(context, style?['foreground']) ?? scheme.primary,
-      trackColor:
-          _styleColor(context, style?['trackColor']) ?? scheme.muted,
-      thumbColor:
-          _styleColor(context, style?['thumbColor']) ?? scheme.primary,
+      trackColor: _styleColor(context, style?['trackColor']) ?? scheme.muted,
+      thumbColor: _styleColor(context, style?['thumbColor']) ?? scheme.primary,
       thumbSize: 0,
       width: width,
       enabled: enabled,

@@ -194,8 +194,7 @@ extension ChunkDownloaderDioExtension on Dio {
             return;
           }
 
-          final file =
-              await stagingFile.open(mode: FileMode.append);
+          final file = await stagingFile.open(mode: FileMode.append);
           try {
             await file.setPosition(start);
 
@@ -211,8 +210,9 @@ extension ChunkDownloaderDioExtension on Dio {
                 break;
               }
 
-              final boundedChunk =
-                  chunk.length > remaining ? chunk.sublist(0, remaining) : chunk;
+              final boundedChunk = chunk.length > remaining
+                  ? chunk.sublist(0, remaining)
+                  : chunk;
               await file.writeFrom(
                 boundedChunk,
                 0,

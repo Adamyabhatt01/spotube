@@ -140,8 +140,9 @@ class LyricsPage extends HookConsumerWidget {
       borderRadius: BorderRadius.zero,
       borderWidth: 0,
       child: ColoredBox(
-        color:
-            hasArtwork ? palette.color.withValues(alpha: .7) : Colors.transparent,
+        color: hasArtwork
+            ? palette.color.withValues(alpha: .7)
+            : Colors.transparent,
         child: SafeArea(
           child: Column(
             children: [

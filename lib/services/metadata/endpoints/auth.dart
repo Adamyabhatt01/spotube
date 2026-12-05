@@ -17,7 +17,16 @@ class MetadataAuthEndpoint {
   }
 
   bool isAuthenticated() {
-    return hetu.eval("metadataPlugin.auth.isAuthenticated()") as bool;
+    try {
+      return hetu.eval("metadataPlugin.auth.isAuthenticated()") as bool;
+    } catch (_) {
+      // A plugin whose `isAuthenticated()` raises — e.g. a corrupt stored
+      // credential (null `expiration`, malformed JSON) hitting an unguarded
+      // `DateTime.fromMillisecondsSinceEpoch`, or a missing answer — is "not
+      // authenticated", never a thrown error. Callers (including router
+      // guards and `metadataPluginAuthenticatedProvider`) must get a bool.
+      return false;
+    }
   }
 
   /// Re-mints the access token from the stored cookies.

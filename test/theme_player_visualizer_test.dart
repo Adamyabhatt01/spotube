@@ -102,10 +102,7 @@ void main() {
 
     final neg = sanitizeThemeDefinition(_theme({
       'visualizer': {'opacity': -1.0},
-    }))
-        .layout
-        .player
-        .visualizer;
+    })).layout.player.visualizer;
     expect(neg.opacity, 0.0);
   });
 

@@ -73,8 +73,7 @@ class ControlCommands {
           if (seconds == null) {
             throw const FormatException('playback.seek needs "seconds"');
           }
-          await player
-              .seek(Duration(milliseconds: (seconds * 1000).round()));
+          await player.seek(Duration(milliseconds: (seconds * 1000).round()));
           return {'seconds': seconds};
 
         case 'playback.jump':

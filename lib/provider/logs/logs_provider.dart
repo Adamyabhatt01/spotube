@@ -14,7 +14,8 @@ const logsViewerMaxBytes = 256 * 1024;
 /// Starts on a line boundary (a partial first line is dropped) and tolerates
 /// a split multi-byte sequence at the cut, so the result is always complete
 /// lines of valid text. Pure for testing.
-Future<String> readLogTail(File file, {int maxBytes = logsViewerMaxBytes}) async {
+Future<String> readLogTail(File file,
+    {int maxBytes = logsViewerMaxBytes}) async {
   final length = await file.length();
   if (length == 0) return '';
   final start = length > maxBytes ? length - maxBytes : 0;

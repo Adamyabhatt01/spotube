@@ -111,7 +111,8 @@ class SettingsPage extends HookConsumerWidget {
                           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                           child: Button.ghost(
                             leading: Icon(tile.icon),
-                            onPressed: () => openSideBarTile(context, ref, tile),
+                            onPressed: () =>
+                                openSideBarTile(context, ref, tile),
                             child: Text(tile.title),
                           ),
                         ),

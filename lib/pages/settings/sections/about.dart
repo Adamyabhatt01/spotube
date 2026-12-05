@@ -21,9 +21,7 @@ class SettingsAboutSection extends HookConsumerWidget {
     // Narrow slice: a write to any other preference must not rebuild
     // this whole section (the row notifier emits on every write).
     final preferences = ref.watch(userPreferencesProvider.select(
-      (p) => (
-        checkUpdate: p.checkUpdate,
-      ),
+      (p) => (checkUpdate: p.checkUpdate,),
     ));
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
 

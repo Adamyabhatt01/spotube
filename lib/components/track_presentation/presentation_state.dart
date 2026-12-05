@@ -127,16 +127,16 @@ class PresentationStateNotifier
           (true, true) =>
             ref.read(metadataPluginSavedTracksProvider).asData?.value.items,
           (true, false) => ref
-              .read(metadataPluginPlaylistTracksProvider(
-                  (arg as SpotubeSimplePlaylistObject).id))
-              .asData
-              ?.value
-              .items ??
-            ref
-                .read(mirroredPlaylistTracksProvider(
-                    (arg as SpotubeSimplePlaylistObject).id))
-                .asData
-                ?.value,
+                  .read(metadataPluginPlaylistTracksProvider(
+                      (arg as SpotubeSimplePlaylistObject).id))
+                  .asData
+                  ?.value
+                  .items ??
+              ref
+                  .read(mirroredPlaylistTracksProvider(
+                      (arg as SpotubeSimplePlaylistObject).id))
+                  .asData
+                  ?.value,
           _ => ref
               .read(metadataPluginAlbumTracksProvider(
                   (arg as SpotubeSimpleAlbumObject).id))

@@ -216,7 +216,8 @@ ThemeMotion themeMotion(ThemeDefinition? theme) {
   final raw = _map(theme?.motion);
   if (raw.isEmpty) return const ThemeMotion();
 
-  double ms(String key, double fallback) => _number(raw[key], 0, 1000, fallback);
+  double ms(String key, double fallback) =>
+      _number(raw[key], 0, 1000, fallback);
 
   return ThemeMotion(
     fast: ms('fast', 120),
@@ -225,8 +226,13 @@ ThemeMotion themeMotion(ThemeDefinition? theme) {
     pageTransition: ms('pageTransition', 220),
     sheet: ms('sheet', 300),
     easing: switch (raw['easing']) {
-      'linear' || 'ease' || 'easeIn' || 'easeOut' || 'easeInOut' ||
-      'easeOutCubic' || 'easeInOutCubic' =>
+      'linear' ||
+      'ease' ||
+      'easeIn' ||
+      'easeOut' ||
+      'easeInOut' ||
+      'easeOutCubic' ||
+      'easeInOutCubic' =>
         raw['easing'] as String,
       _ => 'easeOutCubic',
     },
@@ -358,9 +364,8 @@ TextStyle _style(
     fontSize: size is num && size.isFinite
         ? size.toDouble().clamp(8.0, 96.0).toDouble()
         : null,
-    fontWeight: weight is num && weight.isFinite
-        ? _weight(weight.round())
-        : null,
+    fontWeight:
+        weight is num && weight.isFinite ? _weight(weight.round()) : null,
     height: height is num && height.isFinite
         ? height.toDouble().clamp(0.8, 2.4).toDouble()
         : null,

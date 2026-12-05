@@ -13,6 +13,8 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   local_notifier
   media_kit_libs_windows_audio
+  media_kit_libs_windows_video
+  media_kit_video
   permission_handler_windows
   screen_retriever_windows
   sqlite3_flutter_libs
@@ -25,6 +27,7 @@ list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_discord_rpc
   metadata_god
   smtc_windows
+  yt_extract
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

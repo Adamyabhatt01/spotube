@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T20:11:15.514652Z",
+  "generatedAt": "2026-12-01T10:57:17.782443Z",
   "themes": [
     {
       "id": "asset-demo",
@@ -177,8 +177,8 @@
         "theme"
       ],
       "file": "neon-maximalist-1.0.0.smplug",
-      "bytes": 371202,
-      "sha256": "797f73995a27c967dd0b047c9bc2616b133275fc53e8b1a6002c503594b9c496",
+      "bytes": 371235,
+      "sha256": "8a5b79a41cf4ed1dfcd7d7dcc32f41e50149718053e817c00a0180c307031b62",
       "optionalMethods": [],
       "hasUiSpec": false,
       "hasStaticTheme": true,

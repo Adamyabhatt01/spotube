@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_new_pipe_extractor/flutter_new_pipe_extractor.dart'
     hide Engagement;
+import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
+import 'package:spotube/services/youtube_engine/video_stream_builder.dart';
 import 'package:spotube/utils/platform.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'package:http_parser/http_parser.dart';
@@ -16,7 +18,13 @@ typedef NewPipeSearch = Future<List<SearchResultItem>> Function(
 /// `NewPipeExtractor.init` needs a platform channel, which unit tests lack.
 typedef NewPipeInit = Future<void> Function();
 
-class NewPipeEngine implements YouTubeEngine {
+class NewPipeEngine implements YouTubeEngine, VideoFootageSearch {
+  /// A stream listing for a *popular* video takes longer: the CLI must decrypt
+  /// every format. 15 s was shorter than reality, so a song that exists
+  /// produced no picture. Must stay below
+  /// `PlaybackBundleResolver.engineTimeout`.
+  static const manifestBudget = Duration(seconds: 25);
+
   NewPipeEngine({NewPipeSearch? search, NewPipeInit? init})
       : _search = search ?? _defaultSearch,
         _init = init ?? NewPipeExtractor.init;
@@ -134,8 +142,7 @@ class NewPipeEngine implements YouTubeEngine {
       // NewPipe reports an unknown duration as -1, which is non-null in its
       // own model. Handing that through built a "duration of minus one
       // second" that then read as a real, extremely short track.
-      duration:
-          info.duration > 0 ? Duration(seconds: info.duration) : null,
+      duration: info.duration > 0 ? Duration(seconds: info.duration) : null,
       description: info.shortDescription,
       uploadDate: info.uploadDate?.offsetDateTime,
       viewCount: info.viewCount,
@@ -171,6 +178,142 @@ class NewPipeEngine implements YouTubeEngine {
   }
 
   @override
+  Future<PlaybackBundle> getPlaybackManifest(String videoId) async {
+    await _ensureInitialized();
+    final video = await _videoInfoResilient(videoId);
+
+    const engineName = 'NewPipeEngine';
+
+    final muxed = video.videoStreams
+        .where((s) => !s.isVideoOnly)
+        .map((s) => _playbackVideo(s, videoId, engineName, hasAudio: true))
+        .whereType<PlaybackStream>()
+        .toList();
+
+    final videoOnlySources = <VideoStream>[
+      ...video.videoOnlyStreams,
+      ...video.videoStreams.where((s) => s.isVideoOnly),
+    ];
+    final videoOnly = videoOnlySources
+        .map((s) => _playbackVideo(s, videoId, engineName, hasAudio: false))
+        .whereType<PlaybackStream>()
+        .toList();
+
+    final audioOnly = video.audioStreams
+        .map((s) => _playbackAudio(s, videoId, engineName))
+        .whereType<PlaybackStream>()
+        .toList();
+
+    return PlaybackBundle(
+      videoId: videoId,
+      engine: engineName,
+      muxed: muxed,
+      videoOnly: videoOnly,
+      audioOnly: audioOnly,
+    );
+  }
+
+  /// One `getVideoInfo`, retried once on a transient extraction failure.
+  ///
+  /// The CLI occasionally exits 0 with `{"error":"Could not get any stream."}`
+  /// or a momentarily throttled response while the same `--streams` succeeds
+  /// on the immediate retry, and in-app no-op processes hang rather than
+  /// throw. A single retry keeps a song that exists from losing to that; the
+  /// engine-level [manifestBudget] and the resolver's own timeout still cap
+  /// total time, and a genuinely unplayable id fails on the second attempt
+  /// anyway. The wall-clock `.timeout` outside cannot cancel a CLI, so this
+  /// retries only errors, not our own timeout.
+  Future<VideoInfo> _videoInfoResilient(String videoId) async {
+    Object? lastError;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await withinEngineCallBudget(
+          'newpipe.getPlaybackManifest',
+          () => NewPipeExtractor.getVideoInfo(videoId),
+          budget: manifestBudget,
+        );
+      } on TimeoutException {
+        // Our own cap already spent its budget; a retry would only overrun.
+        rethrow;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError!;
+  }
+
+  PlaybackStream? _playbackAudio(
+    AudioStream stream,
+    String videoId,
+    String engine,
+  ) {
+    final mimeType = stream.mediaFormat?.mimeType;
+    if (mimeType == null) return null;
+    return buildAudioOnlyStream(
+      url: Uri.parse(stream.content),
+      videoId: videoId,
+      container: stream.mediaFormat?.suffix ?? mimeType.split('/').last,
+      audioCodec: stream.codec,
+      bitrate: stream.bitrate,
+      itag: stream.itag,
+      engine: engine,
+    );
+  }
+
+  PlaybackStream? _playbackVideo(
+    VideoStream stream,
+    String videoId,
+    String engine, {
+    required bool hasAudio,
+  }) {
+    final mimeType = stream.mediaFormat?.mimeType;
+    if (mimeType == null) return null;
+    final container = stream.mediaFormat?.suffix ?? mimeType.split('/').last;
+    final isStillCover = stream.height > 0 &&
+        stream.width > 0 &&
+        stream.height == stream.width &&
+        stream.height <= 360;
+    final args = (
+      url: Uri.parse(stream.content),
+      videoId: videoId,
+      container: container,
+      videoCodec: stream.codec,
+      bitrate: stream.bitrate,
+      width: stream.width,
+      height: stream.height,
+      fps: stream.fps,
+      itag: stream.itag,
+      engine: engine,
+    );
+    final built = hasAudio
+        ? buildMuxedStream(
+            url: args.url,
+            videoId: args.videoId,
+            container: args.container,
+            videoCodec: args.videoCodec,
+            bitrate: args.bitrate,
+            width: args.width,
+            height: args.height,
+            fps: args.fps,
+            itag: args.itag,
+            engine: args.engine,
+          )
+        : buildVideoOnlyStream(
+            url: args.url,
+            videoId: args.videoId,
+            container: args.container,
+            videoCodec: args.videoCodec,
+            bitrate: args.bitrate,
+            width: args.width,
+            height: args.height,
+            fps: args.fps,
+            itag: args.itag,
+            engine: args.engine,
+          );
+    return built.copyWith(isStillCover: isStillCover);
+  }
+
+  @override
   Future<Video> getVideo(String videoId) async {
     await _ensureInitialized();
     final video = await withinEngineCallBudget(
@@ -179,6 +322,24 @@ class NewPipeEngine implements YouTubeEngine {
     );
 
     return _parseVideo(video);
+  }
+
+  @override
+  Future<List<YouTubeSearchResult>> searchVideoFootage(String query) async {
+    await _ensureInitialized();
+    return withinEngineCallBudget('newpipe.searchVideoFootage', () async {
+      // The videos tier is where footage lives: the songs tier answers a
+      // popular track with its "- Topic" art upload, one 360×360 stream that
+      // is filtered out after the manifest round-trip. The songs page stays
+      // as a fallback for uploads that only exist in the music catalog.
+      try {
+        final videos = _parseRows(await _search(query, _videoFilters));
+        if (videos.isNotEmpty) return videos;
+      } catch (_) {
+        // An unusable videos page costs one call; the fallback still runs.
+      }
+      return _parseRows(await _search(query, _songFilters));
+    });
   }
 
   @override
@@ -251,7 +412,11 @@ class NewPipeEngine implements YouTubeEngine {
     // is a quality signal worth preserving among equals.
     final scored = [
       for (var i = 0; i < videos.length; i++)
-        (row: videos[i], score: _videoTierScore(videos[i], queryTokens), index: i),
+        (
+          row: videos[i],
+          score: _videoTierScore(videos[i], queryTokens),
+          index: i
+        ),
     ]..sort((a, b) {
         final byScore = b.score.compareTo(a.score);
         return byScore != 0 ? byScore : a.index.compareTo(b.index);

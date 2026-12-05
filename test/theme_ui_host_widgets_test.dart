@@ -185,8 +185,8 @@ Future<void> _pump(
 
 void main() {
   group('the catalogue', () {
-    test('is closed, twelve widgets deep', () {
-      expect(ThemeUiHostWidgets.ids, hasLength(12));
+    test('is closed, thirteen widgets deep', () {
+      expect(ThemeUiHostWidgets.ids, hasLength(13));
       expect(
           ThemeUiHostWidgets.allowedProps.keys.toSet(), ThemeUiHostWidgets.ids);
     });

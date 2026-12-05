@@ -207,6 +207,14 @@ class AppRouter extends RootStackRouter {
               page: StatsRoute.page,
             ),
             AutoRoute(
+              path: "stats/wrapped",
+              page: StatsWrappedRoute.page,
+            ),
+            AutoRoute(
+              path: "stats/wrapped/radio",
+              page: StatsRadioWrappedRoute.page,
+            ),
+            AutoRoute(
               path: "stats/minutes",
               page: StatsMinutesRoute.page,
             ),
@@ -252,6 +260,10 @@ class AppRouter extends RootStackRouter {
           reverseDurationInMilliseconds: 200,
           path: "/player/lyrics",
           page: PlayerLyricsRoute.page,
+        ),
+        AutoRoute(
+          path: "/video/:videoId",
+          page: VideoRoute.page,
         ),
         AutoRoute(
           path: "/getting-started",

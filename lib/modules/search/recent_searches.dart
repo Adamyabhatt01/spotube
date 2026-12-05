@@ -28,14 +28,21 @@ class RecentSearchesNotifier extends Notifier<List<String>> {
   /// semantics the bar used before: `{value, ...recents}`).
   Future<void> add(String term) async {
     await KVStoreService.setRecentSearches(
-      [term, for (final s in state) if (s != term) s],
+      [
+        term,
+        for (final s in state)
+          if (s != term) s
+      ],
     );
     state = KVStoreService.recentSearches;
   }
 
   Future<void> remove(String term) async {
     await KVStoreService.setRecentSearches(
-      [for (final s in state) if (s != term) s],
+      [
+        for (final s in state)
+          if (s != term) s
+      ],
     );
     state = KVStoreService.recentSearches;
   }

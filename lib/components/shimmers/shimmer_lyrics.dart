@@ -46,7 +46,8 @@ class ShimmerLyrics extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: Center(
               child: Bone.text(
-                width: size.width * _widthFractions[index % _widthFractions.length],
+                width: size.width *
+                    _widthFractions[index % _widthFractions.length],
               ),
             ),
           );

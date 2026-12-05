@@ -244,3 +244,11 @@ test/car_media_id_test.dart
 test/car_queue_window_test.dart
 test/track_media_item_test.dart
 test/car_browse_delegate_test.dart
+test/video_session_recovery_test.dart
+test/video_source_matching_test.dart
+test/video_lookup_budget_test.dart
+test/listen_tracker_test.dart
+test/default_selection_quality_test.dart
+test/video_controls_test.dart
+test/bundle_resolver_quality_test.dart
+test/yt_extract_engine_test.dart

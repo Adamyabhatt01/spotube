@@ -1,7 +1,7 @@
 // Test suite for the Neon Maximalist theme.
 //
 // Neon Maximalist is the v4 contract stress-test: it exercises all 8 capabilities,
-// all 12 host widgets, all 19 render points, all 8 context-menu targets, full
+// all 13 host widgets, all 19 render points, all 8 context-menu targets, full
 // audio-effects rig, library write, routed pages, nested shell, resizable panes,
 // and theme settings.
 
@@ -105,7 +105,7 @@ void main() {
     }
   });
 
-  test('mounts all 12 host widgets across the theme', () {
+  test('mounts all 13 host widgets across the theme', () {
     final hostWidgetIds = nodes(ui)
         .where((node) => node['type'] == 'hostWidget')
         .map((node) => node['id'] as String)
@@ -114,7 +114,7 @@ void main() {
     expect(
       hostWidgetIds,
       containsAll(v4HostWidgetIds),
-      reason: 'Neon Maximalist must exercise all 12 host widgets',
+      reason: 'Neon Maximalist must exercise all 13 host widgets',
     );
   });
 
@@ -157,9 +157,9 @@ void main() {
   });
 
   test('uses artwork-palette tokens and theme settings', () {
-    final paletteTokens = allStrings(ui)
-        .where((value) => value.startsWith('@palette.'))
-        .toSet();
+    final paletteTokens = allStrings(
+      ui,
+    ).where((value) => value.startsWith('@palette.')).toSet();
 
     expect(paletteTokens, isNotEmpty);
     expect(
@@ -167,9 +167,9 @@ void main() {
       containsAll(['@palette.dominant', '@palette.darkMuted']),
     );
 
-    final settingBindings = allStrings(ui)
-        .where((value) => value.startsWith('setting.'))
-        .toSet();
+    final settingBindings = allStrings(
+      ui,
+    ).where((value) => value.startsWith('setting.')).toSet();
 
     expect(settingBindings, containsAll(['setting.crt', 'setting.bloom']));
 
@@ -184,10 +184,9 @@ void main() {
 
   test('the audio lab page uses effects controls and bindings', () {
     final page = slots['page.audio-lab'];
-    final bindings = nodes(page)
-        .map((node) => node['bind'])
-        .whereType<String>()
-        .toSet();
+    final bindings = nodes(
+      page,
+    ).map((node) => node['bind']).whereType<String>().toSet();
 
     expect(bindings, containsAll(['audio.bass', 'audio.treble']));
 

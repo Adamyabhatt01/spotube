@@ -511,9 +511,9 @@ class AudioPlayerNotifier extends Notifier<AudioPlayerState> {
     // playlist. A shuffle, or an append mpv placed elsewhere, breaks that,
     // and every row then stands for the wrong song: the title and the album
     // art (both read from `activeTrack`) stop matching the audio.
-    final nextTracks =
-        isSameQueue ? state.tracks : (_tracksForBackend(playlist.medias) ??
-            state.tracks);
+    final nextTracks = isSameQueue
+        ? state.tracks
+        : (_tracksForBackend(playlist.medias) ?? state.tracks);
     if (!isSameQueue) {
       PerfCounters.note('queue.shufflePermute');
       if (!_sameTrackOrder(nextTracks, state.tracks)) {

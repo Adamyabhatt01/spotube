@@ -123,6 +123,7 @@ class PlayerActions extends HookConsumerWidget {
                             floating: true,
                             playlist: playlist,
                             notifier: playlistNotifier,
+                            onClose: () => closeDrawer(context),
                           );
                         },
                       ),

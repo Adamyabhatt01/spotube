@@ -45,48 +45,48 @@ class ArtistCard extends HookConsumerWidget {
     return HostItemContextMenu(
       item: artist,
       child: SizedBox(
-      width: context.artistCardWidth,
-      child: Button.card(
-        onPressed: () {
-          context.navigateTo(ArtistRoute(artistId: artist.id));
-        },
-        child: Column(
-          children: [
-            Avatar(
-              initials: PrimitiveUtils.initialOf(artist.name),
-              provider: backgroundImage,
-              size: avatarSize,
-            ),
-            Gap(10 * scale),
-            // Takes the slack the badge row used to get from a Spacer: the name
-            // shrinks to fit a short cell instead of pushing the badge out of
-            // it.
-            Expanded(
-              child: AutoSizeText(
-                artist.name,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.bold,
+        width: context.artistCardWidth,
+        child: Button.card(
+          onPressed: () {
+            context.navigateTo(ArtistRoute(artistId: artist.id));
+          },
+          child: Column(
+            children: [
+              Avatar(
+                initials: PrimitiveUtils.initialOf(artist.name),
+                provider: backgroundImage,
+                size: avatarSize,
               ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (isBlackListed == true) ...[
-                  DestructiveBadge(
-                    child: Text(context.l10n.blacklisted.toUpperCase()),
-                  ),
-                  const Gap(5),
+              Gap(10 * scale),
+              // Takes the slack the badge row used to get from a Spacer: the name
+              // shrinks to fit a short cell instead of pushing the badge out of
+              // it.
+              Expanded(
+                child: AutoSizeText(
+                  artist.name,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.bold,
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (isBlackListed == true) ...[
+                    DestructiveBadge(
+                      child: Text(context.l10n.blacklisted.toUpperCase()),
+                    ),
+                    const Gap(5),
+                  ],
+                  SecondaryBadge(
+                    child: Text(context.l10n.artist.toUpperCase()),
+                  )
                 ],
-                SecondaryBadge(
-                  child: Text(context.l10n.artist.toUpperCase()),
-                )
-              ],
-            )
-          ],
+              )
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

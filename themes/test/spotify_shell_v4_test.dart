@@ -193,10 +193,9 @@ void main() {
       slots,
     ).where((node) => node['type'] == 'hostWidget').toList();
 
-    expect(
-      widgets.map((widget) => widget['id']).toSet(),
-      {'library.playlists'},
-    );
+    expect(widgets.map((widget) => widget['id']).toSet(), {
+      'library.playlists',
+    });
     for (final widget in widgets) {
       final allowedProps = v4HostWidgetProps[widget['id']]!;
       final props = (widget['props'] as Map).cast<String, dynamic>();

@@ -172,8 +172,8 @@ class PlaybuttonCard extends StatelessWidget {
                 // there. They are small descendants of CardImage's Button and
                 // only win their own regions; everywhere else the tap falls
                 // through to the card's navigation.
-                final hovered = states.contains(WidgetState.hovered) ||
-                    kIsMobile;
+                final hovered =
+                    states.contains(WidgetState.hovered) || kIsMobile;
                 return Positioned(
                   right: 8,
                   bottom: 8,
@@ -199,7 +199,10 @@ class PlaybuttonCard extends StatelessWidget {
                           duration: const Duration(milliseconds: 150),
                           animated: !kIsMobile,
                           child: IconButton.secondary(
-                            icon: switch ((showPlaySpinner, isActuallyPlaying)) {
+                            icon: switch ((
+                              showPlaySpinner,
+                              isActuallyPlaying
+                            )) {
                               (true, _) => const CircularProgressIndicator(
                                   size: 15,
                                 ),

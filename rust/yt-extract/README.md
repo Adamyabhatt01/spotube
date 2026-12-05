@@ -1,8 +1,9 @@
 # yt-extract
 
-Standalone Rust YouTube audio extractor. Goal: in-process, no Python/JVM/child
-process, anonymous, ad-free audio on Android + desktop (later: embedded into
-Spotube via a bridge; today: CLI).
+Standalone Rust YouTube extractor. Goal: in-process, no Python/JVM/child
+process, anonymous, ad-free audio + full adaptive video on Android, iOS and
+desktop. Shipped **embedded into Spotube** via flutter_rust_bridge
+(`YtExtractNativeEngine`); the CLI below is a thin wrapper and debug fallback.
 
 ## Usage
 
@@ -16,6 +17,25 @@ cargo build --release
 
 `manifest`/`search --json` print machine-readable JSON on stdout; every
 diagnostic goes to stderr, so the output pipes straight into `jq`.
+
+## Embedding in-process (Spotube)
+
+The crate builds as `cdylib` + `staticlib` in addition to a normal `rlib`.
+Spotube uses **flutter_rust_bridge 2.13** + Cargokit (`rust_builder/`,
+`flutter_rust_bridge.yaml`); `cargo` + `rustup` are required at build time.
+
+- `src/api.rs` is the FRB surface: `manifest_json(video_id, cache_dir)`,
+  `search_json(query, cache_dir)`, `engine_info()`. JSON shapes are exactly
+  the `manifest` / `search --json` contracts above; `probe=false` in-process
+  (no per-stream `fetchable` probes).
+- `InnerTube::with_cache_dir(Option<PathBuf>)` persists `session.json` under
+  `<cache_dir>/yt-extract`; mobile has no `$HOME`, so pass an app cache dir.
+- Generated glue: `src/frb_generated.rs` + `lib/services/youtube_engine/bridge/`
+  (regenerate with `flutter_rust_bridge_codegen generate`, codegen version
+  pinned to `=2.13.0`).
+- Kill switch: `YT_EXTRACT_NATIVE=0`; CLI fallback `YT_EXTRACT_BIN`.
+- `make rust-lib`; `make test-ci` needs no native lib, the native smoke test
+  needs `cargo build --release --lib`.
 
 ## The 2026-10 extraction recipe (what made it work)
 
@@ -56,7 +76,8 @@ and formats with the exact ad content role (`CONTENT_ROLE_ADS`) are dropped.
 ## Maintenance contract
 
 - Sessions persist to `$XDG_CACHE_HOME/yt-extract/session.json` (or
-  `~/.cache/yt-extract/`), written 0600 and atomically. The 12h TTL counts
+  `~/.cache/yt-extract/`, or `<cache_dir>/yt-extract/` when embedded), written
+  0600 and atomically. The 12h TTL counts
   from session *creation*, not last use. Runs after the first make zero
   watch-page requests, which is what keeps an IP off the 429/captcha path.
   Delete the file to force a fresh session.

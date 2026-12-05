@@ -17,11 +17,7 @@ void main() {
       final payload = staticThemePayload(
         CompiledTheme(
           byteCode: Uint8List(0),
-          payload: {
-            'specVersion': 4,
-            'light': {},
-            'dark': {},
-          },
+          payload: {'specVersion': 4, 'light': {}, 'dark': {}},
           warning: null,
           uiSpec: {
             'specVersion': 2,
@@ -61,20 +57,17 @@ void main() {
       );
 
       final theme = payload['theme'] as Map<String, dynamic>;
-      expect(
-        (theme['ui'] as Map<String, dynamic>)['slots'],
-        {'inline': {}},
-      );
+      expect((theme['ui'] as Map<String, dynamic>)['slots'], {'inline': {}});
     });
   });
 
   group('staticThemeBytes', () {
     test('the same payload is byte-identical in any map order', () {
       CompiledTheme withOrder(Map<String, dynamic> payload) => CompiledTheme(
-            byteCode: Uint8List(0),
-            payload: payload,
-            warning: null,
-          );
+        byteCode: Uint8List(0),
+        payload: payload,
+        warning: null,
+      );
 
       final forward = withOrder({
         'specVersion': 4,

@@ -949,6 +949,16 @@ class $PreferencesTableTable extends PreferencesTable
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(0));
+  static const VerificationMeta _syncOnStartupMeta =
+      const VerificationMeta('syncOnStartup');
+  @override
+  late final GeneratedColumn<bool> syncOnStartup = GeneratedColumn<bool>(
+      'sync_on_startup', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("sync_on_startup" IN (0, 1))'),
+      defaultValue: const Constant(false));
   @override
   late final GeneratedColumnWithTypeConverter<VpnMode, String> vpnMode =
       GeneratedColumn<String>('vpn_mode', aliasedName, false,
@@ -1043,6 +1053,7 @@ class $PreferencesTableTable extends PreferencesTable
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
+        syncOnStartup,
         vpnMode,
         vpnConnectionUuid,
         vpnAutoDisconnect,
@@ -1213,6 +1224,12 @@ class $PreferencesTableTable extends PreferencesTable
           lastUpdateCheckMs.isAcceptableOrUnknown(
               data['last_update_check_ms']!, _lastUpdateCheckMsMeta));
     }
+    if (data.containsKey('sync_on_startup')) {
+      context.handle(
+          _syncOnStartupMeta,
+          syncOnStartup.isAcceptableOrUnknown(
+              data['sync_on_startup']!, _syncOnStartupMeta));
+    }
     if (data.containsKey('vpn_connection_uuid')) {
       context.handle(
           _vpnConnectionUuidMeta,
@@ -1365,6 +1382,8 @@ class $PreferencesTableTable extends PreferencesTable
           .read(DriftSqlType.bool, data['${effectivePrefix}aside_open'])!,
       lastUpdateCheckMs: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}last_update_check_ms'])!,
+      syncOnStartup: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}sync_on_startup'])!,
       vpnMode: $PreferencesTableTable.$convertervpnMode.fromSql(attachedDatabase
           .typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}vpn_mode'])!),
@@ -1512,6 +1531,7 @@ class PreferencesTableData extends DataClass
   /// a theme that asks for an aside shows it immediately; a close persists.
   final bool asideOpen;
   final int lastUpdateCheckMs;
+  final bool syncOnStartup;
   final VpnMode vpnMode;
   final String? vpnConnectionUuid;
   final bool vpnAutoDisconnect;
@@ -1564,6 +1584,7 @@ class PreferencesTableData extends DataClass
       required this.sidebarCollapsed,
       required this.asideOpen,
       required this.lastUpdateCheckMs,
+      required this.syncOnStartup,
       required this.vpnMode,
       this.vpnConnectionUuid,
       required this.vpnAutoDisconnect,
@@ -1692,6 +1713,7 @@ class PreferencesTableData extends DataClass
     map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed);
     map['aside_open'] = Variable<bool>(asideOpen);
     map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs);
+    map['sync_on_startup'] = Variable<bool>(syncOnStartup);
     {
       map['vpn_mode'] = Variable<String>(
           $PreferencesTableTable.$convertervpnMode.toSql(vpnMode));
@@ -1762,6 +1784,7 @@ class PreferencesTableData extends DataClass
       sidebarCollapsed: Value(sidebarCollapsed),
       asideOpen: Value(asideOpen),
       lastUpdateCheckMs: Value(lastUpdateCheckMs),
+      syncOnStartup: Value(syncOnStartup),
       vpnMode: Value(vpnMode),
       vpnConnectionUuid: vpnConnectionUuid == null && nullToAbsent
           ? const Value.absent()
@@ -1844,6 +1867,7 @@ class PreferencesTableData extends DataClass
       sidebarCollapsed: serializer.fromJson<bool>(json['sidebarCollapsed']),
       asideOpen: serializer.fromJson<bool>(json['asideOpen']),
       lastUpdateCheckMs: serializer.fromJson<int>(json['lastUpdateCheckMs']),
+      syncOnStartup: serializer.fromJson<bool>(json['syncOnStartup']),
       vpnMode: $PreferencesTableTable.$convertervpnMode
           .fromJson(serializer.fromJson<String>(json['vpnMode'])),
       vpnConnectionUuid:
@@ -1920,6 +1944,7 @@ class PreferencesTableData extends DataClass
       'sidebarCollapsed': serializer.toJson<bool>(sidebarCollapsed),
       'asideOpen': serializer.toJson<bool>(asideOpen),
       'lastUpdateCheckMs': serializer.toJson<int>(lastUpdateCheckMs),
+      'syncOnStartup': serializer.toJson<bool>(syncOnStartup),
       'vpnMode': serializer.toJson<String>(
           $PreferencesTableTable.$convertervpnMode.toJson(vpnMode)),
       'vpnConnectionUuid': serializer.toJson<String?>(vpnConnectionUuid),
@@ -1976,6 +2001,7 @@ class PreferencesTableData extends DataClass
           bool? sidebarCollapsed,
           bool? asideOpen,
           int? lastUpdateCheckMs,
+          bool? syncOnStartup,
           VpnMode? vpnMode,
           Value<String?> vpnConnectionUuid = const Value.absent(),
           bool? vpnAutoDisconnect,
@@ -2035,6 +2061,7 @@ class PreferencesTableData extends DataClass
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
         asideOpen: asideOpen ?? this.asideOpen,
         lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
+        syncOnStartup: syncOnStartup ?? this.syncOnStartup,
         vpnMode: vpnMode ?? this.vpnMode,
         vpnConnectionUuid: vpnConnectionUuid.present
             ? vpnConnectionUuid.value
@@ -2166,6 +2193,9 @@ class PreferencesTableData extends DataClass
       lastUpdateCheckMs: data.lastUpdateCheckMs.present
           ? data.lastUpdateCheckMs.value
           : this.lastUpdateCheckMs,
+      syncOnStartup: data.syncOnStartup.present
+          ? data.syncOnStartup.value
+          : this.syncOnStartup,
       vpnMode: data.vpnMode.present ? data.vpnMode.value : this.vpnMode,
       vpnConnectionUuid: data.vpnConnectionUuid.present
           ? data.vpnConnectionUuid.value
@@ -2233,6 +2263,7 @@ class PreferencesTableData extends DataClass
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
+          ..write('syncOnStartup: $syncOnStartup, ')
           ..write('vpnMode: $vpnMode, ')
           ..write('vpnConnectionUuid: $vpnConnectionUuid, ')
           ..write('vpnAutoDisconnect: $vpnAutoDisconnect, ')
@@ -2290,6 +2321,7 @@ class PreferencesTableData extends DataClass
         sidebarCollapsed,
         asideOpen,
         lastUpdateCheckMs,
+        syncOnStartup,
         vpnMode,
         vpnConnectionUuid,
         vpnAutoDisconnect,
@@ -2346,6 +2378,7 @@ class PreferencesTableData extends DataClass
           other.sidebarCollapsed == this.sidebarCollapsed &&
           other.asideOpen == this.asideOpen &&
           other.lastUpdateCheckMs == this.lastUpdateCheckMs &&
+          other.syncOnStartup == this.syncOnStartup &&
           other.vpnMode == this.vpnMode &&
           other.vpnConnectionUuid == this.vpnConnectionUuid &&
           other.vpnAutoDisconnect == this.vpnAutoDisconnect &&
@@ -2400,6 +2433,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
   final Value<bool> sidebarCollapsed;
   final Value<bool> asideOpen;
   final Value<int> lastUpdateCheckMs;
+  final Value<bool> syncOnStartup;
   final Value<VpnMode> vpnMode;
   final Value<String?> vpnConnectionUuid;
   final Value<bool> vpnAutoDisconnect;
@@ -2452,6 +2486,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
+    this.syncOnStartup = const Value.absent(),
     this.vpnMode = const Value.absent(),
     this.vpnConnectionUuid = const Value.absent(),
     this.vpnAutoDisconnect = const Value.absent(),
@@ -2505,6 +2540,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
+    this.syncOnStartup = const Value.absent(),
     this.vpnMode = const Value.absent(),
     this.vpnConnectionUuid = const Value.absent(),
     this.vpnAutoDisconnect = const Value.absent(),
@@ -2558,6 +2594,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     Expression<bool>? sidebarCollapsed,
     Expression<bool>? asideOpen,
     Expression<int>? lastUpdateCheckMs,
+    Expression<bool>? syncOnStartup,
     Expression<String>? vpnMode,
     Expression<String>? vpnConnectionUuid,
     Expression<bool>? vpnAutoDisconnect,
@@ -2619,6 +2656,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       if (sidebarCollapsed != null) 'sidebar_collapsed': sidebarCollapsed,
       if (asideOpen != null) 'aside_open': asideOpen,
       if (lastUpdateCheckMs != null) 'last_update_check_ms': lastUpdateCheckMs,
+      if (syncOnStartup != null) 'sync_on_startup': syncOnStartup,
       if (vpnMode != null) 'vpn_mode': vpnMode,
       if (vpnConnectionUuid != null) 'vpn_connection_uuid': vpnConnectionUuid,
       if (vpnAutoDisconnect != null) 'vpn_auto_disconnect': vpnAutoDisconnect,
@@ -2674,6 +2712,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       Value<bool>? sidebarCollapsed,
       Value<bool>? asideOpen,
       Value<int>? lastUpdateCheckMs,
+      Value<bool>? syncOnStartup,
       Value<VpnMode>? vpnMode,
       Value<String?>? vpnConnectionUuid,
       Value<bool>? vpnAutoDisconnect,
@@ -2729,6 +2768,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
       asideOpen: asideOpen ?? this.asideOpen,
       lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
+      syncOnStartup: syncOnStartup ?? this.syncOnStartup,
       vpnMode: vpnMode ?? this.vpnMode,
       vpnConnectionUuid: vpnConnectionUuid ?? this.vpnConnectionUuid,
       vpnAutoDisconnect: vpnAutoDisconnect ?? this.vpnAutoDisconnect,
@@ -2910,6 +2950,9 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     if (lastUpdateCheckMs.present) {
       map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs.value);
     }
+    if (syncOnStartup.present) {
+      map['sync_on_startup'] = Variable<bool>(syncOnStartup.value);
+    }
     if (vpnMode.present) {
       map['vpn_mode'] = Variable<String>(
           $PreferencesTableTable.$convertervpnMode.toSql(vpnMode.value));
@@ -2980,6 +3023,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
+          ..write('syncOnStartup: $syncOnStartup, ')
           ..write('vpnMode: $vpnMode, ')
           ..write('vpnConnectionUuid: $vpnConnectionUuid, ')
           ..write('vpnAutoDisconnect: $vpnAutoDisconnect, ')
@@ -7453,6 +7497,2639 @@ class RadioFavoritesTableCompanion
   }
 }
 
+class $ListenEventTableTable extends ListenEventTable
+    with TableInfo<$ListenEventTableTable, ListenEventTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ListenEventTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+      'id', aliasedName, false,
+      hasAutoIncrement: true,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'));
+  static const VerificationMeta _eventIdMeta =
+      const VerificationMeta('eventId');
+  @override
+  late final GeneratedColumn<String> eventId = GeneratedColumn<String>(
+      'event_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'));
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+      'origin', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('live'));
+  static const VerificationMeta _backfilledMeta =
+      const VerificationMeta('backfilled');
+  @override
+  late final GeneratedColumn<bool> backfilled = GeneratedColumn<bool>(
+      'backfilled', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("backfilled" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _estimatedMeta =
+      const VerificationMeta('estimated');
+  @override
+  late final GeneratedColumn<bool> estimated = GeneratedColumn<bool>(
+      'estimated', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("estimated" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+      'kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('track'));
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.dateTime,
+      requiredDuringInsert: false,
+      defaultValue: currentDateAndTime);
+  static const VerificationMeta _listenStartedAtUtcMeta =
+      const VerificationMeta('listenStartedAtUtc');
+  @override
+  late final GeneratedColumn<DateTime> listenStartedAtUtc =
+      GeneratedColumn<DateTime>('listen_started_at_utc', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _listenEndedAtUtcMeta =
+      const VerificationMeta('listenEndedAtUtc');
+  @override
+  late final GeneratedColumn<DateTime> listenEndedAtUtc =
+      GeneratedColumn<DateTime>('listen_ended_at_utc', aliasedName, true,
+          type: DriftSqlType.dateTime, requiredDuringInsert: false);
+  static const VerificationMeta _trackIdMeta =
+      const VerificationMeta('trackId');
+  @override
+  late final GeneratedColumn<String> trackId = GeneratedColumn<String>(
+      'track_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _trackNameMeta =
+      const VerificationMeta('trackName');
+  @override
+  late final GeneratedColumn<String> trackName = GeneratedColumn<String>(
+      'track_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _trackProviderMeta =
+      const VerificationMeta('trackProvider');
+  @override
+  late final GeneratedColumn<String> trackProvider = GeneratedColumn<String>(
+      'track_provider', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _audioSourcePluginMeta =
+      const VerificationMeta('audioSourcePlugin');
+  @override
+  late final GeneratedColumn<String> audioSourcePlugin =
+      GeneratedColumn<String>('audio_source_plugin', aliasedName, true,
+          type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _isLocalMeta =
+      const VerificationMeta('isLocal');
+  @override
+  late final GeneratedColumn<bool> isLocal = GeneratedColumn<bool>(
+      'is_local', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("is_local" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _wasDownloadedMeta =
+      const VerificationMeta('wasDownloaded');
+  @override
+  late final GeneratedColumn<bool> wasDownloaded = GeneratedColumn<bool>(
+      'was_downloaded', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("was_downloaded" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _isRemoteDeviceMeta =
+      const VerificationMeta('isRemoteDevice');
+  @override
+  late final GeneratedColumn<bool> isRemoteDevice = GeneratedColumn<bool>(
+      'is_remote_device', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("is_remote_device" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _trackDurationMsMeta =
+      const VerificationMeta('trackDurationMs');
+  @override
+  late final GeneratedColumn<int> trackDurationMs = GeneratedColumn<int>(
+      'track_duration_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _listenedMsMeta =
+      const VerificationMeta('listenedMs');
+  @override
+  late final GeneratedColumn<int> listenedMs = GeneratedColumn<int>(
+      'listened_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _startPositionMsMeta =
+      const VerificationMeta('startPositionMs');
+  @override
+  late final GeneratedColumn<int> startPositionMs = GeneratedColumn<int>(
+      'start_position_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _endPositionMsMeta =
+      const VerificationMeta('endPositionMs');
+  @override
+  late final GeneratedColumn<int> endPositionMs = GeneratedColumn<int>(
+      'end_position_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _seekCountMeta =
+      const VerificationMeta('seekCount');
+  @override
+  late final GeneratedColumn<int> seekCount = GeneratedColumn<int>(
+      'seek_count', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _wasSeekedMeta =
+      const VerificationMeta('wasSeeked');
+  @override
+  late final GeneratedColumn<bool> wasSeeked = GeneratedColumn<bool>(
+      'was_seeked', aliasedName, true,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("was_seeked" IN (0, 1))'));
+  static const VerificationMeta _completionMeta =
+      const VerificationMeta('completion');
+  @override
+  late final GeneratedColumn<String> completion = GeneratedColumn<String>(
+      'completion', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _completionRatioMeta =
+      const VerificationMeta('completionRatio');
+  @override
+  late final GeneratedColumn<double> completionRatio = GeneratedColumn<double>(
+      'completion_ratio', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _countedStreamMeta =
+      const VerificationMeta('countedStream');
+  @override
+  late final GeneratedColumn<bool> countedStream = GeneratedColumn<bool>(
+      'counted_stream', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("counted_stream" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _spotify30StreamMeta =
+      const VerificationMeta('spotify30Stream');
+  @override
+  late final GeneratedColumn<bool> spotify30Stream = GeneratedColumn<bool>(
+      'spotify30_stream', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("spotify30_stream" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _streamThresholdMsMeta =
+      const VerificationMeta('streamThresholdMs');
+  @override
+  late final GeneratedColumn<int> streamThresholdMs = GeneratedColumn<int>(
+      'stream_threshold_ms', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _userInitiatedMeta =
+      const VerificationMeta('userInitiated');
+  @override
+  late final GeneratedColumn<bool> userInitiated = GeneratedColumn<bool>(
+      'user_initiated', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("user_initiated" IN (0, 1))'),
+      defaultValue: const Constant(false));
+  static const VerificationMeta _triggerMeta =
+      const VerificationMeta('trigger');
+  @override
+  late final GeneratedColumn<String> trigger = GeneratedColumn<String>(
+      'trigger', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _sourceKindMeta =
+      const VerificationMeta('sourceKind');
+  @override
+  late final GeneratedColumn<String> sourceKind = GeneratedColumn<String>(
+      'source_kind', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _collectionIdMeta =
+      const VerificationMeta('collectionId');
+  @override
+  late final GeneratedColumn<String> collectionId = GeneratedColumn<String>(
+      'collection_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _collectionNameMeta =
+      const VerificationMeta('collectionName');
+  @override
+  late final GeneratedColumn<String> collectionName = GeneratedColumn<String>(
+      'collection_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _collectionTypeMeta =
+      const VerificationMeta('collectionType');
+  @override
+  late final GeneratedColumn<String> collectionType = GeneratedColumn<String>(
+      'collection_type', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _queueIndexMeta =
+      const VerificationMeta('queueIndex');
+  @override
+  late final GeneratedColumn<int> queueIndex = GeneratedColumn<int>(
+      'queue_index', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _queueLengthMeta =
+      const VerificationMeta('queueLength');
+  @override
+  late final GeneratedColumn<int> queueLength = GeneratedColumn<int>(
+      'queue_length', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _repeatModeMeta =
+      const VerificationMeta('repeatMode');
+  @override
+  late final GeneratedColumn<String> repeatMode = GeneratedColumn<String>(
+      'repeat_mode', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _shuffleMeta =
+      const VerificationMeta('shuffle');
+  @override
+  late final GeneratedColumn<bool> shuffle = GeneratedColumn<bool>(
+      'shuffle', aliasedName, true,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("shuffle" IN (0, 1))'));
+  static const VerificationMeta _playbackSpeedMeta =
+      const VerificationMeta('playbackSpeed');
+  @override
+  late final GeneratedColumn<double> playbackSpeed = GeneratedColumn<double>(
+      'playback_speed', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _sessionIdMeta =
+      const VerificationMeta('sessionId');
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+      'session_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _deviceIdMeta =
+      const VerificationMeta('deviceId');
+  @override
+  late final GeneratedColumn<String> deviceId = GeneratedColumn<String>(
+      'device_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _platformMeta =
+      const VerificationMeta('platform');
+  @override
+  late final GeneratedColumn<String> platform = GeneratedColumn<String>(
+      'platform', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _appVersionMeta =
+      const VerificationMeta('appVersion');
+  @override
+  late final GeneratedColumn<String> appVersion = GeneratedColumn<String>(
+      'app_version', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _localTimestampMeta =
+      const VerificationMeta('localTimestamp');
+  @override
+  late final GeneratedColumn<String> localTimestamp = GeneratedColumn<String>(
+      'local_timestamp', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _tzNameMeta = const VerificationMeta('tzName');
+  @override
+  late final GeneratedColumn<String> tzName = GeneratedColumn<String>(
+      'tz_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _tzOffsetMinutesMeta =
+      const VerificationMeta('tzOffsetMinutes');
+  @override
+  late final GeneratedColumn<int> tzOffsetMinutes = GeneratedColumn<int>(
+      'tz_offset_minutes', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _localDateMeta =
+      const VerificationMeta('localDate');
+  @override
+  late final GeneratedColumn<String> localDate = GeneratedColumn<String>(
+      'local_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _localHourMeta =
+      const VerificationMeta('localHour');
+  @override
+  late final GeneratedColumn<int> localHour = GeneratedColumn<int>(
+      'local_hour', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _localWeekdayMeta =
+      const VerificationMeta('localWeekday');
+  @override
+  late final GeneratedColumn<int> localWeekday = GeneratedColumn<int>(
+      'local_weekday', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _isrcMeta = const VerificationMeta('isrc');
+  @override
+  late final GeneratedColumn<String> isrc = GeneratedColumn<String>(
+      'isrc', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _explicitMeta =
+      const VerificationMeta('explicit');
+  @override
+  late final GeneratedColumn<bool> explicit = GeneratedColumn<bool>(
+      'explicit', aliasedName, true,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints:
+          GeneratedColumn.constraintIsAlways('CHECK ("explicit" IN (0, 1))'));
+  static const VerificationMeta _albumIdMeta =
+      const VerificationMeta('albumId');
+  @override
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+      'album_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _albumNameMeta =
+      const VerificationMeta('albumName');
+  @override
+  late final GeneratedColumn<String> albumName = GeneratedColumn<String>(
+      'album_name', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _albumTypeMeta =
+      const VerificationMeta('albumType');
+  @override
+  late final GeneratedColumn<String> albumType = GeneratedColumn<String>(
+      'album_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('unknown'));
+  static const VerificationMeta _albumReleaseDateMeta =
+      const VerificationMeta('albumReleaseDate');
+  @override
+  late final GeneratedColumn<String> albumReleaseDate = GeneratedColumn<String>(
+      'album_release_date', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _artistIdsMeta =
+      const VerificationMeta('artistIds');
+  @override
+  late final GeneratedColumn<String> artistIds = GeneratedColumn<String>(
+      'artist_ids', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _artistNamesMeta =
+      const VerificationMeta('artistNames');
+  @override
+  late final GeneratedColumn<String> artistNames = GeneratedColumn<String>(
+      'artist_names', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _artistGenresMeta =
+      const VerificationMeta('artistGenres');
+  @override
+  late final GeneratedColumn<String> artistGenres = GeneratedColumn<String>(
+      'artist_genres', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, dynamic>, String>
+      snapshotJson = GeneratedColumn<String>(
+              'snapshot_json', aliasedName, false,
+              type: DriftSqlType.string, requiredDuringInsert: true)
+          .withConverter<Map<String, dynamic>>(
+              $ListenEventTableTable.$convertersnapshotJson);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        eventId,
+        origin,
+        backfilled,
+        estimated,
+        kind,
+        createdAt,
+        listenStartedAtUtc,
+        listenEndedAtUtc,
+        trackId,
+        trackName,
+        trackProvider,
+        audioSourcePlugin,
+        isLocal,
+        wasDownloaded,
+        isRemoteDevice,
+        trackDurationMs,
+        listenedMs,
+        startPositionMs,
+        endPositionMs,
+        seekCount,
+        wasSeeked,
+        completion,
+        completionRatio,
+        countedStream,
+        spotify30Stream,
+        streamThresholdMs,
+        userInitiated,
+        trigger,
+        sourceKind,
+        collectionId,
+        collectionName,
+        collectionType,
+        queueIndex,
+        queueLength,
+        repeatMode,
+        shuffle,
+        playbackSpeed,
+        sessionId,
+        deviceId,
+        platform,
+        appVersion,
+        localTimestamp,
+        tzName,
+        tzOffsetMinutes,
+        localDate,
+        localHour,
+        localWeekday,
+        isrc,
+        explicit,
+        albumId,
+        albumName,
+        albumType,
+        albumReleaseDate,
+        artistIds,
+        artistNames,
+        artistGenres,
+        snapshotJson
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'listen_event_table';
+  @override
+  VerificationContext validateIntegrity(
+      Insertable<ListenEventTableData> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('event_id')) {
+      context.handle(_eventIdMeta,
+          eventId.isAcceptableOrUnknown(data['event_id']!, _eventIdMeta));
+    } else if (isInserting) {
+      context.missing(_eventIdMeta);
+    }
+    if (data.containsKey('origin')) {
+      context.handle(_originMeta,
+          origin.isAcceptableOrUnknown(data['origin']!, _originMeta));
+    }
+    if (data.containsKey('backfilled')) {
+      context.handle(
+          _backfilledMeta,
+          backfilled.isAcceptableOrUnknown(
+              data['backfilled']!, _backfilledMeta));
+    }
+    if (data.containsKey('estimated')) {
+      context.handle(_estimatedMeta,
+          estimated.isAcceptableOrUnknown(data['estimated']!, _estimatedMeta));
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+          _kindMeta, kind.isAcceptableOrUnknown(data['kind']!, _kindMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    }
+    if (data.containsKey('listen_started_at_utc')) {
+      context.handle(
+          _listenStartedAtUtcMeta,
+          listenStartedAtUtc.isAcceptableOrUnknown(
+              data['listen_started_at_utc']!, _listenStartedAtUtcMeta));
+    }
+    if (data.containsKey('listen_ended_at_utc')) {
+      context.handle(
+          _listenEndedAtUtcMeta,
+          listenEndedAtUtc.isAcceptableOrUnknown(
+              data['listen_ended_at_utc']!, _listenEndedAtUtcMeta));
+    }
+    if (data.containsKey('track_id')) {
+      context.handle(_trackIdMeta,
+          trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta));
+    }
+    if (data.containsKey('track_name')) {
+      context.handle(_trackNameMeta,
+          trackName.isAcceptableOrUnknown(data['track_name']!, _trackNameMeta));
+    }
+    if (data.containsKey('track_provider')) {
+      context.handle(
+          _trackProviderMeta,
+          trackProvider.isAcceptableOrUnknown(
+              data['track_provider']!, _trackProviderMeta));
+    }
+    if (data.containsKey('audio_source_plugin')) {
+      context.handle(
+          _audioSourcePluginMeta,
+          audioSourcePlugin.isAcceptableOrUnknown(
+              data['audio_source_plugin']!, _audioSourcePluginMeta));
+    }
+    if (data.containsKey('is_local')) {
+      context.handle(_isLocalMeta,
+          isLocal.isAcceptableOrUnknown(data['is_local']!, _isLocalMeta));
+    }
+    if (data.containsKey('was_downloaded')) {
+      context.handle(
+          _wasDownloadedMeta,
+          wasDownloaded.isAcceptableOrUnknown(
+              data['was_downloaded']!, _wasDownloadedMeta));
+    }
+    if (data.containsKey('is_remote_device')) {
+      context.handle(
+          _isRemoteDeviceMeta,
+          isRemoteDevice.isAcceptableOrUnknown(
+              data['is_remote_device']!, _isRemoteDeviceMeta));
+    }
+    if (data.containsKey('track_duration_ms')) {
+      context.handle(
+          _trackDurationMsMeta,
+          trackDurationMs.isAcceptableOrUnknown(
+              data['track_duration_ms']!, _trackDurationMsMeta));
+    }
+    if (data.containsKey('listened_ms')) {
+      context.handle(
+          _listenedMsMeta,
+          listenedMs.isAcceptableOrUnknown(
+              data['listened_ms']!, _listenedMsMeta));
+    }
+    if (data.containsKey('start_position_ms')) {
+      context.handle(
+          _startPositionMsMeta,
+          startPositionMs.isAcceptableOrUnknown(
+              data['start_position_ms']!, _startPositionMsMeta));
+    }
+    if (data.containsKey('end_position_ms')) {
+      context.handle(
+          _endPositionMsMeta,
+          endPositionMs.isAcceptableOrUnknown(
+              data['end_position_ms']!, _endPositionMsMeta));
+    }
+    if (data.containsKey('seek_count')) {
+      context.handle(_seekCountMeta,
+          seekCount.isAcceptableOrUnknown(data['seek_count']!, _seekCountMeta));
+    }
+    if (data.containsKey('was_seeked')) {
+      context.handle(_wasSeekedMeta,
+          wasSeeked.isAcceptableOrUnknown(data['was_seeked']!, _wasSeekedMeta));
+    }
+    if (data.containsKey('completion')) {
+      context.handle(
+          _completionMeta,
+          completion.isAcceptableOrUnknown(
+              data['completion']!, _completionMeta));
+    }
+    if (data.containsKey('completion_ratio')) {
+      context.handle(
+          _completionRatioMeta,
+          completionRatio.isAcceptableOrUnknown(
+              data['completion_ratio']!, _completionRatioMeta));
+    }
+    if (data.containsKey('counted_stream')) {
+      context.handle(
+          _countedStreamMeta,
+          countedStream.isAcceptableOrUnknown(
+              data['counted_stream']!, _countedStreamMeta));
+    }
+    if (data.containsKey('spotify30_stream')) {
+      context.handle(
+          _spotify30StreamMeta,
+          spotify30Stream.isAcceptableOrUnknown(
+              data['spotify30_stream']!, _spotify30StreamMeta));
+    }
+    if (data.containsKey('stream_threshold_ms')) {
+      context.handle(
+          _streamThresholdMsMeta,
+          streamThresholdMs.isAcceptableOrUnknown(
+              data['stream_threshold_ms']!, _streamThresholdMsMeta));
+    }
+    if (data.containsKey('user_initiated')) {
+      context.handle(
+          _userInitiatedMeta,
+          userInitiated.isAcceptableOrUnknown(
+              data['user_initiated']!, _userInitiatedMeta));
+    }
+    if (data.containsKey('trigger')) {
+      context.handle(_triggerMeta,
+          trigger.isAcceptableOrUnknown(data['trigger']!, _triggerMeta));
+    }
+    if (data.containsKey('source_kind')) {
+      context.handle(
+          _sourceKindMeta,
+          sourceKind.isAcceptableOrUnknown(
+              data['source_kind']!, _sourceKindMeta));
+    }
+    if (data.containsKey('collection_id')) {
+      context.handle(
+          _collectionIdMeta,
+          collectionId.isAcceptableOrUnknown(
+              data['collection_id']!, _collectionIdMeta));
+    }
+    if (data.containsKey('collection_name')) {
+      context.handle(
+          _collectionNameMeta,
+          collectionName.isAcceptableOrUnknown(
+              data['collection_name']!, _collectionNameMeta));
+    }
+    if (data.containsKey('collection_type')) {
+      context.handle(
+          _collectionTypeMeta,
+          collectionType.isAcceptableOrUnknown(
+              data['collection_type']!, _collectionTypeMeta));
+    }
+    if (data.containsKey('queue_index')) {
+      context.handle(
+          _queueIndexMeta,
+          queueIndex.isAcceptableOrUnknown(
+              data['queue_index']!, _queueIndexMeta));
+    }
+    if (data.containsKey('queue_length')) {
+      context.handle(
+          _queueLengthMeta,
+          queueLength.isAcceptableOrUnknown(
+              data['queue_length']!, _queueLengthMeta));
+    }
+    if (data.containsKey('repeat_mode')) {
+      context.handle(
+          _repeatModeMeta,
+          repeatMode.isAcceptableOrUnknown(
+              data['repeat_mode']!, _repeatModeMeta));
+    }
+    if (data.containsKey('shuffle')) {
+      context.handle(_shuffleMeta,
+          shuffle.isAcceptableOrUnknown(data['shuffle']!, _shuffleMeta));
+    }
+    if (data.containsKey('playback_speed')) {
+      context.handle(
+          _playbackSpeedMeta,
+          playbackSpeed.isAcceptableOrUnknown(
+              data['playback_speed']!, _playbackSpeedMeta));
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(_sessionIdMeta,
+          sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta));
+    }
+    if (data.containsKey('device_id')) {
+      context.handle(_deviceIdMeta,
+          deviceId.isAcceptableOrUnknown(data['device_id']!, _deviceIdMeta));
+    }
+    if (data.containsKey('platform')) {
+      context.handle(_platformMeta,
+          platform.isAcceptableOrUnknown(data['platform']!, _platformMeta));
+    }
+    if (data.containsKey('app_version')) {
+      context.handle(
+          _appVersionMeta,
+          appVersion.isAcceptableOrUnknown(
+              data['app_version']!, _appVersionMeta));
+    }
+    if (data.containsKey('local_timestamp')) {
+      context.handle(
+          _localTimestampMeta,
+          localTimestamp.isAcceptableOrUnknown(
+              data['local_timestamp']!, _localTimestampMeta));
+    }
+    if (data.containsKey('tz_name')) {
+      context.handle(_tzNameMeta,
+          tzName.isAcceptableOrUnknown(data['tz_name']!, _tzNameMeta));
+    }
+    if (data.containsKey('tz_offset_minutes')) {
+      context.handle(
+          _tzOffsetMinutesMeta,
+          tzOffsetMinutes.isAcceptableOrUnknown(
+              data['tz_offset_minutes']!, _tzOffsetMinutesMeta));
+    }
+    if (data.containsKey('local_date')) {
+      context.handle(_localDateMeta,
+          localDate.isAcceptableOrUnknown(data['local_date']!, _localDateMeta));
+    }
+    if (data.containsKey('local_hour')) {
+      context.handle(_localHourMeta,
+          localHour.isAcceptableOrUnknown(data['local_hour']!, _localHourMeta));
+    }
+    if (data.containsKey('local_weekday')) {
+      context.handle(
+          _localWeekdayMeta,
+          localWeekday.isAcceptableOrUnknown(
+              data['local_weekday']!, _localWeekdayMeta));
+    }
+    if (data.containsKey('isrc')) {
+      context.handle(
+          _isrcMeta, isrc.isAcceptableOrUnknown(data['isrc']!, _isrcMeta));
+    }
+    if (data.containsKey('explicit')) {
+      context.handle(_explicitMeta,
+          explicit.isAcceptableOrUnknown(data['explicit']!, _explicitMeta));
+    }
+    if (data.containsKey('album_id')) {
+      context.handle(_albumIdMeta,
+          albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta));
+    }
+    if (data.containsKey('album_name')) {
+      context.handle(_albumNameMeta,
+          albumName.isAcceptableOrUnknown(data['album_name']!, _albumNameMeta));
+    }
+    if (data.containsKey('album_type')) {
+      context.handle(_albumTypeMeta,
+          albumType.isAcceptableOrUnknown(data['album_type']!, _albumTypeMeta));
+    }
+    if (data.containsKey('album_release_date')) {
+      context.handle(
+          _albumReleaseDateMeta,
+          albumReleaseDate.isAcceptableOrUnknown(
+              data['album_release_date']!, _albumReleaseDateMeta));
+    }
+    if (data.containsKey('artist_ids')) {
+      context.handle(_artistIdsMeta,
+          artistIds.isAcceptableOrUnknown(data['artist_ids']!, _artistIdsMeta));
+    }
+    if (data.containsKey('artist_names')) {
+      context.handle(
+          _artistNamesMeta,
+          artistNames.isAcceptableOrUnknown(
+              data['artist_names']!, _artistNamesMeta));
+    }
+    if (data.containsKey('artist_genres')) {
+      context.handle(
+          _artistGenresMeta,
+          artistGenres.isAcceptableOrUnknown(
+              data['artist_genres']!, _artistGenresMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ListenEventTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ListenEventTableData(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      eventId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}event_id'])!,
+      origin: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}origin'])!,
+      backfilled: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}backfilled'])!,
+      estimated: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}estimated'])!,
+      kind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}kind'])!,
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+      listenStartedAtUtc: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime,
+          data['${effectivePrefix}listen_started_at_utc']),
+      listenEndedAtUtc: attachedDatabase.typeMapping.read(
+          DriftSqlType.dateTime, data['${effectivePrefix}listen_ended_at_utc']),
+      trackId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}track_id']),
+      trackName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}track_name']),
+      trackProvider: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}track_provider']),
+      audioSourcePlugin: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}audio_source_plugin']),
+      isLocal: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_local'])!,
+      wasDownloaded: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}was_downloaded'])!,
+      isRemoteDevice: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}is_remote_device'])!,
+      trackDurationMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}track_duration_ms']),
+      listenedMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}listened_ms']),
+      startPositionMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}start_position_ms']),
+      endPositionMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}end_position_ms']),
+      seekCount: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}seek_count']),
+      wasSeeked: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}was_seeked']),
+      completion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}completion'])!,
+      completionRatio: attachedDatabase.typeMapping.read(
+          DriftSqlType.double, data['${effectivePrefix}completion_ratio']),
+      countedStream: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}counted_stream'])!,
+      spotify30Stream: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}spotify30_stream'])!,
+      streamThresholdMs: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}stream_threshold_ms']),
+      userInitiated: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}user_initiated'])!,
+      trigger: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}trigger'])!,
+      sourceKind: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}source_kind'])!,
+      collectionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}collection_id']),
+      collectionName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}collection_name']),
+      collectionType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}collection_type']),
+      queueIndex: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}queue_index']),
+      queueLength: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}queue_length']),
+      repeatMode: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}repeat_mode'])!,
+      shuffle: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}shuffle']),
+      playbackSpeed: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}playback_speed']),
+      sessionId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}session_id']),
+      deviceId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}device_id']),
+      platform: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}platform']),
+      appVersion: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}app_version']),
+      localTimestamp: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}local_timestamp']),
+      tzName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}tz_name']),
+      tzOffsetMinutes: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}tz_offset_minutes']),
+      localDate: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}local_date']),
+      localHour: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}local_hour']),
+      localWeekday: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}local_weekday']),
+      isrc: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}isrc']),
+      explicit: attachedDatabase.typeMapping
+          .read(DriftSqlType.bool, data['${effectivePrefix}explicit']),
+      albumId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}album_id']),
+      albumName: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}album_name']),
+      albumType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}album_type'])!,
+      albumReleaseDate: attachedDatabase.typeMapping.read(
+          DriftSqlType.string, data['${effectivePrefix}album_release_date']),
+      artistIds: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}artist_ids']),
+      artistNames: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}artist_names']),
+      artistGenres: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}artist_genres']),
+      snapshotJson: $ListenEventTableTable.$convertersnapshotJson.fromSql(
+          attachedDatabase.typeMapping.read(
+              DriftSqlType.string, data['${effectivePrefix}snapshot_json'])!),
+    );
+  }
+
+  @override
+  $ListenEventTableTable createAlias(String alias) {
+    return $ListenEventTableTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Map<String, dynamic>, String> $convertersnapshotJson =
+      const MapTypeConverter<String, dynamic>();
+}
+
+class ListenEventTableData extends DataClass
+    implements Insertable<ListenEventTableData> {
+  final int id;
+
+  /// Client-generated unique id for the event.
+  final String eventId;
+
+  /// `live` | `legacy` | `backfilled`.
+  final String origin;
+
+  /// True for rows synthesized by the v35 -> v36 backfill migration.
+  final bool backfilled;
+
+  /// True when listened time / completion are estimated, not measured.
+  final bool estimated;
+
+  /// What kind of listening this row is. `track` (music) or `radio`.
+  final String kind;
+
+  /// Wall-clock finalize time, UTC (drift stores unix seconds).
+  final DateTime createdAt;
+  final DateTime? listenStartedAtUtc;
+  final DateTime? listenEndedAtUtc;
+  final String? trackId;
+  final String? trackName;
+  final String? trackProvider;
+
+  /// Which audio-source plugin streamed it; null if local / unknown.
+  final String? audioSourcePlugin;
+  final bool isLocal;
+  final bool wasDownloaded;
+  final bool isRemoteDevice;
+  final int? trackDurationMs;
+
+  /// Actual measured listening time in milliseconds (playing intervals only,
+  /// pauses/seeks-forward excluded per policy). NULL when not measured.
+  final int? listenedMs;
+  final int? startPositionMs;
+  final int? endPositionMs;
+  final int? seekCount;
+  final bool? wasSeeked;
+
+  /// `completed` | `ended` | `skippedEarly` | `skippedAfterThreshold` |
+  /// `appKilled` | `error` | `unknown`.
+  final String completion;
+  final double? completionRatio;
+
+  /// Whether this counts as a "stream" under the active policy.
+  final bool countedStream;
+
+  /// Whether it counts under Spotify's 30-second stream rule.
+  final bool spotify30Stream;
+
+  /// Current app policy is `min(duration/2, 240s)`; stored per event.
+  final int? streamThresholdMs;
+  final bool userInitiated;
+
+  /// `tap` | `autoplay` | `next` | `previous` | `repeat` | `endless` |
+  /// `radio` | `connect` | `resume` | `unknown`.
+  final String trigger;
+
+  /// `playlist` | `album` | `artist` | `radio` | `search` | `queue` |
+  /// `local` | `download` | `unknown`.
+  final String sourceKind;
+  final String? collectionId;
+  final String? collectionName;
+  final String? collectionType;
+  final int? queueIndex;
+  final int? queueLength;
+
+  /// `none` | `one` | `all` | `unknown`.
+  final String repeatMode;
+  final bool? shuffle;
+  final double? playbackSpeed;
+  final String? sessionId;
+  final String? deviceId;
+  final String? platform;
+  final String? appVersion;
+
+  /// ISO-8601 local timestamp (with offset) at listen start.
+  final String? localTimestamp;
+  final String? tzName;
+  final int? tzOffsetMinutes;
+
+  /// `YYYY-MM-DD` in the listen timezone.
+  final String? localDate;
+  final int? localHour;
+  final int? localWeekday;
+  final String? isrc;
+  final bool? explicit;
+
+  /// Track album id / name snapshot (from `SpotubeSimpleAlbumObject`).
+  final String? albumId;
+  final String? albumName;
+
+  /// `album` | `single` | `compilation` | `unknown`.
+  final String albumType;
+
+  /// `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or null; provider-dependent.
+  final String? albumReleaseDate;
+
+  /// JSON array of provider artist ids snapshot (namespace not normalized).
+  final String? artistIds;
+
+  /// JSON array of artist names snapshot.
+  final String? artistNames;
+
+  /// JSON array of artist genres if the provider supplied any; else null.
+  final String? artistGenres;
+
+  /// Full immutable `SpotubeTrackObject` / `RadioStation` JSON snapshot.
+  final Map<String, dynamic> snapshotJson;
+  const ListenEventTableData(
+      {required this.id,
+      required this.eventId,
+      required this.origin,
+      required this.backfilled,
+      required this.estimated,
+      required this.kind,
+      required this.createdAt,
+      this.listenStartedAtUtc,
+      this.listenEndedAtUtc,
+      this.trackId,
+      this.trackName,
+      this.trackProvider,
+      this.audioSourcePlugin,
+      required this.isLocal,
+      required this.wasDownloaded,
+      required this.isRemoteDevice,
+      this.trackDurationMs,
+      this.listenedMs,
+      this.startPositionMs,
+      this.endPositionMs,
+      this.seekCount,
+      this.wasSeeked,
+      required this.completion,
+      this.completionRatio,
+      required this.countedStream,
+      required this.spotify30Stream,
+      this.streamThresholdMs,
+      required this.userInitiated,
+      required this.trigger,
+      required this.sourceKind,
+      this.collectionId,
+      this.collectionName,
+      this.collectionType,
+      this.queueIndex,
+      this.queueLength,
+      required this.repeatMode,
+      this.shuffle,
+      this.playbackSpeed,
+      this.sessionId,
+      this.deviceId,
+      this.platform,
+      this.appVersion,
+      this.localTimestamp,
+      this.tzName,
+      this.tzOffsetMinutes,
+      this.localDate,
+      this.localHour,
+      this.localWeekday,
+      this.isrc,
+      this.explicit,
+      this.albumId,
+      this.albumName,
+      required this.albumType,
+      this.albumReleaseDate,
+      this.artistIds,
+      this.artistNames,
+      this.artistGenres,
+      required this.snapshotJson});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['event_id'] = Variable<String>(eventId);
+    map['origin'] = Variable<String>(origin);
+    map['backfilled'] = Variable<bool>(backfilled);
+    map['estimated'] = Variable<bool>(estimated);
+    map['kind'] = Variable<String>(kind);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || listenStartedAtUtc != null) {
+      map['listen_started_at_utc'] = Variable<DateTime>(listenStartedAtUtc);
+    }
+    if (!nullToAbsent || listenEndedAtUtc != null) {
+      map['listen_ended_at_utc'] = Variable<DateTime>(listenEndedAtUtc);
+    }
+    if (!nullToAbsent || trackId != null) {
+      map['track_id'] = Variable<String>(trackId);
+    }
+    if (!nullToAbsent || trackName != null) {
+      map['track_name'] = Variable<String>(trackName);
+    }
+    if (!nullToAbsent || trackProvider != null) {
+      map['track_provider'] = Variable<String>(trackProvider);
+    }
+    if (!nullToAbsent || audioSourcePlugin != null) {
+      map['audio_source_plugin'] = Variable<String>(audioSourcePlugin);
+    }
+    map['is_local'] = Variable<bool>(isLocal);
+    map['was_downloaded'] = Variable<bool>(wasDownloaded);
+    map['is_remote_device'] = Variable<bool>(isRemoteDevice);
+    if (!nullToAbsent || trackDurationMs != null) {
+      map['track_duration_ms'] = Variable<int>(trackDurationMs);
+    }
+    if (!nullToAbsent || listenedMs != null) {
+      map['listened_ms'] = Variable<int>(listenedMs);
+    }
+    if (!nullToAbsent || startPositionMs != null) {
+      map['start_position_ms'] = Variable<int>(startPositionMs);
+    }
+    if (!nullToAbsent || endPositionMs != null) {
+      map['end_position_ms'] = Variable<int>(endPositionMs);
+    }
+    if (!nullToAbsent || seekCount != null) {
+      map['seek_count'] = Variable<int>(seekCount);
+    }
+    if (!nullToAbsent || wasSeeked != null) {
+      map['was_seeked'] = Variable<bool>(wasSeeked);
+    }
+    map['completion'] = Variable<String>(completion);
+    if (!nullToAbsent || completionRatio != null) {
+      map['completion_ratio'] = Variable<double>(completionRatio);
+    }
+    map['counted_stream'] = Variable<bool>(countedStream);
+    map['spotify30_stream'] = Variable<bool>(spotify30Stream);
+    if (!nullToAbsent || streamThresholdMs != null) {
+      map['stream_threshold_ms'] = Variable<int>(streamThresholdMs);
+    }
+    map['user_initiated'] = Variable<bool>(userInitiated);
+    map['trigger'] = Variable<String>(trigger);
+    map['source_kind'] = Variable<String>(sourceKind);
+    if (!nullToAbsent || collectionId != null) {
+      map['collection_id'] = Variable<String>(collectionId);
+    }
+    if (!nullToAbsent || collectionName != null) {
+      map['collection_name'] = Variable<String>(collectionName);
+    }
+    if (!nullToAbsent || collectionType != null) {
+      map['collection_type'] = Variable<String>(collectionType);
+    }
+    if (!nullToAbsent || queueIndex != null) {
+      map['queue_index'] = Variable<int>(queueIndex);
+    }
+    if (!nullToAbsent || queueLength != null) {
+      map['queue_length'] = Variable<int>(queueLength);
+    }
+    map['repeat_mode'] = Variable<String>(repeatMode);
+    if (!nullToAbsent || shuffle != null) {
+      map['shuffle'] = Variable<bool>(shuffle);
+    }
+    if (!nullToAbsent || playbackSpeed != null) {
+      map['playback_speed'] = Variable<double>(playbackSpeed);
+    }
+    if (!nullToAbsent || sessionId != null) {
+      map['session_id'] = Variable<String>(sessionId);
+    }
+    if (!nullToAbsent || deviceId != null) {
+      map['device_id'] = Variable<String>(deviceId);
+    }
+    if (!nullToAbsent || platform != null) {
+      map['platform'] = Variable<String>(platform);
+    }
+    if (!nullToAbsent || appVersion != null) {
+      map['app_version'] = Variable<String>(appVersion);
+    }
+    if (!nullToAbsent || localTimestamp != null) {
+      map['local_timestamp'] = Variable<String>(localTimestamp);
+    }
+    if (!nullToAbsent || tzName != null) {
+      map['tz_name'] = Variable<String>(tzName);
+    }
+    if (!nullToAbsent || tzOffsetMinutes != null) {
+      map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes);
+    }
+    if (!nullToAbsent || localDate != null) {
+      map['local_date'] = Variable<String>(localDate);
+    }
+    if (!nullToAbsent || localHour != null) {
+      map['local_hour'] = Variable<int>(localHour);
+    }
+    if (!nullToAbsent || localWeekday != null) {
+      map['local_weekday'] = Variable<int>(localWeekday);
+    }
+    if (!nullToAbsent || isrc != null) {
+      map['isrc'] = Variable<String>(isrc);
+    }
+    if (!nullToAbsent || explicit != null) {
+      map['explicit'] = Variable<bool>(explicit);
+    }
+    if (!nullToAbsent || albumId != null) {
+      map['album_id'] = Variable<String>(albumId);
+    }
+    if (!nullToAbsent || albumName != null) {
+      map['album_name'] = Variable<String>(albumName);
+    }
+    map['album_type'] = Variable<String>(albumType);
+    if (!nullToAbsent || albumReleaseDate != null) {
+      map['album_release_date'] = Variable<String>(albumReleaseDate);
+    }
+    if (!nullToAbsent || artistIds != null) {
+      map['artist_ids'] = Variable<String>(artistIds);
+    }
+    if (!nullToAbsent || artistNames != null) {
+      map['artist_names'] = Variable<String>(artistNames);
+    }
+    if (!nullToAbsent || artistGenres != null) {
+      map['artist_genres'] = Variable<String>(artistGenres);
+    }
+    {
+      map['snapshot_json'] = Variable<String>(
+          $ListenEventTableTable.$convertersnapshotJson.toSql(snapshotJson));
+    }
+    return map;
+  }
+
+  ListenEventTableCompanion toCompanion(bool nullToAbsent) {
+    return ListenEventTableCompanion(
+      id: Value(id),
+      eventId: Value(eventId),
+      origin: Value(origin),
+      backfilled: Value(backfilled),
+      estimated: Value(estimated),
+      kind: Value(kind),
+      createdAt: Value(createdAt),
+      listenStartedAtUtc: listenStartedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listenStartedAtUtc),
+      listenEndedAtUtc: listenEndedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listenEndedAtUtc),
+      trackId: trackId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackId),
+      trackName: trackName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackName),
+      trackProvider: trackProvider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackProvider),
+      audioSourcePlugin: audioSourcePlugin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioSourcePlugin),
+      isLocal: Value(isLocal),
+      wasDownloaded: Value(wasDownloaded),
+      isRemoteDevice: Value(isRemoteDevice),
+      trackDurationMs: trackDurationMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackDurationMs),
+      listenedMs: listenedMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listenedMs),
+      startPositionMs: startPositionMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startPositionMs),
+      endPositionMs: endPositionMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endPositionMs),
+      seekCount: seekCount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(seekCount),
+      wasSeeked: wasSeeked == null && nullToAbsent
+          ? const Value.absent()
+          : Value(wasSeeked),
+      completion: Value(completion),
+      completionRatio: completionRatio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(completionRatio),
+      countedStream: Value(countedStream),
+      spotify30Stream: Value(spotify30Stream),
+      streamThresholdMs: streamThresholdMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(streamThresholdMs),
+      userInitiated: Value(userInitiated),
+      trigger: Value(trigger),
+      sourceKind: Value(sourceKind),
+      collectionId: collectionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectionId),
+      collectionName: collectionName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectionName),
+      collectionType: collectionType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(collectionType),
+      queueIndex: queueIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(queueIndex),
+      queueLength: queueLength == null && nullToAbsent
+          ? const Value.absent()
+          : Value(queueLength),
+      repeatMode: Value(repeatMode),
+      shuffle: shuffle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(shuffle),
+      playbackSpeed: playbackSpeed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(playbackSpeed),
+      sessionId: sessionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionId),
+      deviceId: deviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deviceId),
+      platform: platform == null && nullToAbsent
+          ? const Value.absent()
+          : Value(platform),
+      appVersion: appVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(appVersion),
+      localTimestamp: localTimestamp == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localTimestamp),
+      tzName:
+          tzName == null && nullToAbsent ? const Value.absent() : Value(tzName),
+      tzOffsetMinutes: tzOffsetMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tzOffsetMinutes),
+      localDate: localDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localDate),
+      localHour: localHour == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localHour),
+      localWeekday: localWeekday == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localWeekday),
+      isrc: isrc == null && nullToAbsent ? const Value.absent() : Value(isrc),
+      explicit: explicit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(explicit),
+      albumId: albumId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albumId),
+      albumName: albumName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albumName),
+      albumType: Value(albumType),
+      albumReleaseDate: albumReleaseDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albumReleaseDate),
+      artistIds: artistIds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artistIds),
+      artistNames: artistNames == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artistNames),
+      artistGenres: artistGenres == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artistGenres),
+      snapshotJson: Value(snapshotJson),
+    );
+  }
+
+  factory ListenEventTableData.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ListenEventTableData(
+      id: serializer.fromJson<int>(json['id']),
+      eventId: serializer.fromJson<String>(json['eventId']),
+      origin: serializer.fromJson<String>(json['origin']),
+      backfilled: serializer.fromJson<bool>(json['backfilled']),
+      estimated: serializer.fromJson<bool>(json['estimated']),
+      kind: serializer.fromJson<String>(json['kind']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      listenStartedAtUtc:
+          serializer.fromJson<DateTime?>(json['listenStartedAtUtc']),
+      listenEndedAtUtc:
+          serializer.fromJson<DateTime?>(json['listenEndedAtUtc']),
+      trackId: serializer.fromJson<String?>(json['trackId']),
+      trackName: serializer.fromJson<String?>(json['trackName']),
+      trackProvider: serializer.fromJson<String?>(json['trackProvider']),
+      audioSourcePlugin:
+          serializer.fromJson<String?>(json['audioSourcePlugin']),
+      isLocal: serializer.fromJson<bool>(json['isLocal']),
+      wasDownloaded: serializer.fromJson<bool>(json['wasDownloaded']),
+      isRemoteDevice: serializer.fromJson<bool>(json['isRemoteDevice']),
+      trackDurationMs: serializer.fromJson<int?>(json['trackDurationMs']),
+      listenedMs: serializer.fromJson<int?>(json['listenedMs']),
+      startPositionMs: serializer.fromJson<int?>(json['startPositionMs']),
+      endPositionMs: serializer.fromJson<int?>(json['endPositionMs']),
+      seekCount: serializer.fromJson<int?>(json['seekCount']),
+      wasSeeked: serializer.fromJson<bool?>(json['wasSeeked']),
+      completion: serializer.fromJson<String>(json['completion']),
+      completionRatio: serializer.fromJson<double?>(json['completionRatio']),
+      countedStream: serializer.fromJson<bool>(json['countedStream']),
+      spotify30Stream: serializer.fromJson<bool>(json['spotify30Stream']),
+      streamThresholdMs: serializer.fromJson<int?>(json['streamThresholdMs']),
+      userInitiated: serializer.fromJson<bool>(json['userInitiated']),
+      trigger: serializer.fromJson<String>(json['trigger']),
+      sourceKind: serializer.fromJson<String>(json['sourceKind']),
+      collectionId: serializer.fromJson<String?>(json['collectionId']),
+      collectionName: serializer.fromJson<String?>(json['collectionName']),
+      collectionType: serializer.fromJson<String?>(json['collectionType']),
+      queueIndex: serializer.fromJson<int?>(json['queueIndex']),
+      queueLength: serializer.fromJson<int?>(json['queueLength']),
+      repeatMode: serializer.fromJson<String>(json['repeatMode']),
+      shuffle: serializer.fromJson<bool?>(json['shuffle']),
+      playbackSpeed: serializer.fromJson<double?>(json['playbackSpeed']),
+      sessionId: serializer.fromJson<String?>(json['sessionId']),
+      deviceId: serializer.fromJson<String?>(json['deviceId']),
+      platform: serializer.fromJson<String?>(json['platform']),
+      appVersion: serializer.fromJson<String?>(json['appVersion']),
+      localTimestamp: serializer.fromJson<String?>(json['localTimestamp']),
+      tzName: serializer.fromJson<String?>(json['tzName']),
+      tzOffsetMinutes: serializer.fromJson<int?>(json['tzOffsetMinutes']),
+      localDate: serializer.fromJson<String?>(json['localDate']),
+      localHour: serializer.fromJson<int?>(json['localHour']),
+      localWeekday: serializer.fromJson<int?>(json['localWeekday']),
+      isrc: serializer.fromJson<String?>(json['isrc']),
+      explicit: serializer.fromJson<bool?>(json['explicit']),
+      albumId: serializer.fromJson<String?>(json['albumId']),
+      albumName: serializer.fromJson<String?>(json['albumName']),
+      albumType: serializer.fromJson<String>(json['albumType']),
+      albumReleaseDate: serializer.fromJson<String?>(json['albumReleaseDate']),
+      artistIds: serializer.fromJson<String?>(json['artistIds']),
+      artistNames: serializer.fromJson<String?>(json['artistNames']),
+      artistGenres: serializer.fromJson<String?>(json['artistGenres']),
+      snapshotJson:
+          serializer.fromJson<Map<String, dynamic>>(json['snapshotJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'eventId': serializer.toJson<String>(eventId),
+      'origin': serializer.toJson<String>(origin),
+      'backfilled': serializer.toJson<bool>(backfilled),
+      'estimated': serializer.toJson<bool>(estimated),
+      'kind': serializer.toJson<String>(kind),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'listenStartedAtUtc': serializer.toJson<DateTime?>(listenStartedAtUtc),
+      'listenEndedAtUtc': serializer.toJson<DateTime?>(listenEndedAtUtc),
+      'trackId': serializer.toJson<String?>(trackId),
+      'trackName': serializer.toJson<String?>(trackName),
+      'trackProvider': serializer.toJson<String?>(trackProvider),
+      'audioSourcePlugin': serializer.toJson<String?>(audioSourcePlugin),
+      'isLocal': serializer.toJson<bool>(isLocal),
+      'wasDownloaded': serializer.toJson<bool>(wasDownloaded),
+      'isRemoteDevice': serializer.toJson<bool>(isRemoteDevice),
+      'trackDurationMs': serializer.toJson<int?>(trackDurationMs),
+      'listenedMs': serializer.toJson<int?>(listenedMs),
+      'startPositionMs': serializer.toJson<int?>(startPositionMs),
+      'endPositionMs': serializer.toJson<int?>(endPositionMs),
+      'seekCount': serializer.toJson<int?>(seekCount),
+      'wasSeeked': serializer.toJson<bool?>(wasSeeked),
+      'completion': serializer.toJson<String>(completion),
+      'completionRatio': serializer.toJson<double?>(completionRatio),
+      'countedStream': serializer.toJson<bool>(countedStream),
+      'spotify30Stream': serializer.toJson<bool>(spotify30Stream),
+      'streamThresholdMs': serializer.toJson<int?>(streamThresholdMs),
+      'userInitiated': serializer.toJson<bool>(userInitiated),
+      'trigger': serializer.toJson<String>(trigger),
+      'sourceKind': serializer.toJson<String>(sourceKind),
+      'collectionId': serializer.toJson<String?>(collectionId),
+      'collectionName': serializer.toJson<String?>(collectionName),
+      'collectionType': serializer.toJson<String?>(collectionType),
+      'queueIndex': serializer.toJson<int?>(queueIndex),
+      'queueLength': serializer.toJson<int?>(queueLength),
+      'repeatMode': serializer.toJson<String>(repeatMode),
+      'shuffle': serializer.toJson<bool?>(shuffle),
+      'playbackSpeed': serializer.toJson<double?>(playbackSpeed),
+      'sessionId': serializer.toJson<String?>(sessionId),
+      'deviceId': serializer.toJson<String?>(deviceId),
+      'platform': serializer.toJson<String?>(platform),
+      'appVersion': serializer.toJson<String?>(appVersion),
+      'localTimestamp': serializer.toJson<String?>(localTimestamp),
+      'tzName': serializer.toJson<String?>(tzName),
+      'tzOffsetMinutes': serializer.toJson<int?>(tzOffsetMinutes),
+      'localDate': serializer.toJson<String?>(localDate),
+      'localHour': serializer.toJson<int?>(localHour),
+      'localWeekday': serializer.toJson<int?>(localWeekday),
+      'isrc': serializer.toJson<String?>(isrc),
+      'explicit': serializer.toJson<bool?>(explicit),
+      'albumId': serializer.toJson<String?>(albumId),
+      'albumName': serializer.toJson<String?>(albumName),
+      'albumType': serializer.toJson<String>(albumType),
+      'albumReleaseDate': serializer.toJson<String?>(albumReleaseDate),
+      'artistIds': serializer.toJson<String?>(artistIds),
+      'artistNames': serializer.toJson<String?>(artistNames),
+      'artistGenres': serializer.toJson<String?>(artistGenres),
+      'snapshotJson': serializer.toJson<Map<String, dynamic>>(snapshotJson),
+    };
+  }
+
+  ListenEventTableData copyWith(
+          {int? id,
+          String? eventId,
+          String? origin,
+          bool? backfilled,
+          bool? estimated,
+          String? kind,
+          DateTime? createdAt,
+          Value<DateTime?> listenStartedAtUtc = const Value.absent(),
+          Value<DateTime?> listenEndedAtUtc = const Value.absent(),
+          Value<String?> trackId = const Value.absent(),
+          Value<String?> trackName = const Value.absent(),
+          Value<String?> trackProvider = const Value.absent(),
+          Value<String?> audioSourcePlugin = const Value.absent(),
+          bool? isLocal,
+          bool? wasDownloaded,
+          bool? isRemoteDevice,
+          Value<int?> trackDurationMs = const Value.absent(),
+          Value<int?> listenedMs = const Value.absent(),
+          Value<int?> startPositionMs = const Value.absent(),
+          Value<int?> endPositionMs = const Value.absent(),
+          Value<int?> seekCount = const Value.absent(),
+          Value<bool?> wasSeeked = const Value.absent(),
+          String? completion,
+          Value<double?> completionRatio = const Value.absent(),
+          bool? countedStream,
+          bool? spotify30Stream,
+          Value<int?> streamThresholdMs = const Value.absent(),
+          bool? userInitiated,
+          String? trigger,
+          String? sourceKind,
+          Value<String?> collectionId = const Value.absent(),
+          Value<String?> collectionName = const Value.absent(),
+          Value<String?> collectionType = const Value.absent(),
+          Value<int?> queueIndex = const Value.absent(),
+          Value<int?> queueLength = const Value.absent(),
+          String? repeatMode,
+          Value<bool?> shuffle = const Value.absent(),
+          Value<double?> playbackSpeed = const Value.absent(),
+          Value<String?> sessionId = const Value.absent(),
+          Value<String?> deviceId = const Value.absent(),
+          Value<String?> platform = const Value.absent(),
+          Value<String?> appVersion = const Value.absent(),
+          Value<String?> localTimestamp = const Value.absent(),
+          Value<String?> tzName = const Value.absent(),
+          Value<int?> tzOffsetMinutes = const Value.absent(),
+          Value<String?> localDate = const Value.absent(),
+          Value<int?> localHour = const Value.absent(),
+          Value<int?> localWeekday = const Value.absent(),
+          Value<String?> isrc = const Value.absent(),
+          Value<bool?> explicit = const Value.absent(),
+          Value<String?> albumId = const Value.absent(),
+          Value<String?> albumName = const Value.absent(),
+          String? albumType,
+          Value<String?> albumReleaseDate = const Value.absent(),
+          Value<String?> artistIds = const Value.absent(),
+          Value<String?> artistNames = const Value.absent(),
+          Value<String?> artistGenres = const Value.absent(),
+          Map<String, dynamic>? snapshotJson}) =>
+      ListenEventTableData(
+        id: id ?? this.id,
+        eventId: eventId ?? this.eventId,
+        origin: origin ?? this.origin,
+        backfilled: backfilled ?? this.backfilled,
+        estimated: estimated ?? this.estimated,
+        kind: kind ?? this.kind,
+        createdAt: createdAt ?? this.createdAt,
+        listenStartedAtUtc: listenStartedAtUtc.present
+            ? listenStartedAtUtc.value
+            : this.listenStartedAtUtc,
+        listenEndedAtUtc: listenEndedAtUtc.present
+            ? listenEndedAtUtc.value
+            : this.listenEndedAtUtc,
+        trackId: trackId.present ? trackId.value : this.trackId,
+        trackName: trackName.present ? trackName.value : this.trackName,
+        trackProvider:
+            trackProvider.present ? trackProvider.value : this.trackProvider,
+        audioSourcePlugin: audioSourcePlugin.present
+            ? audioSourcePlugin.value
+            : this.audioSourcePlugin,
+        isLocal: isLocal ?? this.isLocal,
+        wasDownloaded: wasDownloaded ?? this.wasDownloaded,
+        isRemoteDevice: isRemoteDevice ?? this.isRemoteDevice,
+        trackDurationMs: trackDurationMs.present
+            ? trackDurationMs.value
+            : this.trackDurationMs,
+        listenedMs: listenedMs.present ? listenedMs.value : this.listenedMs,
+        startPositionMs: startPositionMs.present
+            ? startPositionMs.value
+            : this.startPositionMs,
+        endPositionMs:
+            endPositionMs.present ? endPositionMs.value : this.endPositionMs,
+        seekCount: seekCount.present ? seekCount.value : this.seekCount,
+        wasSeeked: wasSeeked.present ? wasSeeked.value : this.wasSeeked,
+        completion: completion ?? this.completion,
+        completionRatio: completionRatio.present
+            ? completionRatio.value
+            : this.completionRatio,
+        countedStream: countedStream ?? this.countedStream,
+        spotify30Stream: spotify30Stream ?? this.spotify30Stream,
+        streamThresholdMs: streamThresholdMs.present
+            ? streamThresholdMs.value
+            : this.streamThresholdMs,
+        userInitiated: userInitiated ?? this.userInitiated,
+        trigger: trigger ?? this.trigger,
+        sourceKind: sourceKind ?? this.sourceKind,
+        collectionId:
+            collectionId.present ? collectionId.value : this.collectionId,
+        collectionName:
+            collectionName.present ? collectionName.value : this.collectionName,
+        collectionType:
+            collectionType.present ? collectionType.value : this.collectionType,
+        queueIndex: queueIndex.present ? queueIndex.value : this.queueIndex,
+        queueLength: queueLength.present ? queueLength.value : this.queueLength,
+        repeatMode: repeatMode ?? this.repeatMode,
+        shuffle: shuffle.present ? shuffle.value : this.shuffle,
+        playbackSpeed:
+            playbackSpeed.present ? playbackSpeed.value : this.playbackSpeed,
+        sessionId: sessionId.present ? sessionId.value : this.sessionId,
+        deviceId: deviceId.present ? deviceId.value : this.deviceId,
+        platform: platform.present ? platform.value : this.platform,
+        appVersion: appVersion.present ? appVersion.value : this.appVersion,
+        localTimestamp:
+            localTimestamp.present ? localTimestamp.value : this.localTimestamp,
+        tzName: tzName.present ? tzName.value : this.tzName,
+        tzOffsetMinutes: tzOffsetMinutes.present
+            ? tzOffsetMinutes.value
+            : this.tzOffsetMinutes,
+        localDate: localDate.present ? localDate.value : this.localDate,
+        localHour: localHour.present ? localHour.value : this.localHour,
+        localWeekday:
+            localWeekday.present ? localWeekday.value : this.localWeekday,
+        isrc: isrc.present ? isrc.value : this.isrc,
+        explicit: explicit.present ? explicit.value : this.explicit,
+        albumId: albumId.present ? albumId.value : this.albumId,
+        albumName: albumName.present ? albumName.value : this.albumName,
+        albumType: albumType ?? this.albumType,
+        albumReleaseDate: albumReleaseDate.present
+            ? albumReleaseDate.value
+            : this.albumReleaseDate,
+        artistIds: artistIds.present ? artistIds.value : this.artistIds,
+        artistNames: artistNames.present ? artistNames.value : this.artistNames,
+        artistGenres:
+            artistGenres.present ? artistGenres.value : this.artistGenres,
+        snapshotJson: snapshotJson ?? this.snapshotJson,
+      );
+  ListenEventTableData copyWithCompanion(ListenEventTableCompanion data) {
+    return ListenEventTableData(
+      id: data.id.present ? data.id.value : this.id,
+      eventId: data.eventId.present ? data.eventId.value : this.eventId,
+      origin: data.origin.present ? data.origin.value : this.origin,
+      backfilled:
+          data.backfilled.present ? data.backfilled.value : this.backfilled,
+      estimated: data.estimated.present ? data.estimated.value : this.estimated,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      listenStartedAtUtc: data.listenStartedAtUtc.present
+          ? data.listenStartedAtUtc.value
+          : this.listenStartedAtUtc,
+      listenEndedAtUtc: data.listenEndedAtUtc.present
+          ? data.listenEndedAtUtc.value
+          : this.listenEndedAtUtc,
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      trackName: data.trackName.present ? data.trackName.value : this.trackName,
+      trackProvider: data.trackProvider.present
+          ? data.trackProvider.value
+          : this.trackProvider,
+      audioSourcePlugin: data.audioSourcePlugin.present
+          ? data.audioSourcePlugin.value
+          : this.audioSourcePlugin,
+      isLocal: data.isLocal.present ? data.isLocal.value : this.isLocal,
+      wasDownloaded: data.wasDownloaded.present
+          ? data.wasDownloaded.value
+          : this.wasDownloaded,
+      isRemoteDevice: data.isRemoteDevice.present
+          ? data.isRemoteDevice.value
+          : this.isRemoteDevice,
+      trackDurationMs: data.trackDurationMs.present
+          ? data.trackDurationMs.value
+          : this.trackDurationMs,
+      listenedMs:
+          data.listenedMs.present ? data.listenedMs.value : this.listenedMs,
+      startPositionMs: data.startPositionMs.present
+          ? data.startPositionMs.value
+          : this.startPositionMs,
+      endPositionMs: data.endPositionMs.present
+          ? data.endPositionMs.value
+          : this.endPositionMs,
+      seekCount: data.seekCount.present ? data.seekCount.value : this.seekCount,
+      wasSeeked: data.wasSeeked.present ? data.wasSeeked.value : this.wasSeeked,
+      completion:
+          data.completion.present ? data.completion.value : this.completion,
+      completionRatio: data.completionRatio.present
+          ? data.completionRatio.value
+          : this.completionRatio,
+      countedStream: data.countedStream.present
+          ? data.countedStream.value
+          : this.countedStream,
+      spotify30Stream: data.spotify30Stream.present
+          ? data.spotify30Stream.value
+          : this.spotify30Stream,
+      streamThresholdMs: data.streamThresholdMs.present
+          ? data.streamThresholdMs.value
+          : this.streamThresholdMs,
+      userInitiated: data.userInitiated.present
+          ? data.userInitiated.value
+          : this.userInitiated,
+      trigger: data.trigger.present ? data.trigger.value : this.trigger,
+      sourceKind:
+          data.sourceKind.present ? data.sourceKind.value : this.sourceKind,
+      collectionId: data.collectionId.present
+          ? data.collectionId.value
+          : this.collectionId,
+      collectionName: data.collectionName.present
+          ? data.collectionName.value
+          : this.collectionName,
+      collectionType: data.collectionType.present
+          ? data.collectionType.value
+          : this.collectionType,
+      queueIndex:
+          data.queueIndex.present ? data.queueIndex.value : this.queueIndex,
+      queueLength:
+          data.queueLength.present ? data.queueLength.value : this.queueLength,
+      repeatMode:
+          data.repeatMode.present ? data.repeatMode.value : this.repeatMode,
+      shuffle: data.shuffle.present ? data.shuffle.value : this.shuffle,
+      playbackSpeed: data.playbackSpeed.present
+          ? data.playbackSpeed.value
+          : this.playbackSpeed,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      deviceId: data.deviceId.present ? data.deviceId.value : this.deviceId,
+      platform: data.platform.present ? data.platform.value : this.platform,
+      appVersion:
+          data.appVersion.present ? data.appVersion.value : this.appVersion,
+      localTimestamp: data.localTimestamp.present
+          ? data.localTimestamp.value
+          : this.localTimestamp,
+      tzName: data.tzName.present ? data.tzName.value : this.tzName,
+      tzOffsetMinutes: data.tzOffsetMinutes.present
+          ? data.tzOffsetMinutes.value
+          : this.tzOffsetMinutes,
+      localDate: data.localDate.present ? data.localDate.value : this.localDate,
+      localHour: data.localHour.present ? data.localHour.value : this.localHour,
+      localWeekday: data.localWeekday.present
+          ? data.localWeekday.value
+          : this.localWeekday,
+      isrc: data.isrc.present ? data.isrc.value : this.isrc,
+      explicit: data.explicit.present ? data.explicit.value : this.explicit,
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+      albumName: data.albumName.present ? data.albumName.value : this.albumName,
+      albumType: data.albumType.present ? data.albumType.value : this.albumType,
+      albumReleaseDate: data.albumReleaseDate.present
+          ? data.albumReleaseDate.value
+          : this.albumReleaseDate,
+      artistIds: data.artistIds.present ? data.artistIds.value : this.artistIds,
+      artistNames:
+          data.artistNames.present ? data.artistNames.value : this.artistNames,
+      artistGenres: data.artistGenres.present
+          ? data.artistGenres.value
+          : this.artistGenres,
+      snapshotJson: data.snapshotJson.present
+          ? data.snapshotJson.value
+          : this.snapshotJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ListenEventTableData(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('origin: $origin, ')
+          ..write('backfilled: $backfilled, ')
+          ..write('estimated: $estimated, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('listenStartedAtUtc: $listenStartedAtUtc, ')
+          ..write('listenEndedAtUtc: $listenEndedAtUtc, ')
+          ..write('trackId: $trackId, ')
+          ..write('trackName: $trackName, ')
+          ..write('trackProvider: $trackProvider, ')
+          ..write('audioSourcePlugin: $audioSourcePlugin, ')
+          ..write('isLocal: $isLocal, ')
+          ..write('wasDownloaded: $wasDownloaded, ')
+          ..write('isRemoteDevice: $isRemoteDevice, ')
+          ..write('trackDurationMs: $trackDurationMs, ')
+          ..write('listenedMs: $listenedMs, ')
+          ..write('startPositionMs: $startPositionMs, ')
+          ..write('endPositionMs: $endPositionMs, ')
+          ..write('seekCount: $seekCount, ')
+          ..write('wasSeeked: $wasSeeked, ')
+          ..write('completion: $completion, ')
+          ..write('completionRatio: $completionRatio, ')
+          ..write('countedStream: $countedStream, ')
+          ..write('spotify30Stream: $spotify30Stream, ')
+          ..write('streamThresholdMs: $streamThresholdMs, ')
+          ..write('userInitiated: $userInitiated, ')
+          ..write('trigger: $trigger, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('collectionId: $collectionId, ')
+          ..write('collectionName: $collectionName, ')
+          ..write('collectionType: $collectionType, ')
+          ..write('queueIndex: $queueIndex, ')
+          ..write('queueLength: $queueLength, ')
+          ..write('repeatMode: $repeatMode, ')
+          ..write('shuffle: $shuffle, ')
+          ..write('playbackSpeed: $playbackSpeed, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('platform: $platform, ')
+          ..write('appVersion: $appVersion, ')
+          ..write('localTimestamp: $localTimestamp, ')
+          ..write('tzName: $tzName, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('localDate: $localDate, ')
+          ..write('localHour: $localHour, ')
+          ..write('localWeekday: $localWeekday, ')
+          ..write('isrc: $isrc, ')
+          ..write('explicit: $explicit, ')
+          ..write('albumId: $albumId, ')
+          ..write('albumName: $albumName, ')
+          ..write('albumType: $albumType, ')
+          ..write('albumReleaseDate: $albumReleaseDate, ')
+          ..write('artistIds: $artistIds, ')
+          ..write('artistNames: $artistNames, ')
+          ..write('artistGenres: $artistGenres, ')
+          ..write('snapshotJson: $snapshotJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        id,
+        eventId,
+        origin,
+        backfilled,
+        estimated,
+        kind,
+        createdAt,
+        listenStartedAtUtc,
+        listenEndedAtUtc,
+        trackId,
+        trackName,
+        trackProvider,
+        audioSourcePlugin,
+        isLocal,
+        wasDownloaded,
+        isRemoteDevice,
+        trackDurationMs,
+        listenedMs,
+        startPositionMs,
+        endPositionMs,
+        seekCount,
+        wasSeeked,
+        completion,
+        completionRatio,
+        countedStream,
+        spotify30Stream,
+        streamThresholdMs,
+        userInitiated,
+        trigger,
+        sourceKind,
+        collectionId,
+        collectionName,
+        collectionType,
+        queueIndex,
+        queueLength,
+        repeatMode,
+        shuffle,
+        playbackSpeed,
+        sessionId,
+        deviceId,
+        platform,
+        appVersion,
+        localTimestamp,
+        tzName,
+        tzOffsetMinutes,
+        localDate,
+        localHour,
+        localWeekday,
+        isrc,
+        explicit,
+        albumId,
+        albumName,
+        albumType,
+        albumReleaseDate,
+        artistIds,
+        artistNames,
+        artistGenres,
+        snapshotJson
+      ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ListenEventTableData &&
+          other.id == this.id &&
+          other.eventId == this.eventId &&
+          other.origin == this.origin &&
+          other.backfilled == this.backfilled &&
+          other.estimated == this.estimated &&
+          other.kind == this.kind &&
+          other.createdAt == this.createdAt &&
+          other.listenStartedAtUtc == this.listenStartedAtUtc &&
+          other.listenEndedAtUtc == this.listenEndedAtUtc &&
+          other.trackId == this.trackId &&
+          other.trackName == this.trackName &&
+          other.trackProvider == this.trackProvider &&
+          other.audioSourcePlugin == this.audioSourcePlugin &&
+          other.isLocal == this.isLocal &&
+          other.wasDownloaded == this.wasDownloaded &&
+          other.isRemoteDevice == this.isRemoteDevice &&
+          other.trackDurationMs == this.trackDurationMs &&
+          other.listenedMs == this.listenedMs &&
+          other.startPositionMs == this.startPositionMs &&
+          other.endPositionMs == this.endPositionMs &&
+          other.seekCount == this.seekCount &&
+          other.wasSeeked == this.wasSeeked &&
+          other.completion == this.completion &&
+          other.completionRatio == this.completionRatio &&
+          other.countedStream == this.countedStream &&
+          other.spotify30Stream == this.spotify30Stream &&
+          other.streamThresholdMs == this.streamThresholdMs &&
+          other.userInitiated == this.userInitiated &&
+          other.trigger == this.trigger &&
+          other.sourceKind == this.sourceKind &&
+          other.collectionId == this.collectionId &&
+          other.collectionName == this.collectionName &&
+          other.collectionType == this.collectionType &&
+          other.queueIndex == this.queueIndex &&
+          other.queueLength == this.queueLength &&
+          other.repeatMode == this.repeatMode &&
+          other.shuffle == this.shuffle &&
+          other.playbackSpeed == this.playbackSpeed &&
+          other.sessionId == this.sessionId &&
+          other.deviceId == this.deviceId &&
+          other.platform == this.platform &&
+          other.appVersion == this.appVersion &&
+          other.localTimestamp == this.localTimestamp &&
+          other.tzName == this.tzName &&
+          other.tzOffsetMinutes == this.tzOffsetMinutes &&
+          other.localDate == this.localDate &&
+          other.localHour == this.localHour &&
+          other.localWeekday == this.localWeekday &&
+          other.isrc == this.isrc &&
+          other.explicit == this.explicit &&
+          other.albumId == this.albumId &&
+          other.albumName == this.albumName &&
+          other.albumType == this.albumType &&
+          other.albumReleaseDate == this.albumReleaseDate &&
+          other.artistIds == this.artistIds &&
+          other.artistNames == this.artistNames &&
+          other.artistGenres == this.artistGenres &&
+          other.snapshotJson == this.snapshotJson);
+}
+
+class ListenEventTableCompanion extends UpdateCompanion<ListenEventTableData> {
+  final Value<int> id;
+  final Value<String> eventId;
+  final Value<String> origin;
+  final Value<bool> backfilled;
+  final Value<bool> estimated;
+  final Value<String> kind;
+  final Value<DateTime> createdAt;
+  final Value<DateTime?> listenStartedAtUtc;
+  final Value<DateTime?> listenEndedAtUtc;
+  final Value<String?> trackId;
+  final Value<String?> trackName;
+  final Value<String?> trackProvider;
+  final Value<String?> audioSourcePlugin;
+  final Value<bool> isLocal;
+  final Value<bool> wasDownloaded;
+  final Value<bool> isRemoteDevice;
+  final Value<int?> trackDurationMs;
+  final Value<int?> listenedMs;
+  final Value<int?> startPositionMs;
+  final Value<int?> endPositionMs;
+  final Value<int?> seekCount;
+  final Value<bool?> wasSeeked;
+  final Value<String> completion;
+  final Value<double?> completionRatio;
+  final Value<bool> countedStream;
+  final Value<bool> spotify30Stream;
+  final Value<int?> streamThresholdMs;
+  final Value<bool> userInitiated;
+  final Value<String> trigger;
+  final Value<String> sourceKind;
+  final Value<String?> collectionId;
+  final Value<String?> collectionName;
+  final Value<String?> collectionType;
+  final Value<int?> queueIndex;
+  final Value<int?> queueLength;
+  final Value<String> repeatMode;
+  final Value<bool?> shuffle;
+  final Value<double?> playbackSpeed;
+  final Value<String?> sessionId;
+  final Value<String?> deviceId;
+  final Value<String?> platform;
+  final Value<String?> appVersion;
+  final Value<String?> localTimestamp;
+  final Value<String?> tzName;
+  final Value<int?> tzOffsetMinutes;
+  final Value<String?> localDate;
+  final Value<int?> localHour;
+  final Value<int?> localWeekday;
+  final Value<String?> isrc;
+  final Value<bool?> explicit;
+  final Value<String?> albumId;
+  final Value<String?> albumName;
+  final Value<String> albumType;
+  final Value<String?> albumReleaseDate;
+  final Value<String?> artistIds;
+  final Value<String?> artistNames;
+  final Value<String?> artistGenres;
+  final Value<Map<String, dynamic>> snapshotJson;
+  const ListenEventTableCompanion({
+    this.id = const Value.absent(),
+    this.eventId = const Value.absent(),
+    this.origin = const Value.absent(),
+    this.backfilled = const Value.absent(),
+    this.estimated = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.listenStartedAtUtc = const Value.absent(),
+    this.listenEndedAtUtc = const Value.absent(),
+    this.trackId = const Value.absent(),
+    this.trackName = const Value.absent(),
+    this.trackProvider = const Value.absent(),
+    this.audioSourcePlugin = const Value.absent(),
+    this.isLocal = const Value.absent(),
+    this.wasDownloaded = const Value.absent(),
+    this.isRemoteDevice = const Value.absent(),
+    this.trackDurationMs = const Value.absent(),
+    this.listenedMs = const Value.absent(),
+    this.startPositionMs = const Value.absent(),
+    this.endPositionMs = const Value.absent(),
+    this.seekCount = const Value.absent(),
+    this.wasSeeked = const Value.absent(),
+    this.completion = const Value.absent(),
+    this.completionRatio = const Value.absent(),
+    this.countedStream = const Value.absent(),
+    this.spotify30Stream = const Value.absent(),
+    this.streamThresholdMs = const Value.absent(),
+    this.userInitiated = const Value.absent(),
+    this.trigger = const Value.absent(),
+    this.sourceKind = const Value.absent(),
+    this.collectionId = const Value.absent(),
+    this.collectionName = const Value.absent(),
+    this.collectionType = const Value.absent(),
+    this.queueIndex = const Value.absent(),
+    this.queueLength = const Value.absent(),
+    this.repeatMode = const Value.absent(),
+    this.shuffle = const Value.absent(),
+    this.playbackSpeed = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.platform = const Value.absent(),
+    this.appVersion = const Value.absent(),
+    this.localTimestamp = const Value.absent(),
+    this.tzName = const Value.absent(),
+    this.tzOffsetMinutes = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.localHour = const Value.absent(),
+    this.localWeekday = const Value.absent(),
+    this.isrc = const Value.absent(),
+    this.explicit = const Value.absent(),
+    this.albumId = const Value.absent(),
+    this.albumName = const Value.absent(),
+    this.albumType = const Value.absent(),
+    this.albumReleaseDate = const Value.absent(),
+    this.artistIds = const Value.absent(),
+    this.artistNames = const Value.absent(),
+    this.artistGenres = const Value.absent(),
+    this.snapshotJson = const Value.absent(),
+  });
+  ListenEventTableCompanion.insert({
+    this.id = const Value.absent(),
+    required String eventId,
+    this.origin = const Value.absent(),
+    this.backfilled = const Value.absent(),
+    this.estimated = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.listenStartedAtUtc = const Value.absent(),
+    this.listenEndedAtUtc = const Value.absent(),
+    this.trackId = const Value.absent(),
+    this.trackName = const Value.absent(),
+    this.trackProvider = const Value.absent(),
+    this.audioSourcePlugin = const Value.absent(),
+    this.isLocal = const Value.absent(),
+    this.wasDownloaded = const Value.absent(),
+    this.isRemoteDevice = const Value.absent(),
+    this.trackDurationMs = const Value.absent(),
+    this.listenedMs = const Value.absent(),
+    this.startPositionMs = const Value.absent(),
+    this.endPositionMs = const Value.absent(),
+    this.seekCount = const Value.absent(),
+    this.wasSeeked = const Value.absent(),
+    this.completion = const Value.absent(),
+    this.completionRatio = const Value.absent(),
+    this.countedStream = const Value.absent(),
+    this.spotify30Stream = const Value.absent(),
+    this.streamThresholdMs = const Value.absent(),
+    this.userInitiated = const Value.absent(),
+    this.trigger = const Value.absent(),
+    this.sourceKind = const Value.absent(),
+    this.collectionId = const Value.absent(),
+    this.collectionName = const Value.absent(),
+    this.collectionType = const Value.absent(),
+    this.queueIndex = const Value.absent(),
+    this.queueLength = const Value.absent(),
+    this.repeatMode = const Value.absent(),
+    this.shuffle = const Value.absent(),
+    this.playbackSpeed = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.deviceId = const Value.absent(),
+    this.platform = const Value.absent(),
+    this.appVersion = const Value.absent(),
+    this.localTimestamp = const Value.absent(),
+    this.tzName = const Value.absent(),
+    this.tzOffsetMinutes = const Value.absent(),
+    this.localDate = const Value.absent(),
+    this.localHour = const Value.absent(),
+    this.localWeekday = const Value.absent(),
+    this.isrc = const Value.absent(),
+    this.explicit = const Value.absent(),
+    this.albumId = const Value.absent(),
+    this.albumName = const Value.absent(),
+    this.albumType = const Value.absent(),
+    this.albumReleaseDate = const Value.absent(),
+    this.artistIds = const Value.absent(),
+    this.artistNames = const Value.absent(),
+    this.artistGenres = const Value.absent(),
+    required Map<String, dynamic> snapshotJson,
+  })  : eventId = Value(eventId),
+        snapshotJson = Value(snapshotJson);
+  static Insertable<ListenEventTableData> custom({
+    Expression<int>? id,
+    Expression<String>? eventId,
+    Expression<String>? origin,
+    Expression<bool>? backfilled,
+    Expression<bool>? estimated,
+    Expression<String>? kind,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? listenStartedAtUtc,
+    Expression<DateTime>? listenEndedAtUtc,
+    Expression<String>? trackId,
+    Expression<String>? trackName,
+    Expression<String>? trackProvider,
+    Expression<String>? audioSourcePlugin,
+    Expression<bool>? isLocal,
+    Expression<bool>? wasDownloaded,
+    Expression<bool>? isRemoteDevice,
+    Expression<int>? trackDurationMs,
+    Expression<int>? listenedMs,
+    Expression<int>? startPositionMs,
+    Expression<int>? endPositionMs,
+    Expression<int>? seekCount,
+    Expression<bool>? wasSeeked,
+    Expression<String>? completion,
+    Expression<double>? completionRatio,
+    Expression<bool>? countedStream,
+    Expression<bool>? spotify30Stream,
+    Expression<int>? streamThresholdMs,
+    Expression<bool>? userInitiated,
+    Expression<String>? trigger,
+    Expression<String>? sourceKind,
+    Expression<String>? collectionId,
+    Expression<String>? collectionName,
+    Expression<String>? collectionType,
+    Expression<int>? queueIndex,
+    Expression<int>? queueLength,
+    Expression<String>? repeatMode,
+    Expression<bool>? shuffle,
+    Expression<double>? playbackSpeed,
+    Expression<String>? sessionId,
+    Expression<String>? deviceId,
+    Expression<String>? platform,
+    Expression<String>? appVersion,
+    Expression<String>? localTimestamp,
+    Expression<String>? tzName,
+    Expression<int>? tzOffsetMinutes,
+    Expression<String>? localDate,
+    Expression<int>? localHour,
+    Expression<int>? localWeekday,
+    Expression<String>? isrc,
+    Expression<bool>? explicit,
+    Expression<String>? albumId,
+    Expression<String>? albumName,
+    Expression<String>? albumType,
+    Expression<String>? albumReleaseDate,
+    Expression<String>? artistIds,
+    Expression<String>? artistNames,
+    Expression<String>? artistGenres,
+    Expression<String>? snapshotJson,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (eventId != null) 'event_id': eventId,
+      if (origin != null) 'origin': origin,
+      if (backfilled != null) 'backfilled': backfilled,
+      if (estimated != null) 'estimated': estimated,
+      if (kind != null) 'kind': kind,
+      if (createdAt != null) 'created_at': createdAt,
+      if (listenStartedAtUtc != null)
+        'listen_started_at_utc': listenStartedAtUtc,
+      if (listenEndedAtUtc != null) 'listen_ended_at_utc': listenEndedAtUtc,
+      if (trackId != null) 'track_id': trackId,
+      if (trackName != null) 'track_name': trackName,
+      if (trackProvider != null) 'track_provider': trackProvider,
+      if (audioSourcePlugin != null) 'audio_source_plugin': audioSourcePlugin,
+      if (isLocal != null) 'is_local': isLocal,
+      if (wasDownloaded != null) 'was_downloaded': wasDownloaded,
+      if (isRemoteDevice != null) 'is_remote_device': isRemoteDevice,
+      if (trackDurationMs != null) 'track_duration_ms': trackDurationMs,
+      if (listenedMs != null) 'listened_ms': listenedMs,
+      if (startPositionMs != null) 'start_position_ms': startPositionMs,
+      if (endPositionMs != null) 'end_position_ms': endPositionMs,
+      if (seekCount != null) 'seek_count': seekCount,
+      if (wasSeeked != null) 'was_seeked': wasSeeked,
+      if (completion != null) 'completion': completion,
+      if (completionRatio != null) 'completion_ratio': completionRatio,
+      if (countedStream != null) 'counted_stream': countedStream,
+      if (spotify30Stream != null) 'spotify30_stream': spotify30Stream,
+      if (streamThresholdMs != null) 'stream_threshold_ms': streamThresholdMs,
+      if (userInitiated != null) 'user_initiated': userInitiated,
+      if (trigger != null) 'trigger': trigger,
+      if (sourceKind != null) 'source_kind': sourceKind,
+      if (collectionId != null) 'collection_id': collectionId,
+      if (collectionName != null) 'collection_name': collectionName,
+      if (collectionType != null) 'collection_type': collectionType,
+      if (queueIndex != null) 'queue_index': queueIndex,
+      if (queueLength != null) 'queue_length': queueLength,
+      if (repeatMode != null) 'repeat_mode': repeatMode,
+      if (shuffle != null) 'shuffle': shuffle,
+      if (playbackSpeed != null) 'playback_speed': playbackSpeed,
+      if (sessionId != null) 'session_id': sessionId,
+      if (deviceId != null) 'device_id': deviceId,
+      if (platform != null) 'platform': platform,
+      if (appVersion != null) 'app_version': appVersion,
+      if (localTimestamp != null) 'local_timestamp': localTimestamp,
+      if (tzName != null) 'tz_name': tzName,
+      if (tzOffsetMinutes != null) 'tz_offset_minutes': tzOffsetMinutes,
+      if (localDate != null) 'local_date': localDate,
+      if (localHour != null) 'local_hour': localHour,
+      if (localWeekday != null) 'local_weekday': localWeekday,
+      if (isrc != null) 'isrc': isrc,
+      if (explicit != null) 'explicit': explicit,
+      if (albumId != null) 'album_id': albumId,
+      if (albumName != null) 'album_name': albumName,
+      if (albumType != null) 'album_type': albumType,
+      if (albumReleaseDate != null) 'album_release_date': albumReleaseDate,
+      if (artistIds != null) 'artist_ids': artistIds,
+      if (artistNames != null) 'artist_names': artistNames,
+      if (artistGenres != null) 'artist_genres': artistGenres,
+      if (snapshotJson != null) 'snapshot_json': snapshotJson,
+    });
+  }
+
+  ListenEventTableCompanion copyWith(
+      {Value<int>? id,
+      Value<String>? eventId,
+      Value<String>? origin,
+      Value<bool>? backfilled,
+      Value<bool>? estimated,
+      Value<String>? kind,
+      Value<DateTime>? createdAt,
+      Value<DateTime?>? listenStartedAtUtc,
+      Value<DateTime?>? listenEndedAtUtc,
+      Value<String?>? trackId,
+      Value<String?>? trackName,
+      Value<String?>? trackProvider,
+      Value<String?>? audioSourcePlugin,
+      Value<bool>? isLocal,
+      Value<bool>? wasDownloaded,
+      Value<bool>? isRemoteDevice,
+      Value<int?>? trackDurationMs,
+      Value<int?>? listenedMs,
+      Value<int?>? startPositionMs,
+      Value<int?>? endPositionMs,
+      Value<int?>? seekCount,
+      Value<bool?>? wasSeeked,
+      Value<String>? completion,
+      Value<double?>? completionRatio,
+      Value<bool>? countedStream,
+      Value<bool>? spotify30Stream,
+      Value<int?>? streamThresholdMs,
+      Value<bool>? userInitiated,
+      Value<String>? trigger,
+      Value<String>? sourceKind,
+      Value<String?>? collectionId,
+      Value<String?>? collectionName,
+      Value<String?>? collectionType,
+      Value<int?>? queueIndex,
+      Value<int?>? queueLength,
+      Value<String>? repeatMode,
+      Value<bool?>? shuffle,
+      Value<double?>? playbackSpeed,
+      Value<String?>? sessionId,
+      Value<String?>? deviceId,
+      Value<String?>? platform,
+      Value<String?>? appVersion,
+      Value<String?>? localTimestamp,
+      Value<String?>? tzName,
+      Value<int?>? tzOffsetMinutes,
+      Value<String?>? localDate,
+      Value<int?>? localHour,
+      Value<int?>? localWeekday,
+      Value<String?>? isrc,
+      Value<bool?>? explicit,
+      Value<String?>? albumId,
+      Value<String?>? albumName,
+      Value<String>? albumType,
+      Value<String?>? albumReleaseDate,
+      Value<String?>? artistIds,
+      Value<String?>? artistNames,
+      Value<String?>? artistGenres,
+      Value<Map<String, dynamic>>? snapshotJson}) {
+    return ListenEventTableCompanion(
+      id: id ?? this.id,
+      eventId: eventId ?? this.eventId,
+      origin: origin ?? this.origin,
+      backfilled: backfilled ?? this.backfilled,
+      estimated: estimated ?? this.estimated,
+      kind: kind ?? this.kind,
+      createdAt: createdAt ?? this.createdAt,
+      listenStartedAtUtc: listenStartedAtUtc ?? this.listenStartedAtUtc,
+      listenEndedAtUtc: listenEndedAtUtc ?? this.listenEndedAtUtc,
+      trackId: trackId ?? this.trackId,
+      trackName: trackName ?? this.trackName,
+      trackProvider: trackProvider ?? this.trackProvider,
+      audioSourcePlugin: audioSourcePlugin ?? this.audioSourcePlugin,
+      isLocal: isLocal ?? this.isLocal,
+      wasDownloaded: wasDownloaded ?? this.wasDownloaded,
+      isRemoteDevice: isRemoteDevice ?? this.isRemoteDevice,
+      trackDurationMs: trackDurationMs ?? this.trackDurationMs,
+      listenedMs: listenedMs ?? this.listenedMs,
+      startPositionMs: startPositionMs ?? this.startPositionMs,
+      endPositionMs: endPositionMs ?? this.endPositionMs,
+      seekCount: seekCount ?? this.seekCount,
+      wasSeeked: wasSeeked ?? this.wasSeeked,
+      completion: completion ?? this.completion,
+      completionRatio: completionRatio ?? this.completionRatio,
+      countedStream: countedStream ?? this.countedStream,
+      spotify30Stream: spotify30Stream ?? this.spotify30Stream,
+      streamThresholdMs: streamThresholdMs ?? this.streamThresholdMs,
+      userInitiated: userInitiated ?? this.userInitiated,
+      trigger: trigger ?? this.trigger,
+      sourceKind: sourceKind ?? this.sourceKind,
+      collectionId: collectionId ?? this.collectionId,
+      collectionName: collectionName ?? this.collectionName,
+      collectionType: collectionType ?? this.collectionType,
+      queueIndex: queueIndex ?? this.queueIndex,
+      queueLength: queueLength ?? this.queueLength,
+      repeatMode: repeatMode ?? this.repeatMode,
+      shuffle: shuffle ?? this.shuffle,
+      playbackSpeed: playbackSpeed ?? this.playbackSpeed,
+      sessionId: sessionId ?? this.sessionId,
+      deviceId: deviceId ?? this.deviceId,
+      platform: platform ?? this.platform,
+      appVersion: appVersion ?? this.appVersion,
+      localTimestamp: localTimestamp ?? this.localTimestamp,
+      tzName: tzName ?? this.tzName,
+      tzOffsetMinutes: tzOffsetMinutes ?? this.tzOffsetMinutes,
+      localDate: localDate ?? this.localDate,
+      localHour: localHour ?? this.localHour,
+      localWeekday: localWeekday ?? this.localWeekday,
+      isrc: isrc ?? this.isrc,
+      explicit: explicit ?? this.explicit,
+      albumId: albumId ?? this.albumId,
+      albumName: albumName ?? this.albumName,
+      albumType: albumType ?? this.albumType,
+      albumReleaseDate: albumReleaseDate ?? this.albumReleaseDate,
+      artistIds: artistIds ?? this.artistIds,
+      artistNames: artistNames ?? this.artistNames,
+      artistGenres: artistGenres ?? this.artistGenres,
+      snapshotJson: snapshotJson ?? this.snapshotJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (eventId.present) {
+      map['event_id'] = Variable<String>(eventId.value);
+    }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
+    if (backfilled.present) {
+      map['backfilled'] = Variable<bool>(backfilled.value);
+    }
+    if (estimated.present) {
+      map['estimated'] = Variable<bool>(estimated.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (listenStartedAtUtc.present) {
+      map['listen_started_at_utc'] =
+          Variable<DateTime>(listenStartedAtUtc.value);
+    }
+    if (listenEndedAtUtc.present) {
+      map['listen_ended_at_utc'] = Variable<DateTime>(listenEndedAtUtc.value);
+    }
+    if (trackId.present) {
+      map['track_id'] = Variable<String>(trackId.value);
+    }
+    if (trackName.present) {
+      map['track_name'] = Variable<String>(trackName.value);
+    }
+    if (trackProvider.present) {
+      map['track_provider'] = Variable<String>(trackProvider.value);
+    }
+    if (audioSourcePlugin.present) {
+      map['audio_source_plugin'] = Variable<String>(audioSourcePlugin.value);
+    }
+    if (isLocal.present) {
+      map['is_local'] = Variable<bool>(isLocal.value);
+    }
+    if (wasDownloaded.present) {
+      map['was_downloaded'] = Variable<bool>(wasDownloaded.value);
+    }
+    if (isRemoteDevice.present) {
+      map['is_remote_device'] = Variable<bool>(isRemoteDevice.value);
+    }
+    if (trackDurationMs.present) {
+      map['track_duration_ms'] = Variable<int>(trackDurationMs.value);
+    }
+    if (listenedMs.present) {
+      map['listened_ms'] = Variable<int>(listenedMs.value);
+    }
+    if (startPositionMs.present) {
+      map['start_position_ms'] = Variable<int>(startPositionMs.value);
+    }
+    if (endPositionMs.present) {
+      map['end_position_ms'] = Variable<int>(endPositionMs.value);
+    }
+    if (seekCount.present) {
+      map['seek_count'] = Variable<int>(seekCount.value);
+    }
+    if (wasSeeked.present) {
+      map['was_seeked'] = Variable<bool>(wasSeeked.value);
+    }
+    if (completion.present) {
+      map['completion'] = Variable<String>(completion.value);
+    }
+    if (completionRatio.present) {
+      map['completion_ratio'] = Variable<double>(completionRatio.value);
+    }
+    if (countedStream.present) {
+      map['counted_stream'] = Variable<bool>(countedStream.value);
+    }
+    if (spotify30Stream.present) {
+      map['spotify30_stream'] = Variable<bool>(spotify30Stream.value);
+    }
+    if (streamThresholdMs.present) {
+      map['stream_threshold_ms'] = Variable<int>(streamThresholdMs.value);
+    }
+    if (userInitiated.present) {
+      map['user_initiated'] = Variable<bool>(userInitiated.value);
+    }
+    if (trigger.present) {
+      map['trigger'] = Variable<String>(trigger.value);
+    }
+    if (sourceKind.present) {
+      map['source_kind'] = Variable<String>(sourceKind.value);
+    }
+    if (collectionId.present) {
+      map['collection_id'] = Variable<String>(collectionId.value);
+    }
+    if (collectionName.present) {
+      map['collection_name'] = Variable<String>(collectionName.value);
+    }
+    if (collectionType.present) {
+      map['collection_type'] = Variable<String>(collectionType.value);
+    }
+    if (queueIndex.present) {
+      map['queue_index'] = Variable<int>(queueIndex.value);
+    }
+    if (queueLength.present) {
+      map['queue_length'] = Variable<int>(queueLength.value);
+    }
+    if (repeatMode.present) {
+      map['repeat_mode'] = Variable<String>(repeatMode.value);
+    }
+    if (shuffle.present) {
+      map['shuffle'] = Variable<bool>(shuffle.value);
+    }
+    if (playbackSpeed.present) {
+      map['playback_speed'] = Variable<double>(playbackSpeed.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (deviceId.present) {
+      map['device_id'] = Variable<String>(deviceId.value);
+    }
+    if (platform.present) {
+      map['platform'] = Variable<String>(platform.value);
+    }
+    if (appVersion.present) {
+      map['app_version'] = Variable<String>(appVersion.value);
+    }
+    if (localTimestamp.present) {
+      map['local_timestamp'] = Variable<String>(localTimestamp.value);
+    }
+    if (tzName.present) {
+      map['tz_name'] = Variable<String>(tzName.value);
+    }
+    if (tzOffsetMinutes.present) {
+      map['tz_offset_minutes'] = Variable<int>(tzOffsetMinutes.value);
+    }
+    if (localDate.present) {
+      map['local_date'] = Variable<String>(localDate.value);
+    }
+    if (localHour.present) {
+      map['local_hour'] = Variable<int>(localHour.value);
+    }
+    if (localWeekday.present) {
+      map['local_weekday'] = Variable<int>(localWeekday.value);
+    }
+    if (isrc.present) {
+      map['isrc'] = Variable<String>(isrc.value);
+    }
+    if (explicit.present) {
+      map['explicit'] = Variable<bool>(explicit.value);
+    }
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (albumName.present) {
+      map['album_name'] = Variable<String>(albumName.value);
+    }
+    if (albumType.present) {
+      map['album_type'] = Variable<String>(albumType.value);
+    }
+    if (albumReleaseDate.present) {
+      map['album_release_date'] = Variable<String>(albumReleaseDate.value);
+    }
+    if (artistIds.present) {
+      map['artist_ids'] = Variable<String>(artistIds.value);
+    }
+    if (artistNames.present) {
+      map['artist_names'] = Variable<String>(artistNames.value);
+    }
+    if (artistGenres.present) {
+      map['artist_genres'] = Variable<String>(artistGenres.value);
+    }
+    if (snapshotJson.present) {
+      map['snapshot_json'] = Variable<String>($ListenEventTableTable
+          .$convertersnapshotJson
+          .toSql(snapshotJson.value));
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ListenEventTableCompanion(')
+          ..write('id: $id, ')
+          ..write('eventId: $eventId, ')
+          ..write('origin: $origin, ')
+          ..write('backfilled: $backfilled, ')
+          ..write('estimated: $estimated, ')
+          ..write('kind: $kind, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('listenStartedAtUtc: $listenStartedAtUtc, ')
+          ..write('listenEndedAtUtc: $listenEndedAtUtc, ')
+          ..write('trackId: $trackId, ')
+          ..write('trackName: $trackName, ')
+          ..write('trackProvider: $trackProvider, ')
+          ..write('audioSourcePlugin: $audioSourcePlugin, ')
+          ..write('isLocal: $isLocal, ')
+          ..write('wasDownloaded: $wasDownloaded, ')
+          ..write('isRemoteDevice: $isRemoteDevice, ')
+          ..write('trackDurationMs: $trackDurationMs, ')
+          ..write('listenedMs: $listenedMs, ')
+          ..write('startPositionMs: $startPositionMs, ')
+          ..write('endPositionMs: $endPositionMs, ')
+          ..write('seekCount: $seekCount, ')
+          ..write('wasSeeked: $wasSeeked, ')
+          ..write('completion: $completion, ')
+          ..write('completionRatio: $completionRatio, ')
+          ..write('countedStream: $countedStream, ')
+          ..write('spotify30Stream: $spotify30Stream, ')
+          ..write('streamThresholdMs: $streamThresholdMs, ')
+          ..write('userInitiated: $userInitiated, ')
+          ..write('trigger: $trigger, ')
+          ..write('sourceKind: $sourceKind, ')
+          ..write('collectionId: $collectionId, ')
+          ..write('collectionName: $collectionName, ')
+          ..write('collectionType: $collectionType, ')
+          ..write('queueIndex: $queueIndex, ')
+          ..write('queueLength: $queueLength, ')
+          ..write('repeatMode: $repeatMode, ')
+          ..write('shuffle: $shuffle, ')
+          ..write('playbackSpeed: $playbackSpeed, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('deviceId: $deviceId, ')
+          ..write('platform: $platform, ')
+          ..write('appVersion: $appVersion, ')
+          ..write('localTimestamp: $localTimestamp, ')
+          ..write('tzName: $tzName, ')
+          ..write('tzOffsetMinutes: $tzOffsetMinutes, ')
+          ..write('localDate: $localDate, ')
+          ..write('localHour: $localHour, ')
+          ..write('localWeekday: $localWeekday, ')
+          ..write('isrc: $isrc, ')
+          ..write('explicit: $explicit, ')
+          ..write('albumId: $albumId, ')
+          ..write('albumName: $albumName, ')
+          ..write('albumType: $albumType, ')
+          ..write('albumReleaseDate: $albumReleaseDate, ')
+          ..write('artistIds: $artistIds, ')
+          ..write('artistNames: $artistNames, ')
+          ..write('artistGenres: $artistGenres, ')
+          ..write('snapshotJson: $snapshotJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7483,6 +10160,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $PlaylistDownloadMirrorTableTable(this);
   late final $RadioFavoritesTableTable radioFavoritesTable =
       $RadioFavoritesTableTable(this);
+  late final $ListenEventTableTable listenEventTable =
+      $ListenEventTableTable(this);
   late final Index uniqueBlacklist = Index('unique_blacklist',
       'CREATE UNIQUE INDEX unique_blacklist ON blacklist_table (element_type, element_id)');
   late final Index uniquePlaylistDownload = Index('unique_playlist_download',
@@ -7512,6 +10191,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         playlistDownloadTable,
         playlistDownloadMirrorTable,
         radioFavoritesTable,
+        listenEventTable,
         uniqueBlacklist,
         uniquePlaylistDownload,
         playlistDownloadOrder,
@@ -7884,6 +10564,7 @@ typedef $$PreferencesTableTableCreateCompanionBuilder
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
+  Value<bool> syncOnStartup,
   Value<VpnMode> vpnMode,
   Value<String?> vpnConnectionUuid,
   Value<bool> vpnAutoDisconnect,
@@ -7938,6 +10619,7 @@ typedef $$PreferencesTableTableUpdateCompanionBuilder
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
   Value<int> lastUpdateCheckMs,
+  Value<bool> syncOnStartup,
   Value<VpnMode> vpnMode,
   Value<String?> vpnConnectionUuid,
   Value<bool> vpnAutoDisconnect,
@@ -8147,6 +10829,9 @@ class $$PreferencesTableTableFilterComposer
       column: $table.lastUpdateCheckMs,
       builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get syncOnStartup => $composableBuilder(
+      column: $table.syncOnStartup, builder: (column) => ColumnFilters(column));
+
   ColumnWithTypeConverterFilters<VpnMode, VpnMode, String> get vpnMode =>
       $composableBuilder(
           column: $table.vpnMode,
@@ -8350,6 +11035,10 @@ class $$PreferencesTableTableOrderingComposer
       column: $table.lastUpdateCheckMs,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get syncOnStartup => $composableBuilder(
+      column: $table.syncOnStartup,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<String> get vpnMode => $composableBuilder(
       column: $table.vpnMode, builder: (column) => ColumnOrderings(column));
 
@@ -8534,6 +11223,9 @@ class $$PreferencesTableTableAnnotationComposer
   GeneratedColumn<int> get lastUpdateCheckMs => $composableBuilder(
       column: $table.lastUpdateCheckMs, builder: (column) => column);
 
+  GeneratedColumn<bool> get syncOnStartup => $composableBuilder(
+      column: $table.syncOnStartup, builder: (column) => column);
+
   GeneratedColumnWithTypeConverter<VpnMode, String> get vpnMode =>
       $composableBuilder(column: $table.vpnMode, builder: (column) => column);
 
@@ -8627,6 +11319,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
+            Value<bool> syncOnStartup = const Value.absent(),
             Value<VpnMode> vpnMode = const Value.absent(),
             Value<String?> vpnConnectionUuid = const Value.absent(),
             Value<bool> vpnAutoDisconnect = const Value.absent(),
@@ -8680,6 +11373,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,
+            syncOnStartup: syncOnStartup,
             vpnMode: vpnMode,
             vpnConnectionUuid: vpnConnectionUuid,
             vpnAutoDisconnect: vpnAutoDisconnect,
@@ -8734,6 +11428,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
+            Value<bool> syncOnStartup = const Value.absent(),
             Value<VpnMode> vpnMode = const Value.absent(),
             Value<String?> vpnConnectionUuid = const Value.absent(),
             Value<bool> vpnAutoDisconnect = const Value.absent(),
@@ -8787,6 +11482,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
             lastUpdateCheckMs: lastUpdateCheckMs,
+            syncOnStartup: syncOnStartup,
             vpnMode: vpnMode,
             vpnConnectionUuid: vpnConnectionUuid,
             vpnAutoDisconnect: vpnAutoDisconnect,
@@ -11243,6 +13939,1013 @@ typedef $$RadioFavoritesTableTableProcessedTableManager = ProcessedTableManager<
     ),
     RadioFavoritesTableData,
     PrefetchHooks Function()>;
+typedef $$ListenEventTableTableCreateCompanionBuilder
+    = ListenEventTableCompanion Function({
+  Value<int> id,
+  required String eventId,
+  Value<String> origin,
+  Value<bool> backfilled,
+  Value<bool> estimated,
+  Value<String> kind,
+  Value<DateTime> createdAt,
+  Value<DateTime?> listenStartedAtUtc,
+  Value<DateTime?> listenEndedAtUtc,
+  Value<String?> trackId,
+  Value<String?> trackName,
+  Value<String?> trackProvider,
+  Value<String?> audioSourcePlugin,
+  Value<bool> isLocal,
+  Value<bool> wasDownloaded,
+  Value<bool> isRemoteDevice,
+  Value<int?> trackDurationMs,
+  Value<int?> listenedMs,
+  Value<int?> startPositionMs,
+  Value<int?> endPositionMs,
+  Value<int?> seekCount,
+  Value<bool?> wasSeeked,
+  Value<String> completion,
+  Value<double?> completionRatio,
+  Value<bool> countedStream,
+  Value<bool> spotify30Stream,
+  Value<int?> streamThresholdMs,
+  Value<bool> userInitiated,
+  Value<String> trigger,
+  Value<String> sourceKind,
+  Value<String?> collectionId,
+  Value<String?> collectionName,
+  Value<String?> collectionType,
+  Value<int?> queueIndex,
+  Value<int?> queueLength,
+  Value<String> repeatMode,
+  Value<bool?> shuffle,
+  Value<double?> playbackSpeed,
+  Value<String?> sessionId,
+  Value<String?> deviceId,
+  Value<String?> platform,
+  Value<String?> appVersion,
+  Value<String?> localTimestamp,
+  Value<String?> tzName,
+  Value<int?> tzOffsetMinutes,
+  Value<String?> localDate,
+  Value<int?> localHour,
+  Value<int?> localWeekday,
+  Value<String?> isrc,
+  Value<bool?> explicit,
+  Value<String?> albumId,
+  Value<String?> albumName,
+  Value<String> albumType,
+  Value<String?> albumReleaseDate,
+  Value<String?> artistIds,
+  Value<String?> artistNames,
+  Value<String?> artistGenres,
+  required Map<String, dynamic> snapshotJson,
+});
+typedef $$ListenEventTableTableUpdateCompanionBuilder
+    = ListenEventTableCompanion Function({
+  Value<int> id,
+  Value<String> eventId,
+  Value<String> origin,
+  Value<bool> backfilled,
+  Value<bool> estimated,
+  Value<String> kind,
+  Value<DateTime> createdAt,
+  Value<DateTime?> listenStartedAtUtc,
+  Value<DateTime?> listenEndedAtUtc,
+  Value<String?> trackId,
+  Value<String?> trackName,
+  Value<String?> trackProvider,
+  Value<String?> audioSourcePlugin,
+  Value<bool> isLocal,
+  Value<bool> wasDownloaded,
+  Value<bool> isRemoteDevice,
+  Value<int?> trackDurationMs,
+  Value<int?> listenedMs,
+  Value<int?> startPositionMs,
+  Value<int?> endPositionMs,
+  Value<int?> seekCount,
+  Value<bool?> wasSeeked,
+  Value<String> completion,
+  Value<double?> completionRatio,
+  Value<bool> countedStream,
+  Value<bool> spotify30Stream,
+  Value<int?> streamThresholdMs,
+  Value<bool> userInitiated,
+  Value<String> trigger,
+  Value<String> sourceKind,
+  Value<String?> collectionId,
+  Value<String?> collectionName,
+  Value<String?> collectionType,
+  Value<int?> queueIndex,
+  Value<int?> queueLength,
+  Value<String> repeatMode,
+  Value<bool?> shuffle,
+  Value<double?> playbackSpeed,
+  Value<String?> sessionId,
+  Value<String?> deviceId,
+  Value<String?> platform,
+  Value<String?> appVersion,
+  Value<String?> localTimestamp,
+  Value<String?> tzName,
+  Value<int?> tzOffsetMinutes,
+  Value<String?> localDate,
+  Value<int?> localHour,
+  Value<int?> localWeekday,
+  Value<String?> isrc,
+  Value<bool?> explicit,
+  Value<String?> albumId,
+  Value<String?> albumName,
+  Value<String> albumType,
+  Value<String?> albumReleaseDate,
+  Value<String?> artistIds,
+  Value<String?> artistNames,
+  Value<String?> artistGenres,
+  Value<Map<String, dynamic>> snapshotJson,
+});
+
+class $$ListenEventTableTableFilterComposer
+    extends Composer<_$AppDatabase, $ListenEventTableTable> {
+  $$ListenEventTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get eventId => $composableBuilder(
+      column: $table.eventId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get origin => $composableBuilder(
+      column: $table.origin, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get backfilled => $composableBuilder(
+      column: $table.backfilled, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get estimated => $composableBuilder(
+      column: $table.estimated, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get listenStartedAtUtc => $composableBuilder(
+      column: $table.listenStartedAtUtc,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get listenEndedAtUtc => $composableBuilder(
+      column: $table.listenEndedAtUtc,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get trackId => $composableBuilder(
+      column: $table.trackId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get trackName => $composableBuilder(
+      column: $table.trackName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get trackProvider => $composableBuilder(
+      column: $table.trackProvider, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get audioSourcePlugin => $composableBuilder(
+      column: $table.audioSourcePlugin,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isLocal => $composableBuilder(
+      column: $table.isLocal, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get wasDownloaded => $composableBuilder(
+      column: $table.wasDownloaded, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get isRemoteDevice => $composableBuilder(
+      column: $table.isRemoteDevice,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get trackDurationMs => $composableBuilder(
+      column: $table.trackDurationMs,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get listenedMs => $composableBuilder(
+      column: $table.listenedMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get startPositionMs => $composableBuilder(
+      column: $table.startPositionMs,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get endPositionMs => $composableBuilder(
+      column: $table.endPositionMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get seekCount => $composableBuilder(
+      column: $table.seekCount, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get wasSeeked => $composableBuilder(
+      column: $table.wasSeeked, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get completion => $composableBuilder(
+      column: $table.completion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get completionRatio => $composableBuilder(
+      column: $table.completionRatio,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get countedStream => $composableBuilder(
+      column: $table.countedStream, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get spotify30Stream => $composableBuilder(
+      column: $table.spotify30Stream,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get streamThresholdMs => $composableBuilder(
+      column: $table.streamThresholdMs,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get userInitiated => $composableBuilder(
+      column: $table.userInitiated, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get trigger => $composableBuilder(
+      column: $table.trigger, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sourceKind => $composableBuilder(
+      column: $table.sourceKind, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get collectionId => $composableBuilder(
+      column: $table.collectionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get collectionName => $composableBuilder(
+      column: $table.collectionName,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get collectionType => $composableBuilder(
+      column: $table.collectionType,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get queueIndex => $composableBuilder(
+      column: $table.queueIndex, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get queueLength => $composableBuilder(
+      column: $table.queueLength, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get repeatMode => $composableBuilder(
+      column: $table.repeatMode, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get shuffle => $composableBuilder(
+      column: $table.shuffle, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get playbackSpeed => $composableBuilder(
+      column: $table.playbackSpeed, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get appVersion => $composableBuilder(
+      column: $table.appVersion, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get localTimestamp => $composableBuilder(
+      column: $table.localTimestamp,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get tzName => $composableBuilder(
+      column: $table.tzName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get tzOffsetMinutes => $composableBuilder(
+      column: $table.tzOffsetMinutes,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get localDate => $composableBuilder(
+      column: $table.localDate, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get localHour => $composableBuilder(
+      column: $table.localHour, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get localWeekday => $composableBuilder(
+      column: $table.localWeekday, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get isrc => $composableBuilder(
+      column: $table.isrc, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<bool> get explicit => $composableBuilder(
+      column: $table.explicit, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get albumId => $composableBuilder(
+      column: $table.albumId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get albumName => $composableBuilder(
+      column: $table.albumName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get albumType => $composableBuilder(
+      column: $table.albumType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get albumReleaseDate => $composableBuilder(
+      column: $table.albumReleaseDate,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get artistIds => $composableBuilder(
+      column: $table.artistIds, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get artistNames => $composableBuilder(
+      column: $table.artistNames, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get artistGenres => $composableBuilder(
+      column: $table.artistGenres, builder: (column) => ColumnFilters(column));
+
+  ColumnWithTypeConverterFilters<Map<String, dynamic>, Map<String, dynamic>,
+          String>
+      get snapshotJson => $composableBuilder(
+          column: $table.snapshotJson,
+          builder: (column) => ColumnWithTypeConverterFilters(column));
+}
+
+class $$ListenEventTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $ListenEventTableTable> {
+  $$ListenEventTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get eventId => $composableBuilder(
+      column: $table.eventId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get origin => $composableBuilder(
+      column: $table.origin, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get backfilled => $composableBuilder(
+      column: $table.backfilled, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get estimated => $composableBuilder(
+      column: $table.estimated, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+      column: $table.kind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get listenStartedAtUtc => $composableBuilder(
+      column: $table.listenStartedAtUtc,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get listenEndedAtUtc => $composableBuilder(
+      column: $table.listenEndedAtUtc,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get trackId => $composableBuilder(
+      column: $table.trackId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get trackName => $composableBuilder(
+      column: $table.trackName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get trackProvider => $composableBuilder(
+      column: $table.trackProvider,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get audioSourcePlugin => $composableBuilder(
+      column: $table.audioSourcePlugin,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isLocal => $composableBuilder(
+      column: $table.isLocal, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get wasDownloaded => $composableBuilder(
+      column: $table.wasDownloaded,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get isRemoteDevice => $composableBuilder(
+      column: $table.isRemoteDevice,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get trackDurationMs => $composableBuilder(
+      column: $table.trackDurationMs,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get listenedMs => $composableBuilder(
+      column: $table.listenedMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get startPositionMs => $composableBuilder(
+      column: $table.startPositionMs,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get endPositionMs => $composableBuilder(
+      column: $table.endPositionMs,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get seekCount => $composableBuilder(
+      column: $table.seekCount, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get wasSeeked => $composableBuilder(
+      column: $table.wasSeeked, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get completion => $composableBuilder(
+      column: $table.completion, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get completionRatio => $composableBuilder(
+      column: $table.completionRatio,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get countedStream => $composableBuilder(
+      column: $table.countedStream,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get spotify30Stream => $composableBuilder(
+      column: $table.spotify30Stream,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get streamThresholdMs => $composableBuilder(
+      column: $table.streamThresholdMs,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get userInitiated => $composableBuilder(
+      column: $table.userInitiated,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get trigger => $composableBuilder(
+      column: $table.trigger, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sourceKind => $composableBuilder(
+      column: $table.sourceKind, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get collectionId => $composableBuilder(
+      column: $table.collectionId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get collectionName => $composableBuilder(
+      column: $table.collectionName,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get collectionType => $composableBuilder(
+      column: $table.collectionType,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get queueIndex => $composableBuilder(
+      column: $table.queueIndex, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get queueLength => $composableBuilder(
+      column: $table.queueLength, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get repeatMode => $composableBuilder(
+      column: $table.repeatMode, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get shuffle => $composableBuilder(
+      column: $table.shuffle, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get playbackSpeed => $composableBuilder(
+      column: $table.playbackSpeed,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+      column: $table.sessionId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get deviceId => $composableBuilder(
+      column: $table.deviceId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get platform => $composableBuilder(
+      column: $table.platform, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get appVersion => $composableBuilder(
+      column: $table.appVersion, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get localTimestamp => $composableBuilder(
+      column: $table.localTimestamp,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get tzName => $composableBuilder(
+      column: $table.tzName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get tzOffsetMinutes => $composableBuilder(
+      column: $table.tzOffsetMinutes,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get localDate => $composableBuilder(
+      column: $table.localDate, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get localHour => $composableBuilder(
+      column: $table.localHour, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get localWeekday => $composableBuilder(
+      column: $table.localWeekday,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get isrc => $composableBuilder(
+      column: $table.isrc, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<bool> get explicit => $composableBuilder(
+      column: $table.explicit, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get albumId => $composableBuilder(
+      column: $table.albumId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get albumName => $composableBuilder(
+      column: $table.albumName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get albumType => $composableBuilder(
+      column: $table.albumType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get albumReleaseDate => $composableBuilder(
+      column: $table.albumReleaseDate,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get artistIds => $composableBuilder(
+      column: $table.artistIds, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get artistNames => $composableBuilder(
+      column: $table.artistNames, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get artistGenres => $composableBuilder(
+      column: $table.artistGenres,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get snapshotJson => $composableBuilder(
+      column: $table.snapshotJson,
+      builder: (column) => ColumnOrderings(column));
+}
+
+class $$ListenEventTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ListenEventTableTable> {
+  $$ListenEventTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get eventId =>
+      $composableBuilder(column: $table.eventId, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
+
+  GeneratedColumn<bool> get backfilled => $composableBuilder(
+      column: $table.backfilled, builder: (column) => column);
+
+  GeneratedColumn<bool> get estimated =>
+      $composableBuilder(column: $table.estimated, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get listenStartedAtUtc => $composableBuilder(
+      column: $table.listenStartedAtUtc, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get listenEndedAtUtc => $composableBuilder(
+      column: $table.listenEndedAtUtc, builder: (column) => column);
+
+  GeneratedColumn<String> get trackId =>
+      $composableBuilder(column: $table.trackId, builder: (column) => column);
+
+  GeneratedColumn<String> get trackName =>
+      $composableBuilder(column: $table.trackName, builder: (column) => column);
+
+  GeneratedColumn<String> get trackProvider => $composableBuilder(
+      column: $table.trackProvider, builder: (column) => column);
+
+  GeneratedColumn<String> get audioSourcePlugin => $composableBuilder(
+      column: $table.audioSourcePlugin, builder: (column) => column);
+
+  GeneratedColumn<bool> get isLocal =>
+      $composableBuilder(column: $table.isLocal, builder: (column) => column);
+
+  GeneratedColumn<bool> get wasDownloaded => $composableBuilder(
+      column: $table.wasDownloaded, builder: (column) => column);
+
+  GeneratedColumn<bool> get isRemoteDevice => $composableBuilder(
+      column: $table.isRemoteDevice, builder: (column) => column);
+
+  GeneratedColumn<int> get trackDurationMs => $composableBuilder(
+      column: $table.trackDurationMs, builder: (column) => column);
+
+  GeneratedColumn<int> get listenedMs => $composableBuilder(
+      column: $table.listenedMs, builder: (column) => column);
+
+  GeneratedColumn<int> get startPositionMs => $composableBuilder(
+      column: $table.startPositionMs, builder: (column) => column);
+
+  GeneratedColumn<int> get endPositionMs => $composableBuilder(
+      column: $table.endPositionMs, builder: (column) => column);
+
+  GeneratedColumn<int> get seekCount =>
+      $composableBuilder(column: $table.seekCount, builder: (column) => column);
+
+  GeneratedColumn<bool> get wasSeeked =>
+      $composableBuilder(column: $table.wasSeeked, builder: (column) => column);
+
+  GeneratedColumn<String> get completion => $composableBuilder(
+      column: $table.completion, builder: (column) => column);
+
+  GeneratedColumn<double> get completionRatio => $composableBuilder(
+      column: $table.completionRatio, builder: (column) => column);
+
+  GeneratedColumn<bool> get countedStream => $composableBuilder(
+      column: $table.countedStream, builder: (column) => column);
+
+  GeneratedColumn<bool> get spotify30Stream => $composableBuilder(
+      column: $table.spotify30Stream, builder: (column) => column);
+
+  GeneratedColumn<int> get streamThresholdMs => $composableBuilder(
+      column: $table.streamThresholdMs, builder: (column) => column);
+
+  GeneratedColumn<bool> get userInitiated => $composableBuilder(
+      column: $table.userInitiated, builder: (column) => column);
+
+  GeneratedColumn<String> get trigger =>
+      $composableBuilder(column: $table.trigger, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceKind => $composableBuilder(
+      column: $table.sourceKind, builder: (column) => column);
+
+  GeneratedColumn<String> get collectionId => $composableBuilder(
+      column: $table.collectionId, builder: (column) => column);
+
+  GeneratedColumn<String> get collectionName => $composableBuilder(
+      column: $table.collectionName, builder: (column) => column);
+
+  GeneratedColumn<String> get collectionType => $composableBuilder(
+      column: $table.collectionType, builder: (column) => column);
+
+  GeneratedColumn<int> get queueIndex => $composableBuilder(
+      column: $table.queueIndex, builder: (column) => column);
+
+  GeneratedColumn<int> get queueLength => $composableBuilder(
+      column: $table.queueLength, builder: (column) => column);
+
+  GeneratedColumn<String> get repeatMode => $composableBuilder(
+      column: $table.repeatMode, builder: (column) => column);
+
+  GeneratedColumn<bool> get shuffle =>
+      $composableBuilder(column: $table.shuffle, builder: (column) => column);
+
+  GeneratedColumn<double> get playbackSpeed => $composableBuilder(
+      column: $table.playbackSpeed, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get deviceId =>
+      $composableBuilder(column: $table.deviceId, builder: (column) => column);
+
+  GeneratedColumn<String> get platform =>
+      $composableBuilder(column: $table.platform, builder: (column) => column);
+
+  GeneratedColumn<String> get appVersion => $composableBuilder(
+      column: $table.appVersion, builder: (column) => column);
+
+  GeneratedColumn<String> get localTimestamp => $composableBuilder(
+      column: $table.localTimestamp, builder: (column) => column);
+
+  GeneratedColumn<String> get tzName =>
+      $composableBuilder(column: $table.tzName, builder: (column) => column);
+
+  GeneratedColumn<int> get tzOffsetMinutes => $composableBuilder(
+      column: $table.tzOffsetMinutes, builder: (column) => column);
+
+  GeneratedColumn<String> get localDate =>
+      $composableBuilder(column: $table.localDate, builder: (column) => column);
+
+  GeneratedColumn<int> get localHour =>
+      $composableBuilder(column: $table.localHour, builder: (column) => column);
+
+  GeneratedColumn<int> get localWeekday => $composableBuilder(
+      column: $table.localWeekday, builder: (column) => column);
+
+  GeneratedColumn<String> get isrc =>
+      $composableBuilder(column: $table.isrc, builder: (column) => column);
+
+  GeneratedColumn<bool> get explicit =>
+      $composableBuilder(column: $table.explicit, builder: (column) => column);
+
+  GeneratedColumn<String> get albumId =>
+      $composableBuilder(column: $table.albumId, builder: (column) => column);
+
+  GeneratedColumn<String> get albumName =>
+      $composableBuilder(column: $table.albumName, builder: (column) => column);
+
+  GeneratedColumn<String> get albumType =>
+      $composableBuilder(column: $table.albumType, builder: (column) => column);
+
+  GeneratedColumn<String> get albumReleaseDate => $composableBuilder(
+      column: $table.albumReleaseDate, builder: (column) => column);
+
+  GeneratedColumn<String> get artistIds =>
+      $composableBuilder(column: $table.artistIds, builder: (column) => column);
+
+  GeneratedColumn<String> get artistNames => $composableBuilder(
+      column: $table.artistNames, builder: (column) => column);
+
+  GeneratedColumn<String> get artistGenres => $composableBuilder(
+      column: $table.artistGenres, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Map<String, dynamic>, String>
+      get snapshotJson => $composableBuilder(
+          column: $table.snapshotJson, builder: (column) => column);
+}
+
+class $$ListenEventTableTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ListenEventTableTable,
+    ListenEventTableData,
+    $$ListenEventTableTableFilterComposer,
+    $$ListenEventTableTableOrderingComposer,
+    $$ListenEventTableTableAnnotationComposer,
+    $$ListenEventTableTableCreateCompanionBuilder,
+    $$ListenEventTableTableUpdateCompanionBuilder,
+    (
+      ListenEventTableData,
+      BaseReferences<_$AppDatabase, $ListenEventTableTable,
+          ListenEventTableData>
+    ),
+    ListenEventTableData,
+    PrefetchHooks Function()> {
+  $$ListenEventTableTableTableManager(
+      _$AppDatabase db, $ListenEventTableTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ListenEventTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ListenEventTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ListenEventTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String> eventId = const Value.absent(),
+            Value<String> origin = const Value.absent(),
+            Value<bool> backfilled = const Value.absent(),
+            Value<bool> estimated = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> listenStartedAtUtc = const Value.absent(),
+            Value<DateTime?> listenEndedAtUtc = const Value.absent(),
+            Value<String?> trackId = const Value.absent(),
+            Value<String?> trackName = const Value.absent(),
+            Value<String?> trackProvider = const Value.absent(),
+            Value<String?> audioSourcePlugin = const Value.absent(),
+            Value<bool> isLocal = const Value.absent(),
+            Value<bool> wasDownloaded = const Value.absent(),
+            Value<bool> isRemoteDevice = const Value.absent(),
+            Value<int?> trackDurationMs = const Value.absent(),
+            Value<int?> listenedMs = const Value.absent(),
+            Value<int?> startPositionMs = const Value.absent(),
+            Value<int?> endPositionMs = const Value.absent(),
+            Value<int?> seekCount = const Value.absent(),
+            Value<bool?> wasSeeked = const Value.absent(),
+            Value<String> completion = const Value.absent(),
+            Value<double?> completionRatio = const Value.absent(),
+            Value<bool> countedStream = const Value.absent(),
+            Value<bool> spotify30Stream = const Value.absent(),
+            Value<int?> streamThresholdMs = const Value.absent(),
+            Value<bool> userInitiated = const Value.absent(),
+            Value<String> trigger = const Value.absent(),
+            Value<String> sourceKind = const Value.absent(),
+            Value<String?> collectionId = const Value.absent(),
+            Value<String?> collectionName = const Value.absent(),
+            Value<String?> collectionType = const Value.absent(),
+            Value<int?> queueIndex = const Value.absent(),
+            Value<int?> queueLength = const Value.absent(),
+            Value<String> repeatMode = const Value.absent(),
+            Value<bool?> shuffle = const Value.absent(),
+            Value<double?> playbackSpeed = const Value.absent(),
+            Value<String?> sessionId = const Value.absent(),
+            Value<String?> deviceId = const Value.absent(),
+            Value<String?> platform = const Value.absent(),
+            Value<String?> appVersion = const Value.absent(),
+            Value<String?> localTimestamp = const Value.absent(),
+            Value<String?> tzName = const Value.absent(),
+            Value<int?> tzOffsetMinutes = const Value.absent(),
+            Value<String?> localDate = const Value.absent(),
+            Value<int?> localHour = const Value.absent(),
+            Value<int?> localWeekday = const Value.absent(),
+            Value<String?> isrc = const Value.absent(),
+            Value<bool?> explicit = const Value.absent(),
+            Value<String?> albumId = const Value.absent(),
+            Value<String?> albumName = const Value.absent(),
+            Value<String> albumType = const Value.absent(),
+            Value<String?> albumReleaseDate = const Value.absent(),
+            Value<String?> artistIds = const Value.absent(),
+            Value<String?> artistNames = const Value.absent(),
+            Value<String?> artistGenres = const Value.absent(),
+            Value<Map<String, dynamic>> snapshotJson = const Value.absent(),
+          }) =>
+              ListenEventTableCompanion(
+            id: id,
+            eventId: eventId,
+            origin: origin,
+            backfilled: backfilled,
+            estimated: estimated,
+            kind: kind,
+            createdAt: createdAt,
+            listenStartedAtUtc: listenStartedAtUtc,
+            listenEndedAtUtc: listenEndedAtUtc,
+            trackId: trackId,
+            trackName: trackName,
+            trackProvider: trackProvider,
+            audioSourcePlugin: audioSourcePlugin,
+            isLocal: isLocal,
+            wasDownloaded: wasDownloaded,
+            isRemoteDevice: isRemoteDevice,
+            trackDurationMs: trackDurationMs,
+            listenedMs: listenedMs,
+            startPositionMs: startPositionMs,
+            endPositionMs: endPositionMs,
+            seekCount: seekCount,
+            wasSeeked: wasSeeked,
+            completion: completion,
+            completionRatio: completionRatio,
+            countedStream: countedStream,
+            spotify30Stream: spotify30Stream,
+            streamThresholdMs: streamThresholdMs,
+            userInitiated: userInitiated,
+            trigger: trigger,
+            sourceKind: sourceKind,
+            collectionId: collectionId,
+            collectionName: collectionName,
+            collectionType: collectionType,
+            queueIndex: queueIndex,
+            queueLength: queueLength,
+            repeatMode: repeatMode,
+            shuffle: shuffle,
+            playbackSpeed: playbackSpeed,
+            sessionId: sessionId,
+            deviceId: deviceId,
+            platform: platform,
+            appVersion: appVersion,
+            localTimestamp: localTimestamp,
+            tzName: tzName,
+            tzOffsetMinutes: tzOffsetMinutes,
+            localDate: localDate,
+            localHour: localHour,
+            localWeekday: localWeekday,
+            isrc: isrc,
+            explicit: explicit,
+            albumId: albumId,
+            albumName: albumName,
+            albumType: albumType,
+            albumReleaseDate: albumReleaseDate,
+            artistIds: artistIds,
+            artistNames: artistNames,
+            artistGenres: artistGenres,
+            snapshotJson: snapshotJson,
+          ),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            required String eventId,
+            Value<String> origin = const Value.absent(),
+            Value<bool> backfilled = const Value.absent(),
+            Value<bool> estimated = const Value.absent(),
+            Value<String> kind = const Value.absent(),
+            Value<DateTime> createdAt = const Value.absent(),
+            Value<DateTime?> listenStartedAtUtc = const Value.absent(),
+            Value<DateTime?> listenEndedAtUtc = const Value.absent(),
+            Value<String?> trackId = const Value.absent(),
+            Value<String?> trackName = const Value.absent(),
+            Value<String?> trackProvider = const Value.absent(),
+            Value<String?> audioSourcePlugin = const Value.absent(),
+            Value<bool> isLocal = const Value.absent(),
+            Value<bool> wasDownloaded = const Value.absent(),
+            Value<bool> isRemoteDevice = const Value.absent(),
+            Value<int?> trackDurationMs = const Value.absent(),
+            Value<int?> listenedMs = const Value.absent(),
+            Value<int?> startPositionMs = const Value.absent(),
+            Value<int?> endPositionMs = const Value.absent(),
+            Value<int?> seekCount = const Value.absent(),
+            Value<bool?> wasSeeked = const Value.absent(),
+            Value<String> completion = const Value.absent(),
+            Value<double?> completionRatio = const Value.absent(),
+            Value<bool> countedStream = const Value.absent(),
+            Value<bool> spotify30Stream = const Value.absent(),
+            Value<int?> streamThresholdMs = const Value.absent(),
+            Value<bool> userInitiated = const Value.absent(),
+            Value<String> trigger = const Value.absent(),
+            Value<String> sourceKind = const Value.absent(),
+            Value<String?> collectionId = const Value.absent(),
+            Value<String?> collectionName = const Value.absent(),
+            Value<String?> collectionType = const Value.absent(),
+            Value<int?> queueIndex = const Value.absent(),
+            Value<int?> queueLength = const Value.absent(),
+            Value<String> repeatMode = const Value.absent(),
+            Value<bool?> shuffle = const Value.absent(),
+            Value<double?> playbackSpeed = const Value.absent(),
+            Value<String?> sessionId = const Value.absent(),
+            Value<String?> deviceId = const Value.absent(),
+            Value<String?> platform = const Value.absent(),
+            Value<String?> appVersion = const Value.absent(),
+            Value<String?> localTimestamp = const Value.absent(),
+            Value<String?> tzName = const Value.absent(),
+            Value<int?> tzOffsetMinutes = const Value.absent(),
+            Value<String?> localDate = const Value.absent(),
+            Value<int?> localHour = const Value.absent(),
+            Value<int?> localWeekday = const Value.absent(),
+            Value<String?> isrc = const Value.absent(),
+            Value<bool?> explicit = const Value.absent(),
+            Value<String?> albumId = const Value.absent(),
+            Value<String?> albumName = const Value.absent(),
+            Value<String> albumType = const Value.absent(),
+            Value<String?> albumReleaseDate = const Value.absent(),
+            Value<String?> artistIds = const Value.absent(),
+            Value<String?> artistNames = const Value.absent(),
+            Value<String?> artistGenres = const Value.absent(),
+            required Map<String, dynamic> snapshotJson,
+          }) =>
+              ListenEventTableCompanion.insert(
+            id: id,
+            eventId: eventId,
+            origin: origin,
+            backfilled: backfilled,
+            estimated: estimated,
+            kind: kind,
+            createdAt: createdAt,
+            listenStartedAtUtc: listenStartedAtUtc,
+            listenEndedAtUtc: listenEndedAtUtc,
+            trackId: trackId,
+            trackName: trackName,
+            trackProvider: trackProvider,
+            audioSourcePlugin: audioSourcePlugin,
+            isLocal: isLocal,
+            wasDownloaded: wasDownloaded,
+            isRemoteDevice: isRemoteDevice,
+            trackDurationMs: trackDurationMs,
+            listenedMs: listenedMs,
+            startPositionMs: startPositionMs,
+            endPositionMs: endPositionMs,
+            seekCount: seekCount,
+            wasSeeked: wasSeeked,
+            completion: completion,
+            completionRatio: completionRatio,
+            countedStream: countedStream,
+            spotify30Stream: spotify30Stream,
+            streamThresholdMs: streamThresholdMs,
+            userInitiated: userInitiated,
+            trigger: trigger,
+            sourceKind: sourceKind,
+            collectionId: collectionId,
+            collectionName: collectionName,
+            collectionType: collectionType,
+            queueIndex: queueIndex,
+            queueLength: queueLength,
+            repeatMode: repeatMode,
+            shuffle: shuffle,
+            playbackSpeed: playbackSpeed,
+            sessionId: sessionId,
+            deviceId: deviceId,
+            platform: platform,
+            appVersion: appVersion,
+            localTimestamp: localTimestamp,
+            tzName: tzName,
+            tzOffsetMinutes: tzOffsetMinutes,
+            localDate: localDate,
+            localHour: localHour,
+            localWeekday: localWeekday,
+            isrc: isrc,
+            explicit: explicit,
+            albumId: albumId,
+            albumName: albumName,
+            albumType: albumType,
+            albumReleaseDate: albumReleaseDate,
+            artistIds: artistIds,
+            artistNames: artistNames,
+            artistGenres: artistGenres,
+            snapshotJson: snapshotJson,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ListenEventTableTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ListenEventTableTable,
+    ListenEventTableData,
+    $$ListenEventTableTableFilterComposer,
+    $$ListenEventTableTableOrderingComposer,
+    $$ListenEventTableTableAnnotationComposer,
+    $$ListenEventTableTableCreateCompanionBuilder,
+    $$ListenEventTableTableUpdateCompanionBuilder,
+    (
+      ListenEventTableData,
+      BaseReferences<_$AppDatabase, $ListenEventTableTable,
+          ListenEventTableData>
+    ),
+    ListenEventTableData,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11283,4 +14986,6 @@ class $AppDatabaseManager {
               _db, _db.playlistDownloadMirrorTable);
   $$RadioFavoritesTableTableTableManager get radioFavoritesTable =>
       $$RadioFavoritesTableTableTableManager(_db, _db.radioFavoritesTable);
+  $$ListenEventTableTableTableManager get listenEventTable =>
+      $$ListenEventTableTableTableManager(_db, _db.listenEventTable);
 }

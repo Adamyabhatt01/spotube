@@ -63,8 +63,7 @@ class _FakeQueueNotifier extends AudioPlayerNotifier {
 
   @override
   Future<void> insertMediaIntoBackend(SpotubeMedia media, int index) async {
-    medias = [...medias]
-      ..insert(index.clamp(0, medias.length), media.toMedia);
+    medias = [...medias]..insert(index.clamp(0, medias.length), media.toMedia);
   }
 
   @override
@@ -206,7 +205,8 @@ void main() {
 
   group('the queue follows the backend', () {
     test('a shuffle event without extras still reorders the queue', () async {
-      await player.load([_track('a'), _track('b'), _track('c')], autoPlay: true);
+      await player
+          .load([_track('a'), _track('b'), _track('c')], autoPlay: true);
       final before = player.state.tracks.map((t) => t.id).toList();
 
       // media_kit restores the payload from its own static uri→extras cache.
@@ -226,7 +226,8 @@ void main() {
     });
 
     test('a backend order that differs from the app order wins', () async {
-      await player.load([_track('a'), _track('b'), _track('c')], autoPlay: true);
+      await player
+          .load([_track('a'), _track('b'), _track('c')], autoPlay: true);
 
       // The backend holds the same three entries in another order — what a
       // shuffle (or a native reorder) produces.

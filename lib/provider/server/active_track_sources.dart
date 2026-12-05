@@ -8,8 +8,8 @@ final activeTrackSourcesProvider = FutureProvider<
     ({
       SourcedTrack? source,
       SourcedTrackNotifier? notifier,
-    SpotubeTrackObject track,
-  })?>((ref) async {
+      SpotubeTrackObject track,
+    })?>((ref) async {
   // Phase 2 perf (W.2): only activeTrack is consumed here. Selecting it
   // avoids rebuilding on playing/loop/shuffle/queue edits that leave the
   // active track unchanged. See test/player_active_track_select_test.dart.

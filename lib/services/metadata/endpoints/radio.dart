@@ -53,8 +53,7 @@ class MetadataPluginRadioEndpoint {
     required String provider,
     required String id,
   }) async {
-    final raw =
-        await hetuMetadataRadio.invoke("byId", positionalArgs: [id]);
+    final raw = await hetuMetadataRadio.invoke("byId", positionalArgs: [id]);
     if (raw == null) return null;
 
     final station = Map<String, dynamic>.from(raw as Map);
@@ -65,10 +64,9 @@ class MetadataPluginRadioEndpoint {
   }
 
   Future<List<RadioTag>> tags({int limit = 50}) async {
-    final raw = await hetuMetadataRadio
-        .invoke("tags", positionalArgs: [
-          {"limit": limit}
-        ]) as List;
+    final raw = await hetuMetadataRadio.invoke("tags", positionalArgs: [
+      {"limit": limit}
+    ]) as List;
 
     return raw
         .map((e) => RadioTag.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -76,10 +74,9 @@ class MetadataPluginRadioEndpoint {
   }
 
   Future<List<RadioCountry>> countries({int limit = 100}) async {
-    final raw = await hetuMetadataRadio
-        .invoke("countries", positionalArgs: [
-          {"limit": limit}
-        ]) as List;
+    final raw = await hetuMetadataRadio.invoke("countries", positionalArgs: [
+      {"limit": limit}
+    ]) as List;
 
     return raw
         .map((e) => RadioCountry.fromJson(Map<String, dynamic>.from(e as Map)))

@@ -81,12 +81,14 @@ class _FrameStats {
 
   double _percentile(List<Duration> values, double p) {
     if (values.isEmpty) return 0;
-    final sorted = [...values]..sort((a, b) => a.inMicroseconds.compareTo(b.inMicroseconds));
+    final sorted = [...values]
+      ..sort((a, b) => a.inMicroseconds.compareTo(b.inMicroseconds));
     final idx = ((sorted.length - 1) * p).round();
     return sorted[idx].inMicroseconds / 1000;
   }
 
-  int get jank => total.where((t) => t > const Duration(milliseconds: 16)).length;
+  int get jank =>
+      total.where((t) => t > const Duration(milliseconds: 16)).length;
 
   double get jankShare => frames == 0 ? 0 : jank / frames;
 
@@ -108,6 +110,7 @@ Future<_FrameStats> _runRound(
       stats.total.add(t.totalSpan);
     }
   }
+
   SchedulerBinding.instance.addTimingsCallback(callback);
 
   await tester.pumpWidget(
@@ -131,7 +134,8 @@ Future<_FrameStats> _runRound(
 
   // The drive: 8 flings plus settle time per round.
   for (var i = 0; i < 8; i++) {
-    await tester.fling(find.byType(SingleChildScrollView), const Offset(0, -1400), 2200);
+    await tester.fling(
+        find.byType(SingleChildScrollView), const Offset(0, -1400), 2200);
     await _pumpFor(tester, const Duration(milliseconds: 350));
   }
   await tester.pumpAndSettle();

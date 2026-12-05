@@ -12,13 +12,13 @@ import 'package:test/test.dart';
 /// test fails — which is the point. A contract nobody exercises is a contract
 /// nobody notices breaking.
 void main() {
-  final payload = jsonDecode(
-    File('conformance/kitchen-sink.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final payload =
+      jsonDecode(File('conformance/kitchen-sink.json').readAsStringSync())
+          as Map<String, dynamic>;
 
-  final schema = jsonDecode(
-    File('schemas/theme.v3.schema.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final schema =
+      jsonDecode(File('schemas/theme.v3.schema.json').readAsStringSync())
+          as Map<String, dynamic>;
 
   group('the kitchen sink', () {
     test('carries every top-level field the schema has', () {
@@ -35,8 +35,11 @@ void main() {
       for (final scheme in ['light', 'dark']) {
         final colors = payload[scheme] as Map<String, dynamic>;
         for (final role in properties) {
-          expect(colors.containsKey(role), isTrue,
-              reason: '$scheme.$role is missing');
+          expect(
+            colors.containsKey(role),
+            isTrue,
+            reason: '$scheme.$role is missing',
+          );
         }
       }
     });
@@ -48,8 +51,11 @@ void main() {
       }
       final buttons = components['buttons'] as Map<String, dynamic>;
       for (final variant in buttonVariants) {
-        expect(buttons.containsKey(variant), isTrue,
-            reason: 'missing buttons.$variant');
+        expect(
+          buttons.containsKey(variant),
+          isTrue,
+          reason: 'missing buttons.$variant',
+        );
       }
     });
 
@@ -58,10 +64,7 @@ void main() {
       expect(layout['navItems'], containsAll(navIds));
       expect(layout['navbarItems'], containsAll(navbarIds));
       expect(layout['libraryItems'], containsAll(libraryIds));
-      expect(
-        (layout['home'] as Map)['sections'],
-        containsAll(homeSectionIds),
-      );
+      expect((layout['home'] as Map)['sections'], containsAll(homeSectionIds));
       expect(
         (layout['settings'] as Map)['sections'],
         containsAll(settingsSectionIds),
@@ -123,7 +126,8 @@ void main() {
       expect(
         found,
         containsAll(uiNodeTypes.where((type) => type != 'search')),
-        reason: 'a node type the sink does not draw is a node type nobody '
+        reason:
+            'a node type the sink does not draw is a node type nobody '
             'has an example of',
       );
       // v4 retired the v3 `search` node in favour of `textField`, which the
@@ -140,8 +144,11 @@ void main() {
         if (type is String) {
           used.putIfAbsent(type, () => <String>{});
           for (final key in node.keys) {
-            if (key != 'type' && key != 'children' && key != 'action' &&
-                key != 'actions' && key != 'props') {
+            if (key != 'type' &&
+                key != 'children' &&
+                key != 'action' &&
+                key != 'actions' &&
+                key != 'props') {
               used[type]!.add(key);
             }
           }
@@ -165,8 +172,11 @@ void main() {
 
       for (final entry in uiNodeProps.entries) {
         if (entry.key == 'search') continue;
-        expect(used[entry.key], isNotNull,
-            reason: 'no ${entry.key} node in the kitchen sink');
+        expect(
+          used[entry.key],
+          isNotNull,
+          reason: 'no ${entry.key} node in the kitchen sink',
+        );
         for (final prop in entry.value) {
           expect(
             used[entry.key],
@@ -179,10 +189,13 @@ void main() {
       // The v4 replacement for `search`, checked against what v4 declares.
       final fieldProps = <String>[
         for (final prop in v4UiNodeProps['textField']!)
-          if (!v4EnvelopeProps.contains(prop)) prop
+          if (!v4EnvelopeProps.contains(prop)) prop,
       ];
-      expect(used['textField'], containsAll(fieldProps),
-          reason: 'the kitchen sink does not exercise textField\'s props');
+      expect(
+        used['textField'],
+        containsAll(fieldProps),
+        reason: 'the kitchen sink does not exercise textField\'s props',
+      );
 
       // Props v4 adds to a node type that already existed. A prop the sink
       // does not draw is a prop no fixture proves the host reads.
@@ -190,8 +203,9 @@ void main() {
         final base = uiNodeProps[entry.key];
         if (base == null || used[entry.key] == null) continue;
         final added = entry.value
-            .where((prop) =>
-                !base.contains(prop) && !v4EnvelopeProps.contains(prop))
+            .where(
+              (prop) => !base.contains(prop) && !v4EnvelopeProps.contains(prop),
+            )
             .toList();
         expect(
           used[entry.key],
@@ -215,15 +229,21 @@ void main() {
       // A slot name is a promise about where content ends up. The list is
       // closed, and this test is what keeps the docs and the code agreeing.
       for (final slot in slotNames) {
-        expect(slot, matches(RegExp(r'^[a-z]+\.[a-z_.]+$')),
-            reason: '$slot is not a slot name');
+        expect(
+          slot,
+          matches(RegExp(r'^[a-z]+\.[a-z_.]+$')),
+          reason: '$slot is not a slot name',
+        );
       }
     });
 
     test('the component groups are the ones the app knows', () {
       expect(componentGroups, isNotEmpty);
-      expect(componentGroups.toSet().length, componentGroups.length,
-          reason: 'a group is listed twice');
+      expect(
+        componentGroups.toSet().length,
+        componentGroups.length,
+        reason: 'a group is listed twice',
+      );
     });
 
     test('the bindings are namespaced', () {

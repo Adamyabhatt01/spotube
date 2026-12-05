@@ -80,9 +80,7 @@ Map<String, dynamic> staticThemePayload(CompiledTheme compiled) {
 /// artifact.
 Uint8List staticThemeBytes(CompiledTheme compiled) {
   final payload = staticThemePayload(compiled);
-  return Uint8List.fromList(
-    utf8.encode(jsonEncode(_sortedValue(payload))),
-  );
+  return Uint8List.fromList(utf8.encode(jsonEncode(_sortedValue(payload))));
 }
 
 /// A deep copy of [value] with every map's keys sorted.

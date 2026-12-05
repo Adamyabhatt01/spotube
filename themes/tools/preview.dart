@@ -13,7 +13,10 @@ import 'package:path/path.dart' as p;
 /// preview stub; the play button really does start and stop the record.
 void main(List<String> arguments) {
   final parser = ArgParser()
-    ..addOption('payload', help: 'Read this payload instead of conformance/<id>.json.')
+    ..addOption(
+      'payload',
+      help: 'Read this payload instead of conformance/<id>.json.',
+    )
     ..addOption('out', help: 'Write here instead of dist/preview/<id>.html.')
     ..addFlag('help', abbr: 'h', negatable: false);
 
@@ -32,8 +35,9 @@ void main(List<String> arguments) {
   }
 
   final id = (options.rest.isEmpty ? 'obsidian' : options.rest.first);
-  final repoRoot =
-      p.dirname(p.dirname(p.absolute(Platform.script.toFilePath())));
+  final repoRoot = p.dirname(
+    p.dirname(p.absolute(Platform.script.toFilePath())),
+  );
   final themeDir = Directory(p.join(repoRoot, 'themes', id));
   final payloadFile = File(
     (options['payload'] as String?) ??
@@ -54,8 +58,11 @@ void main(List<String> arguments) {
 
   final payload =
       jsonDecode(payloadFile.readAsStringSync()) as Map<String, dynamic>;
-  final html = PreviewBuilder(id: id, themeDir: themeDir.path, payload: payload)
-      .build();
+  final html = PreviewBuilder(
+    id: id,
+    themeDir: themeDir.path,
+    payload: payload,
+  ).build();
   final out = File(
     (options['out'] as String?) ??
         p.join(repoRoot, 'dist', 'preview', '$id.html'),
@@ -96,15 +103,16 @@ class PreviewBuilder {
 
   late final Map<String, dynamic> _ui =
       (payload['ui'] as Map?)?.cast<String, dynamic>() ?? const {};
-  late final Map<String, dynamic> _light =
-      (payload['light'] as Map).cast<String, dynamic>();
-  late final Map<String, dynamic> _dark =
-      (payload['dark'] as Map).cast<String, dynamic>();
+  late final Map<String, dynamic> _light = (payload['light'] as Map)
+      .cast<String, dynamic>();
+  late final Map<String, dynamic> _dark = (payload['dark'] as Map)
+      .cast<String, dynamic>();
   late final Map<String, String> _assets = _loadAssets();
   late final Map<String, String> _fonts = _loadFonts();
 
   String build() {
-    final brand = (payload['branding'] as Map?)?.cast<String, dynamic>() ??
+    final brand =
+        (payload['branding'] as Map?)?.cast<String, dynamic>() ??
         const <String, dynamic>{};
     final name = (brand['appName'] as String?) ?? id;
     final version = _manifestVersion();
@@ -199,8 +207,9 @@ ${_script()}
     if (!dir.existsSync()) return const {};
     final assets = <String, String>{};
     for (final file in dir.listSync(recursive: true).whereType<File>()) {
-      final relative =
-          p.relative(file.path, from: dir.path).replaceAll(r'\', '/');
+      final relative = p
+          .relative(file.path, from: dir.path)
+          .replaceAll(r'\', '/');
       assets['asset://$relative'] = _dataUri(file);
     }
     return assets;
@@ -208,8 +217,8 @@ ${_script()}
 
   Map<String, String> _loadFonts() {
     final fonts = <String, String>{};
-    final entries = ((payload['typography'] as Map?)?['fonts'] as List?) ??
-        const [];
+    final entries =
+        ((payload['typography'] as Map?)?['fonts'] as List?) ?? const [];
     for (final entry in entries.cast<Map>()) {
       final asset = entry['asset'];
       if (asset is! String) continue;
@@ -272,14 +281,20 @@ ${_script()}
     final buffer = StringBuffer();
     void vars(Map<String, dynamic> palette) {
       for (final entry in palette.entries) {
-        buffer.writeln('  --${entry.key}: ${_cssColor(entry.value.toString())};');
+        buffer.writeln(
+          '  --${entry.key}: ${_cssColor(entry.value.toString())};',
+        );
       }
     }
 
     buffer.writeln(':root, [data-mode="dark"] {');
     vars(_dark);
-    buffer.writeln('  --font-body: ${_family((payload['typography'] as Map?)?['family'])};');
-    buffer.writeln('  --font-brand: ${_family((payload['typography'] as Map?)?['brandFamily'])};');
+    buffer.writeln(
+      '  --font-body: ${_family((payload['typography'] as Map?)?['family'])};',
+    );
+    buffer.writeln(
+      '  --font-brand: ${_family((payload['typography'] as Map?)?['brandFamily'])};',
+    );
     buffer.writeln('}');
     buffer.writeln('[data-mode="light"] {');
     vars(_light);
@@ -290,7 +305,8 @@ ${_script()}
   String _baseCss() {
     final background = (payload['background'] as Map?) ?? const {};
     final scale = (background['scale'] as num?)?.toInt() ?? 1;
-    final tile = background['source'] == 'asset' && background['asset'] is String
+    final tile =
+        background['source'] == 'asset' && background['asset'] is String
         ? _assets[background['asset']] ?? ''
         : '';
     final tileSize = 32 * scale;
@@ -489,35 +505,47 @@ body.is-playing .gated { animation-play-state: running; }
     final screens = (_ui['screens'] as Map?)?.cast<String, dynamic>();
     if (screens == null) return '';
     return screens.entries
-        .map((entry) =>
-            '<button class="chip" data-screen-button="${_escape(entry.key)}" '
-            'onclick="showScreen(\'${_js(entry.key)}\')">'
-            '${_escape(((entry.value as Map)['title'] as String?) ?? entry.key)}</button>')
+        .map(
+          (entry) =>
+              '<button class="chip" data-screen-button="${_escape(entry.key)}" '
+              'onclick="showScreen(\'${_js(entry.key)}\')">'
+              '${_escape(((entry.value as Map)['title'] as String?) ?? entry.key)}</button>',
+        )
         .join('\n    ');
   }
 
   String _navItems() {
-    final items = ((payload['layout'] as Map?)?['navItems'] as List?) ??
+    final items =
+        ((payload['layout'] as Map?)?['navItems'] as List?) ??
         const ['home', 'search', 'radio', 'stats'];
-    return items.map((item) {
-      final name = item.toString();
-      final label = name[0].toUpperCase() + name.substring(1);
-      final icon = _icon(name, 18);
-      return '<div class="mock-item${name == 'home' ? ' active' : ''}">$icon<span>$label</span></div>';
-    }).join('\n');
+    return items
+        .map((item) {
+          final name = item.toString();
+          final label = name[0].toUpperCase() + name.substring(1);
+          final icon = _icon(name, 18);
+          return '<div class="mock-item${name == 'home' ? ' active' : ''}">$icon<span>$label</span></div>';
+        })
+        .join('\n');
   }
 
   String _libraryItems() {
-    final items = ((payload['layout'] as Map?)?['libraryItems'] as List?) ??
+    final items =
+        ((payload['layout'] as Map?)?['libraryItems'] as List?) ??
         const ['playlists', 'artists', 'albums'];
-    return items.map((item) {
-      final label = item
-          .toString()
-          .split('_')
-          .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
-          .join(' ');
-      return '<div class="mock-item">${_icon('library', 18)}<span>$label</span></div>';
-    }).join('\n');
+    return items
+        .map((item) {
+          final label = item
+              .toString()
+              .split('_')
+              .map(
+                (part) => part.isEmpty
+                    ? part
+                    : part[0].toUpperCase() + part.substring(1),
+              )
+              .join(' ');
+          return '<div class="mock-item">${_icon('library', 18)}<span>$label</span></div>';
+        })
+        .join('\n');
   }
 
   // ------------------------------------------------------------------ node
@@ -561,7 +589,11 @@ body.is-playing .gated { animation-play-state: running; }
       case 'text':
         return _text(props);
       case 'icon':
-        return _icon((props['icon'] as String?) ?? 'play', (props['size'] as num?)?.toInt() ?? 18, props['color']);
+        return _icon(
+          (props['icon'] as String?) ?? 'play',
+          (props['size'] as num?)?.toInt() ?? 18,
+          props['color'],
+        );
       case 'image':
         return _image(props);
       case 'button':
@@ -637,8 +669,10 @@ body.is-playing .gated { animation-play-state: running; }
       ..write('letter-spacing:${props['letterSpacing'] ?? 0}px;');
     if (props['uppercase'] == true) style.write('text-transform:uppercase;');
     if (maxLines != null) {
-      style.write('display:-webkit-box;-webkit-box-orient:vertical;'
-          '-webkit-line-clamp:${maxLines.toInt()};overflow:hidden;');
+      style.write(
+        'display:-webkit-box;-webkit-box-orient:vertical;'
+        '-webkit-line-clamp:${maxLines.toInt()};overflow:hidden;',
+      );
     }
     if (overflow == 'ellipsis') style.write('text-overflow:ellipsis;');
     return '<div class="node-text" style="$style">${_escape(value)}</div>';
@@ -666,7 +700,9 @@ body.is-playing .gated { animation-play-state: running; }
       return '<div class="node-img" style="$style background:var(--muted);"></div>';
     }
     if (props['tile'] == true) {
-      style.write("background-image:url('$uri');background-repeat:repeat;image-rendering:pixelated;");
+      style.write(
+        "background-image:url('$uri');background-repeat:repeat;image-rendering:pixelated;",
+      );
       return '<div class="node-img" style="$style"></div>';
     }
     return '<img class="node-img" src="$uri" alt="" style="$style;object-fit:$fit;">';
@@ -682,9 +718,10 @@ body.is-playing .gated { animation-play-state: running; }
 
   String _button(Map<String, dynamic> props, Map<String, dynamic> node) {
     final variant = (props['variant'] as String?) ?? 'primary';
-    final style = (((payload['components'] as Map?)?['buttons'] as Map?)
-            ?[variant] as Map?)
-        ?.cast<String, dynamic>() ??
+    final style =
+        (((payload['components'] as Map?)?['buttons'] as Map?)?[variant]
+                as Map?)
+            ?.cast<String, dynamic>() ??
         const <String, dynamic>{};
     final scale = switch (props['size']) {
       'small' => 0.85,
@@ -703,18 +740,18 @@ body.is-playing .gated { animation-play-state: running; }
     final action = node['action'] is Map
         ? node['action'] as Map
         : (node['actions'] is List && (node['actions'] as List).isNotEmpty
-            ? (node['actions'] as List).first as Map
-            : null);
+              ? (node['actions'] as List).first as Map
+              : null);
     final actionType = (action?['type'] as String?) ?? '';
     final target = action?['args'] is Map
         ? ((action!['args'] as Map)['target']?.toString() ?? '')
         : '';
     final label = props['label'];
     final icon = props['icon'];
-    final iconHtml = icon is String ? _icon(icon, iconSize.round(), foreground) : '';
-    final labelHtml = label is String
-        ? '<span>${_escape(label)}</span>'
+    final iconHtml = icon is String
+        ? _icon(icon, iconSize.round(), foreground)
         : '';
+    final labelHtml = label is String ? '<span>${_escape(label)}</span>' : '';
     return '<button class="node-button" style="background:$background;color:$foreground;'
         'border-color:$border;border-width:${borderWidth.toInt()}px;border-radius:${radius.toInt()}px;'
         'padding:${padding.round()}px ${(padding * 1.2).round()}px;font-size:${fontSize.round()}px;'
@@ -729,9 +766,13 @@ body.is-playing .gated { animation-play-state: running; }
       ..write('border-radius:${_px(props['radius'] ?? 0)};')
       ..write('background:${_color(props['background'] ?? '@card')};')
       ..write('color:${_color(props['foreground'] ?? '@cardForeground')};')
-      ..write('border:${_px(props['borderWidth'] ?? 0)} solid ${_color(props['borderColor'] ?? 'transparent')};')
+      ..write(
+        'border:${_px(props['borderWidth'] ?? 0)} solid ${_color(props['borderColor'] ?? 'transparent')};',
+      )
       ..write('opacity:${props['opacity'] ?? 1};');
-    final classes = (props['borderWidth'] as num? ?? 0) > 0 ? 'node-card card-pixel' : 'node-card';
+    final classes = (props['borderWidth'] as num? ?? 0) > 0
+        ? 'node-card card-pixel'
+        : 'node-card';
     return '<div class="$classes" style="$style">${children.map(_node).join()}</div>';
   }
 
@@ -743,15 +784,14 @@ body.is-playing .gated { animation-play-state: running; }
     if (props['invert'] == true) pass = !pass;
     final chosen = children.whereType<Map>().toList();
     if (chosen.isEmpty) return '';
-    final node = pass
-        ? chosen.first
-        : (chosen.length > 1 ? chosen[1] : null);
+    final node = pass ? chosen.first : (chosen.length > 1 ? chosen[1] : null);
     return node == null ? '' : _node(node);
   }
 
   String _animate(Map<String, dynamic> props, List children) {
     final kind = (props['kind'] as String?) ?? 'rotate';
-    final duration = (props['duration'] as num?)?.toInt() ??
+    final duration =
+        (props['duration'] as num?)?.toInt() ??
         (kind == 'rotate' ? 24000 : 2400);
     final curve = switch (props['curve']) {
       'linear' => 'linear',
@@ -770,8 +810,11 @@ body.is-playing .gated { animation-play-state: running; }
       _ => 'spin',
     };
     final gated = props['bind'] == 'player.playing';
-    final reverse = props['reverse'] == true ? 'animation-direction:reverse;' : '';
-    final style = '--dur:${(duration / 1000).toStringAsFixed(2)}s;'
+    final reverse = props['reverse'] == true
+        ? 'animation-direction:reverse;'
+        : '';
+    final style =
+        '--dur:${(duration / 1000).toStringAsFixed(2)}s;'
         'animation-duration:${(duration / 1000).toStringAsFixed(2)}s;'
         'animation-timing-function:$curve;'
         'animation-name:obsidian-${kind == 'rotate' ? 'spin' : kind};$reverse';
@@ -818,28 +861,29 @@ body.is-playing .gated { animation-play-state: running; }
   Map<String, dynamic>? _darkIconOverrides() {
     final icons = payload['icons'] as Map?;
     final overrides = icons?['overrides'];
-    return overrides is Map
-        ? overrides.cast<String, dynamic>()
-        : null;
+    return overrides is Map ? overrides.cast<String, dynamic>() : null;
   }
 
   // -------------------------------------------------------------- samples
 
   String _componentSheet() {
-    final buttons = ((payload['components'] as Map?)?['buttons'] as Map?) ??
-        const {};
+    final buttons =
+        ((payload['components'] as Map?)?['buttons'] as Map?) ?? const {};
     final buttonSamples = buttons.entries.map((entry) {
       final style = (entry.value as Map).cast<String, dynamic>();
       return _sampleButton(entry.key, style);
     }).join();
 
-    final card = ((payload['components'] as Map?)?['card'] as Map?)
+    final card =
+        ((payload['components'] as Map?)?['card'] as Map?)
             ?.cast<String, dynamic>() ??
         const <String, dynamic>{};
-    final input = ((payload['components'] as Map?)?['input'] as Map?)
+    final input =
+        ((payload['components'] as Map?)?['input'] as Map?)
             ?.cast<String, dynamic>() ??
         const <String, dynamic>{};
-    final badge = ((payload['components'] as Map?)?['badge'] as Map?)
+    final badge =
+        ((payload['components'] as Map?)?['badge'] as Map?)
             ?.cast<String, dynamic>() ??
         const <String, dynamic>{};
 
@@ -906,10 +950,14 @@ body.is-playing .gated { animation-play-state: running; }
 
   String _tokens() {
     final tokens = <String>[
-      if (payload['radius'] is Map) 'radius ${(payload['radius'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
-      if (payload['spacing'] is Map) 'spacing ${(payload['spacing'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
-      if (payload['motion'] is Map) 'motion ${(payload['motion'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
-      if (payload['typography'] is Map) 'type ${(payload['typography'] as Map)['family']} / ${(payload['typography'] as Map)['brandFamily']}',
+      if (payload['radius'] is Map)
+        'radius ${(payload['radius'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
+      if (payload['spacing'] is Map)
+        'spacing ${(payload['spacing'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
+      if (payload['motion'] is Map)
+        'motion ${(payload['motion'] as Map).entries.map((e) => '${e.key}=${e.value}').join(' ')}',
+      if (payload['typography'] is Map)
+        'type ${(payload['typography'] as Map)['family']} / ${(payload['typography'] as Map)['brandFamily']}',
       'icons ${_darkIconOverrides()?.length ?? 0} overrides',
       'dock ${(payload['layout'] as Map?)?['player']?['dock'] ?? 'full'}',
       'background ${(payload['background'] as Map?)?['source'] ?? 'none'} · tile=${(payload['background'] as Map?)?['tile'] ?? false} · scale=${(payload['background'] as Map?)?['scale'] ?? 1}',
@@ -964,35 +1012,35 @@ body.is-playing .gated { animation-play-state: running; }
   }
 
   String _align(Object? value) => switch (value) {
-        'center' => 'center',
-        'end' => 'flex-end',
-        'stretch' => 'stretch',
-        'topLeft' || 'topCenter' || 'topRight' => 'flex-start',
-        'bottomLeft' || 'bottomCenter' || 'bottomRight' => 'flex-end',
-        'centerLeft' || 'centerRight' || 'center' => 'center',
-        _ => 'flex-start',
-      };
+    'center' => 'center',
+    'end' => 'flex-end',
+    'stretch' => 'stretch',
+    'topLeft' || 'topCenter' || 'topRight' => 'flex-start',
+    'bottomLeft' || 'bottomCenter' || 'bottomRight' => 'flex-end',
+    'centerLeft' || 'centerRight' || 'center' => 'center',
+    _ => 'flex-start',
+  };
 
   String _justify(Object? value) => switch (value) {
-        'center' => 'center',
-        'end' => 'flex-end',
-        'spaceBetween' => 'space-between',
-        'spaceAround' => 'space-around',
-        'spaceEvenly' => 'space-evenly',
-        _ => 'flex-start',
-      };
+    'center' => 'center',
+    'end' => 'flex-end',
+    'spaceBetween' => 'space-between',
+    'spaceAround' => 'space-around',
+    'spaceEvenly' => 'space-evenly',
+    _ => 'flex-start',
+  };
 
   String _place(Object? value) => switch (value) {
-        'topLeft' => 'start start',
-        'topCenter' => 'start center',
-        'topRight' => 'start end',
-        'centerLeft' => 'center start',
-        'centerRight' => 'center end',
-        'bottomLeft' => 'end start',
-        'bottomCenter' => 'end center',
-        'bottomRight' => 'end end',
-        _ => 'center center',
-      };
+    'topLeft' => 'start start',
+    'topCenter' => 'start center',
+    'topRight' => 'start end',
+    'centerLeft' => 'center start',
+    'centerRight' => 'center end',
+    'bottomLeft' => 'end start',
+    'bottomCenter' => 'end center',
+    'bottomRight' => 'end end',
+    _ => 'center center',
+  };
 
   String _escape(String value) => value
       .replaceAll('&', '&amp;')
@@ -1001,7 +1049,8 @@ body.is-playing .gated { animation-play-state: running; }
       .replaceAll('"', '&quot;')
       .replaceAll("'", '&#39;');
 
-  String _js(String value) => value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
+  String _js(String value) =>
+      value.replaceAll(r'\', r'\\').replaceAll("'", r"\'");
 
   String _img(String asset, String size, String className) {
     final uri = _assets[asset];
@@ -1014,7 +1063,8 @@ body.is-playing .gated { animation-play-state: running; }
     final background = _cssColor((_dark['background'] as String?) ?? '#07060b');
     // A little end-stone night, 32 pixels square, so the record has something
     // worth turning. The host supplies real artwork; this is preview furniture.
-    final svg = '''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 32 32" shape-rendering="crispEdges">
+    final svg =
+        '''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 32 32" shape-rendering="crispEdges">
 <rect width="32" height="32" fill="$background"/>
 <rect y="0" width="32" height="10" fill="#0d0914"/>
 <rect y="10" width="32" height="8" fill="#140d1e"/>
@@ -1054,7 +1104,8 @@ body.is-playing .gated { animation-play-state: running; }
   }
 
   String _avatarSvg() {
-    const svg = '''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    const svg =
+        '''<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16" shape-rendering="crispEdges">
 <rect width="16" height="16" fill="#1b1426"/>
 <rect x="4" y="3" width="8" height="8" fill="#a855f7"/>
 <rect x="5" y="5" width="2" height="2" fill="#0b0712"/>

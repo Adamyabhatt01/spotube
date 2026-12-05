@@ -227,8 +227,7 @@ class ThemeUiBindingRegistry {
         phase: 'system'),
     ThemeUiBindingDefinition('radio.error', ThemeUiBindingKind.string, 'radio',
         phase: 'system'),
-    ThemeUiBindingDefinition(
-        'radio.stations', ThemeUiBindingKind.list, 'radio',
+    ThemeUiBindingDefinition('radio.stations', ThemeUiBindingKind.list, 'radio',
         phase: 'system'),
     ThemeUiBindingDefinition(
         'connect.available', ThemeUiBindingKind.boolean, 'connect',

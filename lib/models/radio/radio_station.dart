@@ -22,14 +22,12 @@ class RadioStation with _$RadioStation {
 
     /// Which [RadioDirectoryProvider.id] produced this station.
     required String provider,
-
     required String name,
 
     /// The URL handed to the media backend to start playback. Providers must
     /// hand back an already-resolved `http`/`https` URL; scheme validation is
     /// enforced at the provider edge, not trusted from the model.
     required String streamUrl,
-
     @Default(<String>[]) List<String> tags,
     String? country,
     String? faviconUrl,

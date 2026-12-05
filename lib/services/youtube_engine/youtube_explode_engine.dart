@@ -1,6 +1,7 @@
 import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
+import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
 import 'package:spotube/utils/perf_counters.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -178,11 +179,11 @@ class IsolatedYoutubeExplode {
               .then((s) => s.toList()),
           "video" => youtubeExplode.videos.get(arguments[0] as String),
           "manifest" => youtubeExplode.videos.streamsClient.getManifest(
-                arguments[0] as String,
-                requireWatchPage: arguments.elementAtOrNull(1) ?? true,
-                ytClients:
-                    arguments.elementAtOrNull(2) as List<YoutubeApiClient>?,
-              ),
+              arguments[0] as String,
+              requireWatchPage: arguments.elementAtOrNull(1) ?? true,
+              ytClients:
+                  arguments.elementAtOrNull(2) as List<YoutubeApiClient>?,
+            ),
           _ => Future<Object?>.error(
               ArgumentError('Invalid method name: $methodName'),
             ),
@@ -203,7 +204,8 @@ class IsolatedYoutubeExplode {
   Future<T> _runMethod<T>(String methodName, List<dynamic> args) async {
     final completer = Completer<Object?>();
     final responsePort = ReceivePort();
-    _pendingCalls[responsePort.sendPort] = _PendingCall(completer, responsePort);
+    _pendingCalls[responsePort.sendPort] =
+        _PendingCall(completer, responsePort);
 
     late final StreamSubscription<dynamic> subscription;
     subscription = responsePort.listen((message) {
@@ -247,7 +249,8 @@ class IsolatedYoutubeExplode {
       PerfCounters.note('engine.youtube_explode.$methodName.timeout');
       rethrow;
     } finally {
-      PerfCounters.time('engine.youtube_explode.$methodName', stopwatch.elapsed);
+      PerfCounters.time(
+          'engine.youtube_explode.$methodName', stopwatch.elapsed);
     }
   }
 
@@ -374,6 +377,74 @@ class YouTubeExplodeEngine implements YouTubeEngine {
           stream.audioTrack,
         ),
       ),
+    );
+  }
+
+  @override
+  Future<PlaybackBundle> getPlaybackManifest(String videoId) async {
+    await IsolatedYoutubeExplode.initialize();
+    final instance = IsolatedYoutubeExplode.instance;
+
+    Future<StreamManifest> manifestFor(List<YoutubeApiClient> clients) =>
+        instance.manifest(
+          videoId,
+          requireWatchPage: false,
+          ytClients: clients,
+        );
+
+    StreamManifest streamManifest;
+    try {
+      streamManifest = await manifestFor([
+        YoutubeApiClient.ios,
+        YoutubeApiClient.androidVr,
+      ]);
+    } catch (_) {
+      streamManifest = await manifestFor([YoutubeApiClient.tv]);
+    }
+
+    const engineName = 'YouTubeExplodeEngine';
+
+    PlaybackStream toPlaybackStream(
+      StreamInfo stream, {
+      required bool hasVideo,
+      required bool hasAudio,
+    }) {
+      final video = stream is VideoStreamInfo ? stream : null;
+      final audio = stream is AudioStreamInfo ? stream : null;
+      final resolution = video?.videoResolution;
+      final isStillCover = hasVideo &&
+          resolution != null &&
+          resolution.width == resolution.height &&
+          resolution.height <= 360;
+      return PlaybackStream(
+        url: stream.url,
+        container: stream.container.name,
+        videoCodec: video?.videoCodec,
+        audioCodec: audio?.audioCodec,
+        bitrate: stream.bitrate.bitsPerSecond,
+        width: resolution?.width,
+        height: resolution?.height,
+        fps: video?.framerate.framesPerSecond.toInt(),
+        hasVideo: hasVideo,
+        hasAudio: hasAudio,
+        isStillCover: isStillCover,
+        engine: engineName,
+        itag: stream.tag,
+      );
+    }
+
+    return PlaybackBundle(
+      videoId: videoId,
+      engine: engineName,
+      muxed: streamManifest.muxed
+          .map((s) => toPlaybackStream(s, hasVideo: true, hasAudio: true))
+          .toList(),
+      videoOnly: streamManifest.videoOnly
+          .map((s) => toPlaybackStream(s, hasVideo: true, hasAudio: false))
+          .toList(),
+      audioOnly: streamManifest.audioOnly
+          .map((s) => toPlaybackStream(s, hasVideo: false, hasAudio: true))
+          .toList(),
     );
   }
 

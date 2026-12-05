@@ -73,10 +73,9 @@ double storedRegionSize(String key, double fallback) =>
         ? KVStoreService.resizableSize(key, fallback)
         : fallback;
 
-double? storedRegionSizeOrNull(String key) =>
-    KVStoreService.isInitialized
-        ? KVStoreService.resizableSizeOrNull(key)
-        : null;
+double? storedRegionSizeOrNull(String key) => KVStoreService.isInitialized
+    ? KVStoreService.resizableSizeOrNull(key)
+    : null;
 
 Future<void> persistRegionCollapsed(String key, bool value) async {
   if (!KVStoreService.isInitialized) return;

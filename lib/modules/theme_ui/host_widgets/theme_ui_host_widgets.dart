@@ -32,6 +32,9 @@ import 'package:spotube/modules/theme_ui/theme_pins.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_bindings.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_runtime.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
+import 'package:spotube/provider/video_player/video_session.dart';
+import 'package:spotube/provider/video_player/video_surface.dart';
+import 'package:spotube/provider/video_player/video_visibility_provider.dart';
 import 'package:spotube/provider/crossfade_duration_provider.dart';
 import 'package:spotube/provider/metadata_plugin/core/user.dart';
 import 'package:spotube/provider/metadata_plugin/library/albums.dart';
@@ -64,6 +67,7 @@ class ThemeUiHostWidgets {
     'library.albums',
     'library.artists',
     'player.controls',
+    'player.video',
     'audio.bass',
     'audio.equalizer',
     'audio.crossfade',
@@ -138,6 +142,7 @@ class ThemeUiHostWidgets {
       'rowSpacing',
     },
     'player.controls': {'compact', 'showProgress', 'showVolume'},
+    'player.video': <String>{},
     'audio.bass': {'compact'},
     'audio.equalizer': {'bands'},
     'audio.crossfade': {},
@@ -230,6 +235,7 @@ class ThemeUiHostWidgets {
       'library.albums' => _ThemeUiAlbums(clean),
       'library.artists' => _ThemeUiArtists(clean),
       'player.controls' => _ThemeUiPlayerControls(clean),
+      'player.video' => const _ThemeUiVideo(),
       'audio.bass' => _ThemeUiBass(clean),
       'audio.equalizer' => _ThemeUiEqualizer(clean),
       'audio.crossfade' => const _ThemeUiCrossfade(),
@@ -1148,5 +1154,19 @@ class _ThemeUiSettings extends ConsumerWidget {
       );
     }
     return ThemeSettingsBody(ui: ui);
+  }
+}
+
+class _ThemeUiVideo extends ConsumerWidget {
+  const _ThemeUiVideo();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final visible = ref.watch(videoSurfaceVisibleProvider);
+    if (!visible) return const SizedBox.shrink();
+    final activeTrack =
+        ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
+    if (activeTrack == null) return const SizedBox.shrink();
+    return VideoSurface(videoId: routeKeyForTrack(activeTrack));
   }
 }

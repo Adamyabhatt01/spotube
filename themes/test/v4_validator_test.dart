@@ -91,9 +91,13 @@ void main() {
     });
 
     test('the legacy path still reads v3 for the migration tools', () {
-      final payload = jsonDecode(
-        File('conformance/draft/v3-kitchen-sink.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      final payload =
+          jsonDecode(
+                File(
+                  'conformance/draft/v3-kitchen-sink.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
       final report = validateLegacyThemePayload(payload);
       expect(report.hasErrors, isFalse, reason: report.issues.join('\n'));
       expect(report.warningCount, 0, reason: report.issues.join('\n'));
@@ -133,8 +137,7 @@ void main() {
     test('dynamic is a v4 key', () {
       // Shell-synced themes have no other way to say where their colours come
       // from, and the host reads this block on every version.
-      final payload = validPayload()
-        ..['dynamic'] = {'source': 'shell'};
+      final payload = validPayload()..['dynamic'] = {'source': 'shell'};
       final report = validateThemePayload(payload);
       expect(
         pathsOf(report, Severity.error),
@@ -144,8 +147,7 @@ void main() {
     });
 
     test('an unknown dynamic source is still an error', () {
-      final payload = validPayload()
-        ..['dynamic'] = {'source': 'gtkTheme'};
+      final payload = validPayload()..['dynamic'] = {'source': 'gtkTheme'};
       expect(
         pathsOf(validateThemePayload(payload), Severity.error),
         contains('dynamic.source'),
@@ -189,7 +191,13 @@ void main() {
     test('layout and its nested blocks', () {
       expectSwept('layout', {'bogus': 1});
 
-      for (final block in ['player', 'home', 'settings', 'titlebar', 'splash']) {
+      for (final block in [
+        'player',
+        'home',
+        'settings',
+        'titlebar',
+        'splash',
+      ]) {
         final payload = validPayload()
           ..['layout'] = {
             block: {'bogus': 1},
@@ -270,11 +278,7 @@ void main() {
       final payload = validPayload()
         ..['assets'] = {
           'images': [
-            {
-              'path': 'asset://images/logo.png',
-              'kind': 'image',
-              'bogus': 1,
-            },
+            {'path': 'asset://images/logo.png', 'kind': 'image', 'bogus': 1},
           ],
         };
       expect(
@@ -354,9 +358,12 @@ void main() {
         contains('ui.slots.home.content[0]'),
       );
 
-      final granted = withUi([node], extra: {
-        'capabilities': ['ui.hostWidgets'],
-      });
+      final granted = withUi(
+        [node],
+        extra: {
+          'capabilities': ['ui.hostWidgets'],
+        },
+      );
       expect(
         validateThemePayload(granted).hasErrors,
         isFalse,
@@ -372,9 +379,12 @@ void main() {
         contains('ui.slots.home.content[0].bind'),
       );
 
-      final granted = withUi([node], extra: {
-        'capabilities': ['audio.effects'],
-      });
+      final granted = withUi(
+        [node],
+        extra: {
+          'capabilities': ['audio.effects'],
+        },
+      );
       expect(validateThemePayload(granted).hasErrors, isFalse);
     });
 
@@ -572,10 +582,7 @@ void main() {
           },
         };
       final errors = pathsOf(validateThemePayload(bad), Severity.error);
-      expect(
-        errors,
-        contains('layout.responsive.compact.pages.audio.hidden'),
-      );
+      expect(errors, contains('layout.responsive.compact.pages.audio.hidden'));
     });
   });
 
@@ -620,10 +627,7 @@ void main() {
           {'id': 'audio'},
         ]),
       );
-      expect(
-        pathsOf(report, Severity.error),
-        contains('pages[1].id'),
-      );
+      expect(pathsOf(report, Severity.error), contains('pages[1].id'));
     });
 
     test('ui.pages is validated too', () {
@@ -644,19 +648,16 @@ void main() {
   group('the v4 UI vocabulary', () {
     test('every new node type is accepted on its own', () {
       for (final type in v4NewUiNodeTypes) {
-        final issues = validateUiSpec(
-          {
-            'specVersion': 2,
-            'slots': {
-              'home.content': {
-                'children': [
-                  {'type': type},
-                ],
-              },
+        final issues = validateUiSpec({
+          'specVersion': 2,
+          'slots': {
+            'home.content': {
+              'children': [
+                {'type': type},
+              ],
             },
           },
-          vocabulary: v4UiVocabulary,
-        );
+        }, vocabulary: v4UiVocabulary);
         expect(
           issues,
           isEmpty,
@@ -759,27 +760,21 @@ void main() {
 
     test('the new v4 slots are published and unknown slots are not', () {
       for (final slot in v4SlotNames) {
-        final issues = validateUiSpec(
-          {
-            'specVersion': 2,
-            'slots': {
-              slot: {'children': []},
-            },
+        final issues = validateUiSpec({
+          'specVersion': 2,
+          'slots': {
+            slot: {'children': []},
           },
-          vocabulary: v4UiVocabulary,
-        );
+        }, vocabulary: v4UiVocabulary);
         expect(issues, isEmpty, reason: '$slot was rejected');
       }
 
-      final unknown = validateUiSpec(
-        {
-          'specVersion': 2,
-          'slots': {
-            'sidebar.sideways': {'children': []},
-          },
+      final unknown = validateUiSpec({
+        'specVersion': 2,
+        'slots': {
+          'sidebar.sideways': {'children': []},
         },
-        vocabulary: v4UiVocabulary,
-      );
+      }, vocabulary: v4UiVocabulary);
       expect(unknown, isNotEmpty);
     });
   });
@@ -817,9 +812,13 @@ void main() {
     late Map<String, dynamic> payload;
 
     setUpAll(() {
-      payload = jsonDecode(
-        File('conformance/draft/v4-kitchen-sink.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      payload =
+          jsonDecode(
+                File(
+                  'conformance/draft/v4-kitchen-sink.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
     });
 
     test('is a clean v4 payload', () {

@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:spotube/models/database/database.dart';
 import 'package:spotube/models/radio/radio_station.dart';
 import 'package:spotube/provider/database/database.dart';
+import 'package:spotube/provider/history/listen_events.dart';
 import 'package:spotube/provider/audio_player/audio_effects.dart';
 import 'package:spotube/provider/audio_player/audio_player_port.dart';
 import 'package:spotube/provider/radio/playback_handoff.dart';
@@ -214,6 +215,14 @@ class RadioPlaybackNotifier extends Notifier<RadioPlaybackState> {
               ),
             );
       });
+      // Append-only local listen event for radio Wrapped (history_table
+      // recents above stay superseded; this is NOT append there).
+      final now = DateTime.now();
+      await ref.read(listenEventActionsProvider).recordRadio(
+            station,
+            startedAt: now,
+            endedAt: now,
+          );
     } catch (e, stack) {
       AppLogger.reportError(e, stack, 'radio history');
     }

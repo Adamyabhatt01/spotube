@@ -1,4 +1,6 @@
 import 'package:auto_route/auto_route.dart';
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -26,6 +28,7 @@ import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/utils/theme_converter.dart';
 
+import 'package:spotube/provider/video_player/video_session.dart';
 import 'package:spotube/provider/volume_provider.dart';
 import 'package:spotube/provider/radio/radio_playback.dart';
 import 'package:spotube/modules/player/radio/radio_player_bar.dart';
@@ -185,6 +188,32 @@ class BottomPlayer extends HookConsumerWidget {
                               : null,
                         ),
                       ),
+                    // See video on the music base/bottom player. `watchTrack`
+                    // decoupled from audio source; `routeKeyForTrack` `track-<id>`.
+                    Button(
+                      style: const ButtonStyle.ghost(),
+                      onPressed: activeTrack != null
+                          ? () async {
+                              final track = activeTrack;
+                              unawaited(
+                                ref
+                                    .read(videoPlaybackProvider.notifier)
+                                    .watchTrack(track),
+                              );
+                              await context.navigateTo(
+                                VideoRoute(videoId: routeKeyForTrack(track)),
+                              );
+                            }
+                          : null,
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(SpotubeIcons.play),
+                          SizedBox(width: 4),
+                          Text('See video'),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               if (showVolume) BottomPlayerVolume(forceVisible: volumeOverride),
@@ -218,26 +247,26 @@ class BottomPlayer extends HookConsumerWidget {
         child: Padding(
           padding: EdgeInsets.all(16 * context.theme.scaling),
           child: !playerLayout.showProgress
-            ? bar
-            : hasThemeProgress
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      bar,
-                      const ThemeSlot('player.progress'),
-                    ],
-                  )
-                : !progressBelow
-                    ? bar
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          bar,
-                          const PlayerProgress(inline: false),
-                        ],
-                      ),
-          ),
+              ? bar
+              : hasThemeProgress
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        bar,
+                        const ThemeSlot('player.progress'),
+                      ],
+                    )
+                  : !progressBelow
+                      ? bar
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            bar,
+                            const PlayerProgress(inline: false),
+                          ],
+                        ),
         ),
+      ),
     );
   }
 

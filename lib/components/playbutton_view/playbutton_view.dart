@@ -96,8 +96,8 @@ class PlaybuttonView extends StatelessWidget {
                     if (leading != null) leading!,
                     Toggle(
                       value: isGrid.value,
-                      style:
-                          const ButtonStyle.outline(density: ButtonDensity.icon),
+                      style: const ButtonStyle.outline(
+                          density: ButtonDensity.icon),
                       onChanged: (value) {
                         isGrid.value = value;
                         hasUserInteracted.value = true;
@@ -107,8 +107,8 @@ class PlaybuttonView extends StatelessWidget {
                     const SizedBox(width: 8),
                     Toggle(
                       value: !isGrid.value,
-                      style:
-                          const ButtonStyle.outline(density: ButtonDensity.icon),
+                      style: const ButtonStyle.outline(
+                          density: ButtonDensity.icon),
                       onChanged: (value) {
                         isGrid.value = !value;
                         hasUserInteracted.value = true;

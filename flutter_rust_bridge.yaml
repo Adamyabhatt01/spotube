@@ -1,0 +1,3 @@
+rust_input: crate::api
+rust_root: rust/yt-extract
+dart_output: lib/services/youtube_engine/bridge

@@ -236,6 +236,30 @@ abstract class KVStoreService {
   static Future<void> setMonoAudio(bool value) async =>
       await sharedPreferences.setBool('monoAudio', value);
 
+  /// Video picture surface visibility (user toggle; theme can also opt out).
+  static bool get videoSurfaceVisible =>
+      sharedPreferences.getBool('videoSurfaceVisible') ?? true;
+  static Future<void> setVideoSurfaceVisible(bool value) async =>
+      await sharedPreferences.setBool('videoSurfaceVisible', value);
+
+  /// Video sound mode: `separate` or `sameSource`.
+  static String get videoSoundMode =>
+      sharedPreferences.getString('videoSoundMode') ?? 'separate';
+  static Future<void> setVideoSoundMode(String value) async =>
+      await sharedPreferences.setString('videoSoundMode', value);
+
+  /// Requested picture height for the fullscreen video. `0` means Auto
+  /// (highest available); a positive value caps the selected row.
+  static int get videoQuality {
+    final value = sharedPreferences.getInt('videoQuality') ?? 0;
+    return value <= 0 ? 0 : value.clamp(144, 2160);
+  }
+
+  static Future<void> setVideoQuality(int height) async {
+    final value = height <= 0 ? 0 : height.clamp(144, 2160);
+    await sharedPreferences.setInt('videoQuality', value);
+  }
+
   /// Requested crossfade length between tracks, in seconds. 0 disables it.
   /// KV rather than a drift column for the same reason as spatial audio: one
   /// session-independent audio toggle the effects layer composes.

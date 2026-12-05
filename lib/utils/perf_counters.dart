@@ -58,10 +58,12 @@ class PerfCounters {
   /// touched since the last [reset] appear.
   static String snapshot() {
     if (_entries.isEmpty) return '(no counters recorded)';
-    final lines = _entries.entries.map(
-      (e) => '${e.key}=${e.value.count}'
-          '${e.value.microseconds > 0 ? ' (${e.value.microseconds}us)' : ''}',
-    ).toList()
+    final lines = _entries.entries
+        .map(
+          (e) => '${e.key}=${e.value.count}'
+              '${e.value.microseconds > 0 ? ' (${e.value.microseconds}us)' : ''}',
+        )
+        .toList()
       ..sort();
     return lines.join('\n');
   }

@@ -1,13 +1,24 @@
 [package]
-name = "yt-extract"
+name = "yt_extract"
 version = "0.1.0"
 edition = "2024"
 # Edition 2024 itself needs 1.85; let-chains in this crate need 1.88.
 rust-version = "1.88"
 
+[lib]
+# `lib` keeps the crate testable/usable as a normal Rust library; `cdylib`
+# and `staticlib` are what the Flutter bridge (Cargokit) links on desktop,
+# Android and iOS respectively.
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "yt-extract"
+path = "src/main.rs"
+
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
+flutter_rust_bridge = "=2.13.0"
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
 serde = { version = "1", features = ["derive"] }

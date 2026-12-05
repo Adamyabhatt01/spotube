@@ -58,8 +58,7 @@ final themeBackgroundAssetFileProvider = Provider<File?>((ref) {
   final background = ref.watch(
     activeThemeDefinitionProvider.select((d) => d?.background),
   );
-  if (background == null ||
-      background.source != ThemeBackgroundSource.asset) {
+  if (background == null || background.source != ThemeBackgroundSource.asset) {
     return null;
   }
 

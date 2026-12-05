@@ -88,8 +88,8 @@ class SidebarReorderableItem extends StatefulWidget
 
   /// `(draggedId, targetId, after)` — raw ids within [group]; [after] is
   /// true when the pointer was on the row's bottom half at drop time.
-  final void Function(String draggedId, String targetId,
-      {required bool after}) onAcceptInGroup;
+  final void Function(String draggedId, String targetId, {required bool after})
+      onAcceptInGroup;
 
   const SidebarReorderableItem({
     super.key,
@@ -146,8 +146,7 @@ class _SidebarReorderableItemState extends State<SidebarReorderableItem> {
     final anchor = _dragAnchor;
     final box = _targetKey.currentContext?.findRenderObject() as RenderBox?;
     if (anchor == null || box == null || !box.hasSize) return false;
-    return box.globalToLocal(reportedOffset + anchor).dy >
-        box.size.height / 2;
+    return box.globalToLocal(reportedOffset + anchor).dy > box.size.height / 2;
   }
 
   void _clearAnchor() {
@@ -302,8 +301,7 @@ class SidebarTrailingDropZone extends StatelessWidget
       context,
       DragTarget<String>(
         onWillAcceptWithDetails: (details) => _accepts(details.data),
-        onAcceptWithDetails: (details) =>
-            onAccept(details.data.split('|')[1]),
+        onAcceptWithDetails: (details) => onAccept(details.data.split('|')[1]),
         builder: (context, candidate, rejected) {
           if (candidate.isEmpty) return const SizedBox(height: 12);
           final colorScheme = Theme.of(context).colorScheme;

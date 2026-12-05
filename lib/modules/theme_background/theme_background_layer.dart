@@ -299,8 +299,7 @@ class _AnimatedBackdropState
                 child: const SizedBox.expand(),
               ),
             ),
-          if (overlay.a > 0)
-            Positioned.fill(child: ColoredBox(color: overlay)),
+          if (overlay.a > 0) Positioned.fill(child: ColoredBox(color: overlay)),
         ],
       ),
     );
@@ -325,8 +324,7 @@ class _AnimatedVeil extends ImplicitlyAnimatedWidget {
   });
 
   @override
-  AnimatedWidgetBaseState<_AnimatedVeil> createState() =>
-      _AnimatedVeilState();
+  AnimatedWidgetBaseState<_AnimatedVeil> createState() => _AnimatedVeilState();
 }
 
 class _AnimatedVeilState extends AnimatedWidgetBaseState<_AnimatedVeil> {

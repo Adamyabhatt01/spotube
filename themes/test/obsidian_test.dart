@@ -19,16 +19,20 @@ import 'package:test/test.dart';
 void main() {
   final repoRoot = Directory.current.path;
   final themeDir = '$repoRoot/themes/obsidian';
-  final payload = jsonDecode(
-    File('$repoRoot/conformance/obsidian.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final payload =
+      jsonDecode(File('$repoRoot/conformance/obsidian.json').readAsStringSync())
+          as Map<String, dynamic>;
   final ui = payload['ui'] as Map<String, dynamic>;
 
   /// The payload the theme published before it moved to v4. Users still have
   /// it installed, so the rejection and the migration path are pinned here.
-  final legacy = jsonDecode(
-    File('$repoRoot/conformance/legacy/obsidian.json').readAsStringSync(),
-  ) as Map<String, dynamic>;
+  final legacy =
+      jsonDecode(
+            File(
+              '$repoRoot/conformance/legacy/obsidian.json',
+            ).readAsStringSync(),
+          )
+          as Map<String, dynamic>;
 
   /// Every `asset://` string anywhere in a tree.
   Set<String> assetPaths(Object? node) {
@@ -73,7 +77,9 @@ void main() {
 
   double channel(int value) {
     final c = value / 255.0;
-    return c <= 0.03928 ? c / 12.92 : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
+    return c <= 0.03928
+        ? c / 12.92
+        : math.pow((c + 0.055) / 1.055, 2.4).toDouble();
   }
 
   double luminance(String hex) {
@@ -96,7 +102,8 @@ void main() {
       expect(
         report.issues.where((issue) => issue.severity == Severity.warning),
         isEmpty,
-        reason: 'a published theme should be clean, not merely valid:\n'
+        reason:
+            'a published theme should be clean, not merely valid:\n'
             '${report.issues.join('\n')}',
       );
     });
@@ -112,8 +119,9 @@ void main() {
       // The migration tools still have to read the payload users hold.
       final legacyReport = validateLegacyThemePayload(legacy);
       expect(
-        legacyReport.issues
-            .where((issue) => issue.severity == Severity.warning),
+        legacyReport.issues.where(
+          (issue) => issue.severity == Severity.warning,
+        ),
         isEmpty,
         reason: legacyReport.issues.join('\n'),
       );
@@ -131,8 +139,11 @@ void main() {
 
     test('uses only the flat node shape', () {
       final withProps = nodes(ui).where((node) => node.containsKey('props'));
-      expect(withProps, isEmpty,
-          reason: 'the legacy props object is accepted, not used');
+      expect(
+        withProps,
+        isEmpty,
+        reason: 'the legacy props object is accepted, not used',
+      );
     });
 
     test('every button does something', () {
@@ -149,12 +160,16 @@ void main() {
   group('the record', () {
     test('the player is a stage with both stage slots', () {
       expect((payload['layout'] as Map)['player']['dock'], 'stage');
-      expect((ui['slots'] as Map).keys, containsAll(['stage.center', 'stage.below']));
+      expect(
+        (ui['slots'] as Map).keys,
+        containsAll(['stage.center', 'stage.below']),
+      );
     });
 
     test('turns only while the player is playing', () {
-      final animate = nodes((ui['slots'] as Map)['stage.center'])
-          .firstWhere((node) => node['type'] == 'animate');
+      final animate = nodes(
+        (ui['slots'] as Map)['stage.center'],
+      ).firstWhere((node) => node['type'] == 'animate');
       expect(animate['kind'], 'rotate');
       expect(animate['curve'], 'linear');
       expect(animate['bind'], 'player.playing');
@@ -163,8 +178,9 @@ void main() {
     });
 
     test('is a circular, nearest-sampled record', () {
-      final image = nodes((ui['slots'] as Map)['stage.center'])
-          .firstWhere((node) => node['type'] == 'image');
+      final image = nodes(
+        (ui['slots'] as Map)['stage.center'],
+      ).firstWhere((node) => node['type'] == 'image');
       expect(image['src'], 'player.artwork');
       expect(image['shape'], 'circle');
       expect(image['filter'], 'nearest');
@@ -173,20 +189,25 @@ void main() {
     });
 
     test('carries the song name on the label inside the turning subtree', () {
-      final animate = nodes((ui['slots'] as Map)['stage.center'])
-          .firstWhere((node) => node['type'] == 'animate');
+      final animate = nodes(
+        (ui['slots'] as Map)['stage.center'],
+      ).firstWhere((node) => node['type'] == 'animate');
       final title = nodes(animate).where(
         (node) => node['type'] == 'text' && node['bind'] == 'player.title',
       );
-      expect(title, isNotEmpty,
-          reason: 'the title has to turn with the record, not sit outside it');
+      expect(
+        title,
+        isNotEmpty,
+        reason: 'the title has to turn with the record, not sit outside it',
+      );
     });
 
     test('also prints the song below the record, unrotated', () {
       final below = nodes((ui['slots'] as Map)['stage.below']);
       expect(
         below.where(
-            (node) => node['type'] == 'text' && node['bind'] == 'player.title'),
+          (node) => node['type'] == 'text' && node['bind'] == 'player.title',
+        ),
         isNotEmpty,
       );
     });
@@ -195,21 +216,41 @@ void main() {
   group('the palettes', () {
     test('both schemes carry the v2 roles and all the v3 extras', () {
       const v2 = [
-        'background', 'foreground', 'card', 'cardForeground', 'primary',
-        'primaryForeground', 'secondary', 'secondaryForeground', 'muted',
-        'mutedForeground', 'accent', 'accentForeground', 'destructive',
-        'destructiveForeground', 'border', 'input', 'ring',
+        'background',
+        'foreground',
+        'card',
+        'cardForeground',
+        'primary',
+        'primaryForeground',
+        'secondary',
+        'secondaryForeground',
+        'muted',
+        'mutedForeground',
+        'accent',
+        'accentForeground',
+        'destructive',
+        'destructiveForeground',
+        'border',
+        'input',
+        'ring',
       ];
       for (final scheme in ['light', 'dark']) {
         final palette = payload[scheme] as Map<String, dynamic>;
-        expect(palette.keys, containsAll([...v2, ...v3PaletteRoles]),
-            reason: '$scheme is missing a role');
+        expect(
+          palette.keys,
+          containsAll([...v2, ...v3PaletteRoles]),
+          reason: '$scheme is missing a role',
+        );
         for (final entry in palette.entries) {
-          expect(entry.value, isA<String>(),
-              reason: '$scheme.${entry.key} must be a colour');
           expect(
-            RegExp(r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$')
-                .hasMatch(entry.value as String),
+            entry.value,
+            isA<String>(),
+            reason: '$scheme.${entry.key} must be a colour',
+          );
+          expect(
+            RegExp(
+              r'^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$',
+            ).hasMatch(entry.value as String),
             isTrue,
             reason: '$scheme.${entry.key} is not a hex colour',
           );
@@ -228,26 +269,34 @@ void main() {
       for (final scheme in ['light', 'dark']) {
         final palette = payload[scheme] as Map<String, dynamic>;
         expect(
-          contrast(palette['foreground'] as String,
-              palette['background'] as String),
+          contrast(
+            palette['foreground'] as String,
+            palette['background'] as String,
+          ),
           greaterThanOrEqualTo(7.0),
           reason: '$scheme foreground on background',
         );
         expect(
-          contrast(palette['cardForeground'] as String,
-              palette['card'] as String),
+          contrast(
+            palette['cardForeground'] as String,
+            palette['card'] as String,
+          ),
           greaterThanOrEqualTo(7.0),
           reason: '$scheme card text',
         );
         expect(
-          contrast(palette['primaryForeground'] as String,
-              palette['primary'] as String),
+          contrast(
+            palette['primaryForeground'] as String,
+            palette['primary'] as String,
+          ),
           greaterThanOrEqualTo(4.5),
           reason: '$scheme primary button text',
         );
         expect(
-          contrast(palette['mutedForeground'] as String,
-              palette['background'] as String),
+          contrast(
+            palette['mutedForeground'] as String,
+            palette['background'] as String,
+          ),
           greaterThanOrEqualTo(4.5),
           reason: '$scheme muted text',
         );
@@ -263,14 +312,22 @@ void main() {
           declared.add((entry as Map)['path'] as String);
         }
       }
-      expect(declared.length, (payload['assets'] as Map).values
-          .fold<int>(0, (sum, entries) => sum + (entries as List).length),
-          reason: 'an asset is declared twice');
+      expect(
+        declared.length,
+        (payload['assets'] as Map).values.fold<int>(
+          0,
+          (sum, entries) => sum + (entries as List).length,
+        ),
+        reason: 'an asset is declared twice',
+      );
 
       final shipped = Directory('$themeDir/assets')
           .listSync(recursive: true)
           .whereType<File>()
-          .map((file) => 'asset://${p.relative(file.path, from: '$themeDir/assets').replaceAll(r'\', '/')}')
+          .map(
+            (file) =>
+                'asset://${p.relative(file.path, from: '$themeDir/assets').replaceAll(r'\', '/')}',
+          )
           .toSet();
 
       expect(declared, shipped);
@@ -287,8 +344,9 @@ void main() {
       for (final path in referenced) {
         expect(declared, contains(path));
         expect(
-          File('$themeDir/assets/${path.substring('asset://'.length)}')
-              .existsSync(),
+          File(
+            '$themeDir/assets/${path.substring('asset://'.length)}',
+          ).existsSync(),
           isTrue,
           reason: '$path is pointed at but not shipped',
         );
@@ -304,7 +362,8 @@ void main() {
         );
         expect(file.existsSync(), isTrue);
         final header = file.readAsBytesSync().sublist(0, 4);
-        final isTrueType = header[0] == 0x00 &&
+        final isTrueType =
+            header[0] == 0x00 &&
             header[1] == 0x01 &&
             header[2] == 0x00 &&
             header[3] == 0x00;
@@ -328,8 +387,16 @@ void main() {
         final bytes = File(
           '$themeDir/assets/${(icon['asset'] as String).substring('asset://'.length)}',
         ).readAsBytesSync();
-        expect(bytes.sublist(0, 8), [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
-            reason: '${entry.key} is not a PNG');
+        expect(bytes.sublist(0, 8), [
+          0x89,
+          0x50,
+          0x4e,
+          0x47,
+          0x0d,
+          0x0a,
+          0x1a,
+          0x0a,
+        ], reason: '${entry.key} is not a PNG');
         final view = ByteData.sublistView(bytes);
         expect(view.getUint32(16), 16, reason: '${entry.key} width');
         expect(view.getUint32(20), 16, reason: '${entry.key} height');
@@ -358,9 +425,9 @@ void main() {
     });
 
     test('ships a brand manifest that points at the same plugin', () {
-      final manifest = jsonDecode(
-        File('$themeDir/plugin.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      final manifest =
+          jsonDecode(File('$themeDir/plugin.json').readAsStringSync())
+              as Map<String, dynamic>;
       expect(manifest['entryPoint'], 'ObsidianTheme');
       expect(manifest['abilities'], contains('theme'));
       expect(manifest['version'], '2.0.0');

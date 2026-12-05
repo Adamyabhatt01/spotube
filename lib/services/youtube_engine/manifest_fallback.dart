@@ -1,5 +1,7 @@
 import 'package:spotube/services/logger/logger.dart';
 import 'package:spotube/services/youtube_engine/newpipe_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_native_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
 import 'package:spotube/services/youtube_engine/yt_dlp_engine.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
@@ -24,17 +26,35 @@ List<YouTubeEngine> manifestFallbackChain(YouTubeEngine primary) {
   final cached = _chainCache;
   if (cached != null && identical(primary, _chainPrimary)) return cached;
 
-  final chain = <YouTubeEngine>[
-    primary,
-    if (primary is! YtDlpEngine && YtDlpEngine.isAvailableForPlatform)
-      YtDlpEngine(),
-    if (primary is! NewPipeEngine && NewPipeEngine.isAvailableForPlatform)
-      NewPipeEngine(),
-  ];
+  final chain = _baseChain(primary);
   _chainPrimary = primary;
   _chainCache = chain;
   return chain;
 }
+
+List<YouTubeEngine> _baseChain(YouTubeEngine primary) => <YouTubeEngine>[
+      primary,
+      if (primary is! YtDlpEngine && YtDlpEngine.isAvailableForPlatform)
+        YtDlpEngine(),
+      if (primary is! NewPipeEngine && NewPipeEngine.isAvailableForPlatform)
+        NewPipeEngine(),
+    ];
+
+/// Engine chain for *picture* manifests, kept separate from the audio
+/// `streamManifestWithFallback`/`manifestFallbackChain`. `YtExtractEngine`
+/// returns full adaptive video and is picture-focused, so it widens only the
+/// video path; `PlaybackBundleResolver` then prefers the best picture across
+/// the chain. It is skipped cleanly when no `yt-extract` binary is available.
+List<YouTubeEngine> videoManifestChain(YouTubeEngine primary) =>
+    <YouTubeEngine>[
+      ..._baseChain(primary),
+      // In-process native engine first: no CLI binary/PATH, works on Android
+      // and iOS; falls back to the CLI then to other engines if it can't load.
+      if (primary is! YtExtractNativeEngine && YtExtractNativeEngine.isSupported)
+        YtExtractNativeEngine(),
+      if (primary is! YtExtractEngine && YtExtractEngine.isAvailableForPlatform)
+        YtExtractEngine(),
+    ];
 
 /// Resolves [videoId]'s manifest from the first engine in [chain] that
 /// returns at least one audio stream.

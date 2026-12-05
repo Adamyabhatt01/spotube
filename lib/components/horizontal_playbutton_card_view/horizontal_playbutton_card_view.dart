@@ -85,46 +85,46 @@ class HorizontalPlaybuttonCardView<T> extends HookWidget {
                 // Mobile-gated like the app scope; desktop behavior unchanged.
                 child: ScrollMotionScope(
                   child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(
-                    dragDevices: PointerDeviceKind.values.toSet(),
-                  ),
-                  child: items.isEmpty
-                      ? ListView.builder(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: 5,
-                          itemBuilder: (context, index) {
-                            return AlbumCard(FakeData.albumSimple);
-                          },
-                        )
-                      : InfiniteList(
-                          scrollController: scrollController,
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          itemCount: items.length,
-                          onFetchData: onFetchMore,
-                          loadingBuilder: (context) => Skeletonizer(
-                                enabled: true,
-                                child: hasArtistCard
-                                    ? ArtistCard(FakeData.artist)
-                                    : AlbumCard(FakeData.albumSimple),
-                              ),
-                          isLoading: isLoadingNextPage,
-                          hasReachedMax: !hasNextPage,
-                          separatorBuilder: (context, index) =>
-                              Gap(context.layoutGutter),
-                          itemBuilder: (context, index) {
-                            final item = items[index];
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: PointerDeviceKind.values.toSet(),
+                    ),
+                    child: items.isEmpty
+                        ? ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: 5,
+                            itemBuilder: (context, index) {
+                              return AlbumCard(FakeData.albumSimple);
+                            },
+                          )
+                        : InfiniteList(
+                            scrollController: scrollController,
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(vertical: 8.0),
+                            itemCount: items.length,
+                            onFetchData: onFetchMore,
+                            loadingBuilder: (context) => Skeletonizer(
+                                  enabled: true,
+                                  child: hasArtistCard
+                                      ? ArtistCard(FakeData.artist)
+                                      : AlbumCard(FakeData.albumSimple),
+                                ),
+                            isLoading: isLoadingNextPage,
+                            hasReachedMax: !hasNextPage,
+                            separatorBuilder: (context, index) =>
+                                Gap(context.layoutGutter),
+                            itemBuilder: (context, index) {
+                              final item = items[index];
 
-                            return switch (item) {
-                              SpotubeSimplePlaylistObject() => PlaylistCard(
-                                  item as SpotubeSimplePlaylistObject),
-                              SpotubeSimpleAlbumObject() =>
-                                AlbumCard(item as SpotubeSimpleAlbumObject),
-                              SpotubeFullArtistObject() =>
-                                ArtistCard(item as SpotubeFullArtistObject),
-                              _ => const SizedBox.shrink(),
-                            };
-                          }),
+                              return switch (item) {
+                                SpotubeSimplePlaylistObject() => PlaylistCard(
+                                    item as SpotubeSimplePlaylistObject),
+                                SpotubeSimpleAlbumObject() =>
+                                  AlbumCard(item as SpotubeSimpleAlbumObject),
+                                SpotubeFullArtistObject() =>
+                                  ArtistCard(item as SpotubeFullArtistObject),
+                                _ => const SizedBox.shrink(),
+                              };
+                            }),
                   ),
                 ),
               ),

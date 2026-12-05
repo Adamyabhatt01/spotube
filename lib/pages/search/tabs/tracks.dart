@@ -44,90 +44,92 @@ class SearchPageTracksTab extends HookConsumerWidget {
               searchTracksSnapshot.asData?.value.items.isEmpty == true
           ? const Center(child: NotFound())
           : InfiniteList(
-        itemCount: searchTracksSnapshot.asData?.value.items.length ?? 0,
-        hasReachedMax: searchTracksSnapshot.asData?.value.hasMore != true,
-        isLoading: searchTracksSnapshot.isLoading &&
-            !searchTracksSnapshot.isLoadingNextPage,
-        loadingBuilder: (context) {
-          return Skeletonizer(
-            enabled: true,
-            child: TrackTile(
-                track: FakeData.track, isPlaying: activeTrackId == FakeData.track.id),
-          );
-        },
-        onFetchData: () {
-          searchTracksNotifier.fetchMore();
-        },
-        itemBuilder: (context, index) {
-          final track = searchTracks[index];
+              itemCount: searchTracksSnapshot.asData?.value.items.length ?? 0,
+              hasReachedMax: searchTracksSnapshot.asData?.value.hasMore != true,
+              isLoading: searchTracksSnapshot.isLoading &&
+                  !searchTracksSnapshot.isLoadingNextPage,
+              loadingBuilder: (context) {
+                return Skeletonizer(
+                  enabled: true,
+                  child: TrackTile(
+                      track: FakeData.track,
+                      isPlaying: activeTrackId == FakeData.track.id),
+                );
+              },
+              onFetchData: () {
+                searchTracksNotifier.fetchMore();
+              },
+              itemBuilder: (context, index) {
+                final track = searchTracks[index];
 
-          return TrackTile(
-            track: track,
-            isPlaying: activeTrackId == track.id,
-            index: index,
-            onTap: () async {
-              final isRemoteDevice = await showSelectDeviceDialog(context, ref.read);
+                return TrackTile(
+                  track: track,
+                  isPlaying: activeTrackId == track.id,
+                  index: index,
+                  onTap: () async {
+                    final isRemoteDevice =
+                        await showSelectDeviceDialog(context, ref.read);
 
-              if (isRemoteDevice == null) return;
+                    if (isRemoteDevice == null) return;
 
-              if (isRemoteDevice) {
-                final remotePlayback = ref.read(connectProvider.notifier);
-                final remotePlaylist = ref.read(queueProvider);
+                    if (isRemoteDevice) {
+                      final remotePlayback = ref.read(connectProvider.notifier);
+                      final remotePlaylist = ref.read(queueProvider);
 
-                final isTrackPlaying =
-                    remotePlaylist.activeTrack?.id == track.id;
+                      final isTrackPlaying =
+                          remotePlaylist.activeTrack?.id == track.id;
 
-                if (!isTrackPlaying && context.mounted) {
-                  final queueLength =
-                      ref.read(audioPlayerProvider).tracks.length;
-                  final shouldPlay = queueLength > 20
-                      ? await showPromptDialog(
-                          context: context,
-                          title: context.l10n.playing_track(
-                            track.name,
-                          ),
-                          message: context.l10n.queue_clear_alert(
-                            queueLength,
-                          ),
-                        )
-                      : true;
+                      if (!isTrackPlaying && context.mounted) {
+                        final queueLength =
+                            ref.read(audioPlayerProvider).tracks.length;
+                        final shouldPlay = queueLength > 20
+                            ? await showPromptDialog(
+                                context: context,
+                                title: context.l10n.playing_track(
+                                  track.name,
+                                ),
+                                message: context.l10n.queue_clear_alert(
+                                  queueLength,
+                                ),
+                              )
+                            : true;
 
-                  if (shouldPlay) {
-                    await remotePlayback.load(
-                      WebSocketLoadEventData.playlist(
-                        tracks: [track],
-                      ),
-                    );
-                  }
-                }
-              } else {
-                final queue = ref.read(audioPlayerProvider);
-                final isTrackPlaying = queue.activeTrack?.id == track.id;
-                if (!isTrackPlaying && context.mounted) {
-                  final shouldPlay = (queue.tracks.length) > 20
-                      ? await showPromptDialog(
-                          context: context,
-                          title: context.l10n.playing_track(
-                            track.name,
-                          ),
-                          message: context.l10n.queue_clear_alert(
-                            queue.tracks.length,
-                          ),
-                        )
-                      : true;
+                        if (shouldPlay) {
+                          await remotePlayback.load(
+                            WebSocketLoadEventData.playlist(
+                              tracks: [track],
+                            ),
+                          );
+                        }
+                      }
+                    } else {
+                      final queue = ref.read(audioPlayerProvider);
+                      final isTrackPlaying = queue.activeTrack?.id == track.id;
+                      if (!isTrackPlaying && context.mounted) {
+                        final shouldPlay = (queue.tracks.length) > 20
+                            ? await showPromptDialog(
+                                context: context,
+                                title: context.l10n.playing_track(
+                                  track.name,
+                                ),
+                                message: context.l10n.queue_clear_alert(
+                                  queue.tracks.length,
+                                ),
+                              )
+                            : true;
 
-                  if (shouldPlay) {
-                    await playlistNotifier.load(
-                      [track],
-                      autoPlay: true,
-                    );
-                  }
-                }
-              }
-            },
-          );
-        },
-      ),
+                        if (shouldPlay) {
+                          await playlistNotifier.load(
+                            [track],
+                            autoPlay: true,
+                          );
+                        }
+                      }
+                    }
+                  },
+                );
+              },
+            ),
     );
   }
 }

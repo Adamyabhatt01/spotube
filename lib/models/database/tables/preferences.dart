@@ -168,8 +168,8 @@ class PreferencesTable extends Table {
 
   /// Which linear [VisualizerStyle] the bottom-player visualizer uses.
   /// Default `bars`. No circular styles. See `playerVisualizer`.
-  TextColumn get playerVisualizerStyle => textEnum<VisualizerStyle>()
-      .withDefault(const Constant("bars"))();
+  TextColumn get playerVisualizerStyle =>
+      textEnum<VisualizerStyle>().withDefault(const Constant("bars"))();
 
   /// User brightness of the bottom-player visualizer (0..1).
   ///
@@ -187,6 +187,15 @@ class PreferencesTable extends Table {
   /// a theme that asks for an aside shows it immediately; a close persists.
   BoolColumn get asideOpen => boolean().withDefault(const Constant(true))();
   IntColumn get lastUpdateCheckMs => integer().withDefault(const Constant(0))();
+  // Startup re-sync (opt-out). Off is the default: a launch serves the disk
+  // snapshots of the saved library and the home feeds and asks the metadata
+  // plugin for nothing, so a restart resumes the stored session instead of
+  // re-probing it. Turning it on restores the pre-switch launch: every start
+  // also revalidates those lists in the background. The event triggers
+  // (window focus, app resume, connectivity restore, the ten-minute
+  // heartbeat, manual refreshes) re-read the lists either way.
+  BoolColumn get syncOnStartup =>
+      boolean().withDefault(const Constant(false))();
   // Automatic VPN (user-owned system connection, opt-in). Disabled by
   // default: zero behavioral change unless the user selects a mode AND a
   // system connection. Enum default is a string literal on purpose (see
@@ -268,6 +277,7 @@ class PreferencesTable extends Table {
       vpnWaitTimeoutSec: 60,
       vpnDeviceName: null,
       transparentWindow: true,
+      syncOnStartup: false,
     );
   }
 }

@@ -53,8 +53,8 @@ extension _ThemeUiOverlayNodes on ThemeUiNodeView {
     // Overlays mount outside the document's inherited scope, so the anchor
     // registry is re-provided here: an `anchor` node inside a dialog or menu
     // still resolves for `scrollTo`, and names stay document-unique.
-    final anchors = ThemeUiAnchorRegistryScope.maybeOf(anchor) ??
-        ThemeUiAnchorRegistry();
+    final anchors =
+        ThemeUiAnchorRegistryScope.maybeOf(anchor) ?? ThemeUiAnchorRegistry();
     return ThemeUiKitScope(
       kit: kit,
       child: ThemeUiAnchorRegistryScope(

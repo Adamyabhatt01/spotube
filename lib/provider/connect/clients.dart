@@ -97,8 +97,7 @@ class ConnectClientsNotifier extends AsyncNotifier<ConnectClientsState> {
                     .toList(),
                 discovery: state.value!.discovery,
                 resolvedService: state.value?.resolvedService != null &&
-                        event.service.name ==
-                            state.value?.resolvedService?.name
+                        event.service.name == state.value?.resolvedService?.name
                     ? null
                     : state.value!.resolvedService,
               ),

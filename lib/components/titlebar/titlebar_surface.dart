@@ -68,7 +68,9 @@ class TitleBarSurface extends StatelessWidget {
               ) *
               scaling),
       child: SafeArea(
-        top: useSafeArea && barData?.isHeader == true && barData?.childIndex == 0,
+        top: useSafeArea &&
+            barData?.isHeader == true &&
+            barData?.childIndex == 0,
         right: useSafeArea,
         left: useSafeArea,
         bottom: useSafeArea &&

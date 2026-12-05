@@ -209,7 +209,8 @@ class PlaylistCard extends HookConsumerWidget {
       onPlayPause: onPlaybuttonPressed,
       onAddToQueue: onAddToQueuePressed,
       onTogglePin: onPinPressed,
-      onDelete: () => deletePlaylistWithConfirmation(context, ref.read, playlist.id),
+      onDelete: () =>
+          deletePlaylistWithConfirmation(context, ref.read, playlist.id),
       child: card,
     );
   }

@@ -122,7 +122,7 @@ class AppLogger {
   }
 
   /// One-line record of something that happened at runtime, visible in the
-  /// on-device log (Settings → Logs) on a release build.
+  /// on-device log (Settings → Logs), on release and debug builds alike.
   ///
   /// The log file otherwise only receives error reports, so an operation
   /// that fails *quietly* — a library re-read that never lands, a playlist
@@ -134,7 +134,10 @@ class AppLogger {
   /// never block the caller, and a failure to write is dropped.
   static void logEvent(String line) {
     _safeLog?.i(line);
-    if (kReleaseMode) {
+    // Written on release builds, and on debug builds too: the difference
+    // between "it did not work" and "here is what it did" is most needed
+    // exactly when a user is looking at a console-less run.
+    if (kReleaseMode || kDebugMode) {
       unawaited(
         _appendLog('[${DateTime.now()}] $line\n'),
       );

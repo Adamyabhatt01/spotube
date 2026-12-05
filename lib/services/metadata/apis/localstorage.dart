@@ -12,8 +12,17 @@ class SharedPreferencesLocalStorage implements Localstorage {
   }
 
   @override
-  Future<void> clear() {
-    return _prefs.clear();
+  Future<void> clear() async {
+    // Scope to *this* plugin's namespace. `_prefs.clear()` would wipe every
+    // app preference and every other plugin's stored data (e.g. a sibling
+    // plugin's `…credentials`) — a session/state wipe the caller never asked
+    // for.
+    final namespace = prefix('');
+    final keys =
+        _prefs.getKeys().where((key) => key.startsWith(namespace)).toList();
+    for (final key in keys) {
+      await _prefs.remove(key);
+    }
   }
 
   @override

@@ -147,7 +147,8 @@ class ErrorBox extends StatelessWidget {
                     Button.text(
                       leading: const Icon(SpotubeIcons.login),
                       onPressed: () {
-                        context.pushRoute(const SettingsMetadataProviderRoute());
+                        context
+                            .pushRoute(const SettingsMetadataProviderRoute());
                       },
                       child: Text(context.l10n.login),
                     ),

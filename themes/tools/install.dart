@@ -51,7 +51,9 @@ Future<void> main(List<String> arguments) async {
   final options = parser.parse(arguments);
   final profile = options['profile'] as String;
   final dryRun = options['dry-run'] as bool;
-  final repoRoot = p.dirname(p.dirname(p.absolute(Platform.script.toFilePath())));
+  final repoRoot = p.dirname(
+    p.dirname(p.absolute(Platform.script.toFilePath())),
+  );
 
   final targets = options['uninstall'] as List<String>;
   if (targets.isNotEmpty) {
@@ -84,7 +86,9 @@ Future<void> main(List<String> arguments) async {
   } else {
     final selected = options['theme'] as List<String>;
     if (selected.isEmpty) {
-      stderr.writeln('nothing to install: pass --theme <id> or --artifact <file>');
+      stderr.writeln(
+        'nothing to install: pass --theme <id> or --artifact <file>',
+      );
       exitCode = 64;
       return;
     }
@@ -92,7 +96,9 @@ Future<void> main(List<String> arguments) async {
       if (!selected.contains(theme.id)) continue;
       final built = File(p.join(repoRoot, 'dist', theme.artifactName));
       if (!built.existsSync()) {
-        stderr.writeln('${theme.id}: no build at ${built.path} — run the build first');
+        stderr.writeln(
+          '${theme.id}: no build at ${built.path} — run the build first',
+        );
         exitCode = 66;
         return;
       }

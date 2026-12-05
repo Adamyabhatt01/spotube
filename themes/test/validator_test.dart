@@ -192,22 +192,25 @@ void main() {
       );
     });
 
-    test('a v3 block that breaks its own rules is an error for the tooling', () {
-      final payload = validPayload();
-      payload['specVersion'] = 3;
-      payload['typography'] = {
-        'family': 'Inter',
-        'styles': {
-          'h1': {'fontSize': 400},
-        },
-      };
-      final report = validateLegacyThemePayload(payload);
-      expect(report.hasErrors, isFalse);
-      expect(
-        pathsOf(report, Severity.warning),
-        contains('typography.styles.h1.fontSize'),
-      );
-    });
+    test(
+      'a v3 block that breaks its own rules is an error for the tooling',
+      () {
+        final payload = validPayload();
+        payload['specVersion'] = 3;
+        payload['typography'] = {
+          'family': 'Inter',
+          'styles': {
+            'h1': {'fontSize': 400},
+          },
+        };
+        final report = validateLegacyThemePayload(payload);
+        expect(report.hasErrors, isFalse);
+        expect(
+          pathsOf(report, Severity.warning),
+          contains('typography.styles.h1.fontSize'),
+        );
+      },
+    );
   });
 
   group('fonts', () {

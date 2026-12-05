@@ -78,8 +78,7 @@ class MetadataInstalledPluginItem extends HookConsumerWidget {
     // Capabilities are declared inside the theme's own UI document, so they can
     // only be read for a theme the app has already resolved — the active one.
     // Listing them for the others would start a plugin VM per row.
-    final themeUi =
-        isDefaultTheme ? ref.watch(themeUiProvider) : null;
+    final themeUi = isDefaultTheme ? ref.watch(themeUiProvider) : null;
     final capabilities =
         themeUi?.asData?.value?.capabilities ?? const <String>[];
     // A v3 theme keeps its colours and loses its UI tree (`sanitizeThemeDefinition`

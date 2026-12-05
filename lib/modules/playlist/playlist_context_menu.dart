@@ -214,7 +214,8 @@ class PlaylistContextMenu extends StatelessWidget {
     }
 
     if (action.id.startsWith('pin:')) {
-      await _togglePinTo(container, context, action.id.substring('pin:'.length));
+      await _togglePinTo(
+          container, context, action.id.substring('pin:'.length));
       return;
     }
 

@@ -37,5 +37,6 @@ Future<void> main(List<String> args) async {
 
   final encoded = ZipEncoder().encode(archive);
   await File(outPath).writeAsBytes(Uint8List.fromList(encoded));
-  stdout.writeln('zipped ${archive.length} entries -> $outPath (${encoded.length} bytes)');
+  stdout.writeln(
+      'zipped ${archive.length} entries -> $outPath (${encoded.length} bytes)');
 }

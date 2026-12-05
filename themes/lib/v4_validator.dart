@@ -485,6 +485,7 @@ const _playerKeys = <String>{
   'showVolume',
   'showLyrics',
   'showProgress',
+  'showVideo',
 };
 
 const _titlebarKeys = <String>{'height', 'padding', 'showBack'};
@@ -701,6 +702,7 @@ const v4HostWidgetIds = <String>{
   'library.albums',
   'library.artists',
   'player.controls',
+  'player.video',
   'audio.bass',
   'audio.equalizer',
   'audio.crossfade',
@@ -778,6 +780,7 @@ const v4HostWidgetProps = <String, Set<String>>{
     'rowSpacing',
   },
   'player.controls': {'compact', 'showProgress', 'showVolume'},
+  'player.video': <String>{},
   'audio.bass': {'compact'},
   'audio.equalizer': {'bands'},
   'audio.crossfade': <String>{},
@@ -1192,11 +1195,7 @@ void _sweepComponentStyle(Object? raw, String path, List<Issue> issues) {
         );
       } else if (raw[key] != 'linear' && raw[key] != 'wavy') {
         issues.add(
-          Issue(
-            Severity.error,
-            '$path.style',
-            'must be "linear" or "wavy"',
-          ),
+          Issue(Severity.error, '$path.style', 'must be "linear" or "wavy"'),
         );
       }
       continue;
@@ -1246,11 +1245,7 @@ void _sweepUi(Object? raw, List<Issue> issues, Set<String>? capabilities) {
 /// A theme can append rows to a host menu, never replace one. Duplicate ids
 /// inside a target are an error because the user's stored order and hidden
 /// list address rows by id.
-void _menus(
-  Object? raw,
-  List<Issue> issues,
-  Set<String>? capabilities,
-) {
+void _menus(Object? raw, List<Issue> issues, Set<String>? capabilities) {
   if (raw == null) return;
   if (raw is! Map) {
     issues.add(const Issue(Severity.error, 'ui.menus', 'must be an object'));
@@ -1374,8 +1369,7 @@ void _menus(
 
       final capability = item['capability'];
       if (capability != null) {
-        if (capability is! String ||
-            !v4Capabilities.contains(capability)) {
+        if (capability is! String || !v4Capabilities.contains(capability)) {
           issues.add(
             Issue(
               Severity.error,
@@ -1383,8 +1377,7 @@ void _menus(
               'must name a v4 capability',
             ),
           );
-        } else if (capabilities != null &&
-            !capabilities.contains(capability)) {
+        } else if (capabilities != null && !capabilities.contains(capability)) {
           issues.add(
             Issue(
               Severity.error,
@@ -2230,7 +2223,8 @@ Set<String> _declaredPinTargets(Map<String, dynamic> payload) {
   if (raw is! List) return const {'sidebar'};
   final ids = <String>{};
   for (final target in raw) {
-    if (target is Map && target['id'] is String) ids.add(target['id'] as String);
+    if (target is Map && target['id'] is String)
+      ids.add(target['id'] as String);
   }
   return ids.isEmpty ? const {'sidebar'} : ids;
 }
@@ -2458,7 +2452,7 @@ void _capabilityUsage(
           Severity.warning,
           path,
           'blur inside an item template runs a backdrop filter per row — '
-              'frost the list container instead',
+          'frost the list container instead',
         ),
       );
     }
@@ -2487,13 +2481,17 @@ void _capabilityUsage(
     if (children is List) {
       // The children of a repeating node ARE the item template: a list row,
       // a carousel card, a table row. Everything below inherits the flag.
-      final childInItem = inItemTemplate ||
+      final childInItem =
+          inItemTemplate ||
           type == 'list' ||
           type == 'virtualList' ||
           type == 'carousel';
       for (var i = 0; i < children.length; i++) {
-        walkNode(children[i], '$path.children[$i]',
-            inItemTemplate: childInItem);
+        walkNode(
+          children[i],
+          '$path.children[$i]',
+          inItemTemplate: childInItem,
+        );
       }
     }
   }
@@ -2511,7 +2509,7 @@ void _capabilityUsage(
           Severity.warning,
           path,
           'blur inside an item template runs a backdrop filter per row — '
-              'frost the list container instead',
+          'frost the list container instead',
         ),
       );
     }
@@ -2523,8 +2521,7 @@ void _capabilityUsage(
     }
   }
 
-  void walkTree(Object? raw, String path,
-      {bool inItemTemplate = false}) {
+  void walkTree(Object? raw, String path, {bool inItemTemplate = false}) {
     if (raw is List) {
       for (var i = 0; i < raw.length; i++) {
         walkNode(raw[i], '$path[$i]', inItemTemplate: inItemTemplate);
@@ -2561,8 +2558,7 @@ void _capabilityUsage(
         if (template is Map) {
           walkTree(template['children'], 'ui.templates.${entry.key}');
           if (itemTemplateNames.contains(entry.key)) {
-            warnItemBlur(
-                template['children'], 'ui.templates.${entry.key}');
+            warnItemBlur(template['children'], 'ui.templates.${entry.key}');
           }
         }
       }

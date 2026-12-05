@@ -59,8 +59,7 @@ class ThemeBranding {
           'Cookie',
       wordmarkAsset: _asset(wordmark['asset']),
       aboutName: _text(branding['aboutName'], 48) ?? appName,
-      notificationName:
-          _text(branding['notificationName'], 48) ?? appName,
+      notificationName: _text(branding['notificationName'], 48) ?? appName,
       windowTitle: _text(branding['windowTitle'], 80) ?? appName,
       tagline: _text(branding['tagline'], 120),
       logoAsset: _asset(branding['logo']),
@@ -69,7 +68,6 @@ class ThemeBranding {
           : true,
     );
   }
-
 }
 
 /// The theme's brand file, resolved inside its plugin directory.

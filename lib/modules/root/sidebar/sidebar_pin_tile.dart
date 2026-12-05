@@ -118,75 +118,76 @@ class SidebarPinTile extends HookConsumerWidget {
       onTogglePin: () => ref
           .read(userPreferencesProvider.notifier)
           .togglePinnedPlaylist(playlist.id),
-      onDelete: () => deletePlaylistWithConfirmation(context, ref.read, playlist.id),
+      onDelete: () =>
+          deletePlaylistWithConfirmation(context, ref.read, playlist.id),
       child: NavigationButton(
-      // Same explicit style/alignment contract as the other sidebar rows:
-      // the reorderable wrapper re-scopes sidebar container data (see
-      // SidebarReorderableItem). In the rail the real container data still
-      // applies, so nothing is passed there.
-      style: selected
-          ? const ButtonStyle.secondary()
-          : (showLabels ? const ButtonStyle.ghost() : null),
-      alignment: showLabels ? AlignmentDirectional.centerStart : null,
-      label: showLabels
-          ? Text(tile.title, maxLines: 1, overflow: TextOverflow.ellipsis)
-          : null,
-      overflow: NavigationOverflow.ellipsis,
-      onPressed: () {
-        openSideBarTile(context, ref, tile);
-      },
-      child: Tooltip(
-        tooltip: TooltipContainer(child: Text(tile.title)).call,
-        child: MouseRegion(
-          onEnter: (_) => hovered.value = true,
-          onExit: (_) => hovered.value = false,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: play.isLoading && !play.isPlaying
-                ? null
-                : play.onPlaybuttonPressed,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: Semantics(
-                label: context.l10n.play,
-                button: true,
-                child: Stack(
-                  children: [
-                    SidebarPinCover(
-                      imageUrl: tile.imageUrl,
-                      side: sidebarPinCoverSide,
-                    ),
-                    if (hovered.value ||
-                        play.isPlaylistPlaying ||
-                        play.isLoading)
-                      Positioned.fill(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(6 * scaling),
-                          ),
-                          child: Center(
-                            child: showSpinner
-                                ? const CircularProgressIndicator(size: 14)
-                                : AnimatedPlayPauseIcon(
-                                    // The icon follows the audio, not the
-                                    // queue membership: pausing from
-                                    // elsewhere left the pin showing
-                                    // "pause".
-                                    isPlaying: play.isPlaying,
-                                    size: 14 * scaling,
-                                    color: Colors.white,
-                                  ),
+        // Same explicit style/alignment contract as the other sidebar rows:
+        // the reorderable wrapper re-scopes sidebar container data (see
+        // SidebarReorderableItem). In the rail the real container data still
+        // applies, so nothing is passed there.
+        style: selected
+            ? const ButtonStyle.secondary()
+            : (showLabels ? const ButtonStyle.ghost() : null),
+        alignment: showLabels ? AlignmentDirectional.centerStart : null,
+        label: showLabels
+            ? Text(tile.title, maxLines: 1, overflow: TextOverflow.ellipsis)
+            : null,
+        overflow: NavigationOverflow.ellipsis,
+        onPressed: () {
+          openSideBarTile(context, ref, tile);
+        },
+        child: Tooltip(
+          tooltip: TooltipContainer(child: Text(tile.title)).call,
+          child: MouseRegion(
+            onEnter: (_) => hovered.value = true,
+            onExit: (_) => hovered.value = false,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: play.isLoading && !play.isPlaying
+                  ? null
+                  : play.onPlaybuttonPressed,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: Semantics(
+                  label: context.l10n.play,
+                  button: true,
+                  child: Stack(
+                    children: [
+                      SidebarPinCover(
+                        imageUrl: tile.imageUrl,
+                        side: sidebarPinCoverSide,
+                      ),
+                      if (hovered.value ||
+                          play.isPlaylistPlaying ||
+                          play.isLoading)
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(6 * scaling),
+                            ),
+                            child: Center(
+                              child: showSpinner
+                                  ? const CircularProgressIndicator(size: 14)
+                                  : AnimatedPlayPauseIcon(
+                                      // The icon follows the audio, not the
+                                      // queue membership: pausing from
+                                      // elsewhere left the pin showing
+                                      // "pause".
+                                      isPlaying: play.isPlaying,
+                                      size: 14 * scaling,
+                                      color: Colors.white,
+                                    ),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }

@@ -43,8 +43,7 @@ class YouTubeEngineNotInstalledDialog extends HookConsumerWidget {
           ),
           Text(
             context.l10n.youtube_engine_not_installed_title(engine.label),
-            style: TextStyle(
-                color: context.theme.colorScheme.destructive),
+            style: TextStyle(color: context.theme.colorScheme.destructive),
           ),
         ],
       ),
@@ -82,8 +81,7 @@ class YouTubeEngineNotInstalledDialog extends HookConsumerWidget {
                   TargetPlatform.macOS => "e.g. /opt/homebrew/bin/yt-dlp",
                   TargetPlatform.windows =>
                     r"e.g. C:\Program Files\yt-dlp\yt-dlp.exe",
-                  TargetPlatform.android =>
-                    "e.g. /data/local/tmp/yt-dlp",
+                  TargetPlatform.android => "e.g. /data/local/tmp/yt-dlp",
                   _ => "e.g. /home/user/.local/bin/yt-dlp",
                 }),
               ),

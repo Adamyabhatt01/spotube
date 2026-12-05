@@ -171,7 +171,7 @@ class RefCountVpnManager implements VpnManager {
     }
   }
 
-/// Completes with [VpnCancelledException] once [isCancelled] fires, or
+  /// Completes with [VpnCancelledException] once [isCancelled] fires, or
   /// never when no cancellation source was given. Lets `Future.any` abort
   /// an in-flight activation wait without cancelling the backend call itself
   /// (which may not support cancellation).
@@ -233,9 +233,8 @@ class RefCountVpnManager implements VpnManager {
   @override
   Future<VpnLease> acquire({bool Function()? isCancelled}) async {
     final config = readConfig();
-    final uuid = (config.connectionUuid ?? '').isEmpty
-        ? null
-        : config.connectionUuid;
+    final uuid =
+        (config.connectionUuid ?? '').isEmpty ? null : config.connectionUuid;
     // UUID wins when both are set: the managed flow is strictly stronger
     // (activation + verification) than sharing a live device.
     final device = uuid != null
@@ -391,8 +390,8 @@ class RefCountVpnManager implements VpnManager {
         type: InternetAddressType.any,
       );
       final found = interfaces.any(
-        (i) => vpnInterfaceNameHints
-            .any((h) => i.name.toLowerCase().contains(h)),
+        (i) =>
+            vpnInterfaceNameHints.any((h) => i.name.toLowerCase().contains(h)),
       );
       if (!found) {
         AppLogger.log.w(
@@ -493,8 +492,7 @@ class RefCountVpnManager implements VpnManager {
           _setStatus(VpnStatus.disconnected);
         }
       } else {
-        if (_status == VpnStatus.disconnected ||
-            _status == VpnStatus.error) {
+        if (_status == VpnStatus.disconnected || _status == VpnStatus.error) {
           AppLogger.log.i('Vpn connection recovered');
           _setStatus(VpnStatus.connected);
         }

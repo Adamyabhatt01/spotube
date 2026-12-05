@@ -257,7 +257,8 @@ List<Widget> useStationSearchSlivers(
               stations: favorites.asData?.value ?? const [],
               // The rail is a peek; the library page is where the list can be
               // reviewed and pruned.
-              onSeeAll: () => context.navigateTo(const UserRadioStationsRoute()),
+              onSeeAll: () =>
+                  context.navigateTo(const UserRadioStationsRoute()),
             ),
           ),
         if (showRecentRail && (recent.asData?.value ?? const []).isNotEmpty)

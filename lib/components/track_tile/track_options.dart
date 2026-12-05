@@ -170,6 +170,20 @@ class TrackOptions extends HookConsumerWidget {
                   : context.l10n.save_as_favorite,
             ),
           ),
+        if (!isLocalTrack)
+          ButtonTile(
+            style: ButtonVariance.menu,
+            onPressed: () async {
+              await trackOptionActions.action(
+                rootNavigatorKey.currentContext!,
+                TrackOptionValue.watchVideo,
+                playlistId,
+              );
+              onTapItem?.call();
+            },
+            leading: const Icon(SpotubeIcons.play),
+            title: const Text('See video'),
+          ),
         if (isAuthenticated && !isLocalTrack) ...[
           ButtonTile(
             style: ButtonVariance.menu,

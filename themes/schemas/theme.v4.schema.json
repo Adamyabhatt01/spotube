@@ -5296,6 +5296,7 @@
                 "library.albums",
                 "library.artists",
                 "player.controls",
+                "player.video",
                 "audio.bass",
                 "audio.equalizer",
                 "audio.crossfade",
@@ -6453,6 +6454,9 @@
               "type": "boolean"
             },
             "showProgress": {
+              "type": "boolean"
+            },
+            "showVideo": {
               "type": "boolean"
             }
           }

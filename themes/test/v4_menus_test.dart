@@ -32,11 +32,7 @@ Map<String, dynamic> _payload({
     'light': _palette('#ffffff', '#121212'),
     'dark': _palette('#121212', '#ffffff'),
     if (capabilities.isNotEmpty) 'capabilities': capabilities,
-    'ui': {
-      'specVersion': 2,
-      if (menus != null) 'menus': menus,
-      ...uiExtra,
-    },
+    'ui': {'specVersion': 2, if (menus != null) 'menus': menus, ...uiExtra},
   };
 }
 
@@ -60,9 +56,9 @@ Map<String, dynamic> _row({
 }
 
 List<String> _errorPaths(Map<String, dynamic> payload) => [
-      for (final issue in validateThemePayload(payload).issues)
-        if (issue.severity == Severity.error) issue.path,
-    ];
+  for (final issue in validateThemePayload(payload).issues)
+    if (issue.severity == Severity.error) issue.path,
+];
 
 void main() {
   group('ui.menus', () {
@@ -82,10 +78,12 @@ void main() {
 
     test('rejects an unknown target', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [_row()],
-          'not-a-target': [_row(id: 'theme.other')],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row()],
+            'not-a-target': [_row(id: 'theme.other')],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.not-a-target'));
@@ -93,12 +91,11 @@ void main() {
 
     test('rejects non-theme and empty ids', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [
-            _row(id: 'host.play'),
-            _row(id: 'theme.'),
-          ],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row(id: 'host.play'), _row(id: 'theme.')],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist[0].id'));
@@ -107,12 +104,11 @@ void main() {
 
     test('rejects duplicate ids inside one target', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [
-            _row(id: 'theme.same'),
-            _row(id: 'theme.same'),
-          ],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row(id: 'theme.same'), _row(id: 'theme.same')],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist[1].id'));
@@ -120,15 +116,17 @@ void main() {
 
     test('rejects malformed labels, icons, whens and flags', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [
-            _row(label: ''),
-            _row(id: 'theme.icon')..['icon'] = 'x' * 33,
-            _row(id: 'theme.when', when: 'x' * 161),
-            _row(id: 'theme.destructive', destructive: null)
-              ..['destructive'] = 'yes',
-          ],
-        }),
+        _payload(
+          menus: {
+            'playlist': [
+              _row(label: ''),
+              _row(id: 'theme.icon')..['icon'] = 'x' * 33,
+              _row(id: 'theme.when', when: 'x' * 161),
+              _row(id: 'theme.destructive', destructive: null)
+                ..['destructive'] = 'yes',
+            ],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist[0].label'));
@@ -139,13 +137,15 @@ void main() {
 
     test('rejects unknown keys, actions and verbs', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [
-            _row()..['nope'] = true,
-            _row(id: 'theme.no-action')..['action'] = 'toast',
-            _row(id: 'theme.bad-verb', type: 'notAVerb'),
-          ],
-        }),
+        _payload(
+          menus: {
+            'playlist': [
+              _row()..['nope'] = true,
+              _row(id: 'theme.no-action')..['action'] = 'toast',
+              _row(id: 'theme.bad-verb', type: 'notAVerb'),
+            ],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist[0].nope'));
@@ -155,9 +155,11 @@ void main() {
 
     test('an action verb that mutates the library needs its capability', () {
       final denied = _errorPaths(
-        _payload(menus: {
-          'playlist': [_row(type: 'deletePlaylist')],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row(type: 'deletePlaylist')],
+          },
+        ),
       );
       expect(denied, contains('ui.menus.playlist[0].action.type'));
 
@@ -174,16 +176,20 @@ void main() {
 
     test('a declared capability must exist and be granted', () {
       final unknown = _errorPaths(
-        _payload(menus: {
-          'playlist': [_row(capability: 'not.a.capability')],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row(capability: 'not.a.capability')],
+          },
+        ),
       );
       expect(unknown, contains('ui.menus.playlist[0].capability'));
 
       final denied = _errorPaths(
-        _payload(menus: {
-          'playlist': [_row(capability: 'library.write')],
-        }),
+        _payload(
+          menus: {
+            'playlist': [_row(capability: 'library.write')],
+          },
+        ),
       );
       expect(denied, contains('ui.menus.playlist[0].capability'));
 
@@ -200,12 +206,14 @@ void main() {
 
     test('rejects more than 32 rows', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': [
-            for (var i = 0; i < 33; i++)
-              _row(id: 'theme.row$i', label: 'Row $i'),
-          ],
-        }),
+        _payload(
+          menus: {
+            'playlist': [
+              for (var i = 0; i < 33; i++)
+                _row(id: 'theme.row$i', label: 'Row $i'),
+            ],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist'));
@@ -213,10 +221,12 @@ void main() {
 
     test('rejects a non-list target and a non-object row', () {
       final errors = _errorPaths(
-        _payload(menus: {
-          'playlist': 'nope',
-          'track': ['nope'],
-        }),
+        _payload(
+          menus: {
+            'playlist': 'nope',
+            'track': ['nope'],
+          },
+        ),
       );
 
       expect(errors, contains('ui.menus.playlist'));
@@ -257,9 +267,9 @@ void main() {
     });
 
     test('the schema accepts the same node and the radio target', () {
-      final document = jsonDecode(
-        File('schemas/theme.v4.schema.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      final document =
+          jsonDecode(File('schemas/theme.v4.schema.json').readAsStringSync())
+              as Map<String, dynamic>;
       final schema = JsonSchema.create(document);
 
       final results = schema.validate(

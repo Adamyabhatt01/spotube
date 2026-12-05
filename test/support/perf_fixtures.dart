@@ -28,7 +28,8 @@ class PerfFixtures {
           name: 'Fixture Artist',
           externalUri: 'https://open.spotify.com/artist/a',
           images: [
-            SpotubeImageObject(url: 'https://example.test/a300.jpg', height: 300, width: 300),
+            SpotubeImageObject(
+                url: 'https://example.test/a300.jpg', height: 300, width: 300),
           ],
         ),
       ],
@@ -39,9 +40,12 @@ class PerfFixtures {
         artists: const [],
         albumType: SpotubeAlbumType.album,
         images: [
-          SpotubeImageObject(url: 'https://example.test/64.jpg', height: 64, width: 64),
-          SpotubeImageObject(url: 'https://example.test/300.jpg', height: 300, width: 300),
-          SpotubeImageObject(url: 'https://example.test/640.jpg', height: 640, width: 640),
+          SpotubeImageObject(
+              url: 'https://example.test/64.jpg', height: 64, width: 64),
+          SpotubeImageObject(
+              url: 'https://example.test/300.jpg', height: 300, width: 300),
+          SpotubeImageObject(
+              url: 'https://example.test/640.jpg', height: 640, width: 640),
         ],
       ),
       durationMs: 180000 + (id.hashCode.abs() % 60000).abs(),
@@ -59,7 +63,8 @@ class PerfFixtures {
     final base = newest ?? DateTime.utc(2026, 1, 1);
     return List.generate(count, (i) {
       final isTrack = i % 5 != 0;
-      final subject = track('h${(i % max(1, count ~/ 3)).toString().padLeft(6, '0')}');
+      final subject =
+          track('h${(i % max(1, count ~/ 3)).toString().padLeft(6, '0')}');
       return HistoryTableCompanion.insert(
         createdAt: Value(base.subtract(Duration(minutes: i * 3))),
         type: isTrack ? HistoryEntryType.track : HistoryEntryType.album,
@@ -86,7 +91,8 @@ class PerfFixtures {
         externalUri: 'https://open.spotify.com/user/f',
       ),
       images: [
-        SpotubeImageObject(url: 'https://example.test/p300.jpg', height: 300, width: 300),
+        SpotubeImageObject(
+            url: 'https://example.test/p300.jpg', height: 300, width: 300),
       ],
     );
   }
@@ -95,16 +101,19 @@ class PerfFixtures {
   /// album/playlist/top-track probes all scan a window proportional to
   /// `count`. Kept separate from [history] so the PR 1 baseline stays
   /// reproducible byte-for-byte.
-  static List<HistoryTableCompanion> historyAllKinds(int count, {DateTime? newest}) {
+  static List<HistoryTableCompanion> historyAllKinds(int count,
+      {DateTime? newest}) {
     final base = newest ?? DateTime.utc(2026, 1, 1);
     return List.generate(count, (i) {
-      final subject = track('h${(i % max(1, count ~/ 3)).toString().padLeft(6, '0')}');
+      final subject =
+          track('h${(i % max(1, count ~/ 3)).toString().padLeft(6, '0')}');
       final HistoryEntryType type;
       final Map<String, dynamic> data;
       final String itemId;
       if (i % 6 == 0) {
         type = HistoryEntryType.playlist;
-        final pl = playlist('p${(i % max(1, count ~/ 6)).toString().padLeft(6, '0')}');
+        final pl =
+            playlist('p${(i % max(1, count ~/ 6)).toString().padLeft(6, '0')}');
         data = pl.toJson();
         itemId = pl.id;
       } else if (i % 5 == 0) {
@@ -126,8 +135,8 @@ class PerfFixtures {
   }
 
   static Future<void> insertMixedHistory(AppDatabase db, int count) async {
-    await db
-        .batch((batch) => batch.insertAll(db.historyTable, historyAllKinds(count)));
+    await db.batch(
+        (batch) => batch.insertAll(db.historyTable, historyAllKinds(count)));
   }
 
   /// A directory tree of `dirCount * perDir` placeholder audio files. Content is

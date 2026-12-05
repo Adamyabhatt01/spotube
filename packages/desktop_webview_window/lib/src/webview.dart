@@ -47,6 +47,7 @@ abstract class Webview {
 
   /// Append a string to the webview's user-agent.
   Future<void> setApplicationNameForUserAgent(String applicationName);
+
   /// Append a string to the webview's user-agent.
   Future<void> setApplicationUserAgent(String userAgent);
 

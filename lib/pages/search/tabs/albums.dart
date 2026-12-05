@@ -35,20 +35,20 @@ class SearchPageAlbumsTab extends HookConsumerWidget {
                 searchAlbumsSnapshot.asData?.value.items.isEmpty == true
             ? const Center(child: NotFound())
             : CustomScrollView(
-          slivers: [
-            PlaybuttonView(
-              controller: controller,
-              itemCount: searchAlbums.length,
-              hasMore: searchAlbumsSnapshot.asData?.value.hasMore == true,
-              isLoading: searchAlbumsSnapshot.isLoading,
-              onRequestMore: searchAlbumsNotifier.fetchMore,
-              gridItemBuilder: (context, index) =>
-                  AlbumCard(searchAlbums[index]),
-              listItemBuilder: (context, index) =>
-                  AlbumCard.tile(searchAlbums[index]),
-            ),
-          ],
-        ),
+                slivers: [
+                  PlaybuttonView(
+                    controller: controller,
+                    itemCount: searchAlbums.length,
+                    hasMore: searchAlbumsSnapshot.asData?.value.hasMore == true,
+                    isLoading: searchAlbumsSnapshot.isLoading,
+                    onRequestMore: searchAlbumsNotifier.fetchMore,
+                    gridItemBuilder: (context, index) =>
+                        AlbumCard(searchAlbums[index]),
+                    listItemBuilder: (context, index) =>
+                        AlbumCard.tile(searchAlbums[index]),
+                  ),
+                ],
+              ),
       ),
     );
   }

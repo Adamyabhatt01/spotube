@@ -155,8 +155,8 @@ class TitleBar extends HookConsumerWidget implements PreferredSizeWidget {
               trailingExpanded: trailingExpanded,
               alignment: alignment,
               padding: resolvedPadding,
-              backgroundColor: backgroundColor ??
-                  (bareChrome ? Colors.transparent : null),
+              backgroundColor:
+                  backgroundColor ?? (bareChrome ? Colors.transparent : null),
               leadingGap: leadingGap,
               trailingGap: trailingGap,
               height: resolvedHeight,

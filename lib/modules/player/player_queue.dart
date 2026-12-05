@@ -10,7 +10,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:spotube/collections/spotube_icons.dart';
-import 'package:spotube/components/button/back_button.dart';
 import 'package:spotube/components/dialogs/playlist_add_track_dialog.dart';
 import 'package:spotube/components/fallbacks/not_found.dart';
 import 'package:spotube/components/inter_scrollbar/inter_scrollbar.dart';
@@ -38,6 +37,14 @@ class PlayerQueue extends HookConsumerWidget {
   final Future<void> Function(int oldIndex, int newIndex) onReorder;
   final Future<void> Function() onStop;
 
+  /// Closes the surface that hosts this queue (a drawer or page). When null,
+  /// Escape and the mobile down-arrow fall back to `Navigator.pop`.
+  final VoidCallback? onClose;
+
+  /// Lays the queue out for a narrow floating panel (video overlay) instead
+  /// of a full drawer/page. Uses the same mobile-style header and rows.
+  final bool compact;
+
   const PlayerQueue({
     this.floating = true,
     required this.playlist,
@@ -46,6 +53,8 @@ class PlayerQueue extends HookConsumerWidget {
     this.onRemoveMany,
     required this.onReorder,
     required this.onStop,
+    this.onClose,
+    this.compact = false,
     super.key,
   });
 
@@ -53,6 +62,8 @@ class PlayerQueue extends HookConsumerWidget {
     this.floating = true,
     required this.playlist,
     required AudioPlayerNotifier notifier,
+    this.onClose,
+    this.compact = false,
     super.key,
   })  : onJump = notifier.jumpToTrack,
         onRemove = notifier.removeTrack,
@@ -60,9 +71,20 @@ class PlayerQueue extends HookConsumerWidget {
         onReorder = notifier.moveTrack,
         onStop = notifier.stop;
 
+  void _close(BuildContext context) {
+    final close = onClose;
+    if (close != null) {
+      close();
+      return;
+    }
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context, ref) {
     final mediaQuery = MediaQuery.sizeOf(context);
+    final narrow = compact || mediaQuery.smAndDown;
+    final wide = !compact && mediaQuery.mdAndUp;
 
     final controller = useAutoScrollController();
     final searchText = useState('');
@@ -123,7 +145,11 @@ class PlayerQueue extends HookConsumerWidget {
             final searchBar = ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: 40,
-                maxWidth: mediaQuery.smAndDown ? mediaQuery.width - 40 : 300,
+                maxWidth: compact
+                    ? double.infinity
+                    : mediaQuery.smAndDown
+                        ? mediaQuery.width - 40
+                        : 300,
               ),
               child: TextField(
                 onChanged: (value) {
@@ -136,7 +162,7 @@ class PlayerQueue extends HookConsumerWidget {
               bindings: {
                 LogicalKeySet(LogicalKeyboardKey.escape): () {
                   if (!isSearching.value) {
-                    Navigator.of(context).pop();
+                    _close(context);
                   }
                   isSearching.value = false;
                   applySearchText('');
@@ -144,11 +170,11 @@ class PlayerQueue extends HookConsumerWidget {
               },
               child: Column(
                 children: [
-                  if (isSearching.value && mediaQuery.smAndDown)
+                  if (isSearching.value && narrow)
                     AppBar(
                       backgroundColor: Colors.transparent,
                       leading: [
-                        if (mediaQuery.smAndDown)
+                        if (narrow)
                           IconButton.ghost(
                             icon: const Icon(
                               Icons.arrow_back_ios_new_outlined,
@@ -260,7 +286,7 @@ class PlayerQueue extends HookConsumerWidget {
                       backgroundColor: Colors.transparent,
                       surfaceBlur: 0,
                       surfaceOpacity: 0,
-                      title: mediaQuery.mdAndUp || !isSearching.value
+                      title: wide || !isSearching.value
                           ? SizedBox(
                               height: 30,
                               child: AutoSizeText(
@@ -270,7 +296,7 @@ class PlayerQueue extends HookConsumerWidget {
                             )
                           : null,
                       trailing: [
-                        if (mediaQuery.mdAndUp)
+                        if (wide)
                           searchBar
                         else
                           IconButton.ghost(
@@ -289,13 +315,21 @@ class PlayerQueue extends HookConsumerWidget {
                               icon: const Icon(SpotubeIcons.playlistRemove),
                               onPressed: () {
                                 onStop();
-                                closeDrawer(context);
+                                final close = onClose;
+                                if (close != null) {
+                                  close();
+                                } else {
+                                  closeDrawer(context);
+                                }
                               },
                             ),
                           ),
                           const Gap(5),
-                          if (mediaQuery.smAndDown)
-                            const BackButton(icon: SpotubeIcons.angleDown),
+                          if (narrow)
+                            IconButton.ghost(
+                              icon: const Icon(SpotubeIcons.angleDown),
+                              onPressed: () => _close(context),
+                            ),
                         ],
                       ],
                     ),
@@ -383,7 +417,9 @@ class PlayerQueue extends HookConsumerWidget {
                               );
                             },
                           ),
-                          const SliverSafeArea(sliver: SliverGap(100)),
+                          SliverSafeArea(
+                            sliver: SliverGap(compact ? 56 : 100),
+                          ),
                         ],
                       ),
                     ),

@@ -8,8 +8,8 @@ import 'package:spotube/provider/sourced_track/source_dependencies.dart';
 import 'package:spotube/services/sourced_track/sourced_track.dart';
 import 'package:spotube/utils/perf_counters.dart';
 
-class SourcedTrackNotifier
-    extends AutoDisposeFamilyAsyncNotifier<SourcedTrack, SpotubeFullTrackObject> {
+class SourcedTrackNotifier extends AutoDisposeFamilyAsyncNotifier<SourcedTrack,
+    SpotubeFullTrackObject> {
   @override
   FutureOr<SourcedTrack> build(query) {
     // Phase 2 perf (2.2): only the audio-source PLUGIN is watched here.

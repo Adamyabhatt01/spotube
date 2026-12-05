@@ -35,8 +35,7 @@ class ConnectionCheckerService {
   /// as before.
   @visibleForTesting
   static bool probeSkipsState(AppLifecycleState? state) =>
-      state == AppLifecycleState.paused ||
-      state == AppLifecycleState.hidden;
+      state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
 
   static Dio _defaultDio() => Dio(
         // A probe with no ceiling can hold a 30 s retry loop hostage:
@@ -53,19 +52,18 @@ class ConnectionCheckerService {
   /// [lookup] seam — so the single-flight and timeout behavior is testable
   /// without the plugin-backed constructor side effects.
   @visibleForTesting
-  ConnectionCheckerService.forTesting({Dio? dio})
-      : dio = dio ?? _defaultDio();
+  ConnectionCheckerService.forTesting({Dio? dio}) : dio = dio ?? _defaultDio();
 
   ConnectionCheckerService._() : dio = _defaultDio() {
     _start();
   }
 
   void _start() {
-    _ownStateSubscription =
-        onConnectivityChanged.listen((connected) {
+    _ownStateSubscription = onConnectivityChanged.listen((connected) {
       try {
         if (!connected && _periodicTimer == null) {
-          _periodicTimer = Timer.periodic(const Duration(seconds: 30), (timer) async {
+          _periodicTimer =
+              Timer.periodic(const Duration(seconds: 30), (timer) async {
             if (probeSkipsState(WidgetsBinding.instance.lifecycleState)) {
               return;
             }

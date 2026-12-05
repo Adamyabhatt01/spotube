@@ -19,9 +19,8 @@ class ScrobblerNotifier extends AsyncNotifier<Scrobblenaut?> {
   /// also skips re-authentication when the row is rewritten unchanged.
   String? _appliedCredentials;
 
-  static String? _credentialsOf(ScrobblerTableData? row) => row == null
-      ? null
-      : '${row.username}|${row.passwordHash.value}';
+  static String? _credentialsOf(ScrobblerTableData? row) =>
+      row == null ? null : '${row.username}|${row.passwordHash.value}';
 
   @override
   build() async {

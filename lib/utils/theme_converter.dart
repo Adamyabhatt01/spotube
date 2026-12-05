@@ -50,7 +50,8 @@ class ThemeConverter {
       muted: _role(colors.muted, fallback.muted),
       mutedForeground: _role(colors.mutedForeground, fallback.mutedForeground),
       accent: _role(colors.accent, fallback.accent),
-      accentForeground: _role(colors.accentForeground, fallback.accentForeground),
+      accentForeground:
+          _role(colors.accentForeground, fallback.accentForeground),
       destructive: _role(colors.destructive, fallback.destructive),
       destructiveForeground: _role(
         colors.destructiveForeground,
@@ -85,7 +86,8 @@ class ThemeConverter {
         colors.sidebarBorder,
         _role(colors.border, fallback.sidebarBorder),
       ),
-      sidebarRing: _role(colors.sidebarRing, _role(colors.ring, fallback.sidebarRing)),
+      sidebarRing:
+          _role(colors.sidebarRing, _role(colors.ring, fallback.sidebarRing)),
       chart1: _role(colors.chart1, charts[0]),
       chart2: _role(colors.chart2, charts[1]),
       chart3: _role(colors.chart3, charts[2]),

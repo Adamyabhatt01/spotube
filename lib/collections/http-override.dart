@@ -19,8 +19,7 @@ bool allowsBadCertificateForHost(
   return allowList.any((allowedHost) {
     // Exact host or a true subdomain. A bare endsWith would also match
     // `evilspotify.com` against `spotify.com`.
-    return normalized == allowedHost ||
-        normalized.endsWith('.$allowedHost');
+    return normalized == allowedHost || normalized.endsWith('.$allowedHost');
   });
 }
 

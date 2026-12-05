@@ -37,8 +37,7 @@ class WindowsAudioService {
       }
     });
 
-    final playerStateStream =
-        _player.playerStateStream.listen((state) async {
+    final playerStateStream = _player.playerStateStream.listen((state) async {
       switch (state) {
         case AudioPlaybackState.playing:
           await smtc.setPlaybackStatus(PlaybackStatus.playing);

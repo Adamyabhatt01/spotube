@@ -107,8 +107,6 @@ class EqualizerSettings {
     if (!value.isFinite) return 0;
     final snapped =
         (value / kEqualizerGainStep).roundToDouble() * kEqualizerGainStep;
-    return snapped
-        .clamp(kEqualizerMinGain, kEqualizerMaxGain)
-        .toDouble();
+    return snapped.clamp(kEqualizerMinGain, kEqualizerMaxGain).toDouble();
   }
 }

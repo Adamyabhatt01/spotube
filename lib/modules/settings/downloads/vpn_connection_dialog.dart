@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart' hide AlertDialog, CircularProgressIndicator;
+import 'package:flutter/material.dart'
+    hide AlertDialog, CircularProgressIndicator;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:spotube/collections/spotube_icons.dart';
@@ -99,11 +100,10 @@ class _VpnConnectionDialogState extends ConsumerState<VpnConnectionDialog> {
     for (final interface in interfaces) {
       final name = interface.name;
       final isVerified = verified.contains(name);
-      final isHinted = vpnInterfaceNameHints
-          .any((h) => name.toLowerCase().contains(h));
+      final isHinted =
+          vpnInterfaceNameHints.any((h) => name.toLowerCase().contains(h));
       if (!isVerified && !isHinted) continue;
-      final addresses =
-          interface.addresses.map((a) => a.address).join(', ');
+      final addresses = interface.addresses.map((a) => a.address).join(', ');
       if (addresses.isEmpty) continue;
       rows.add(_TunnelRow(name, addresses, isVerified));
     }

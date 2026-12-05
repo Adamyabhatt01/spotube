@@ -95,15 +95,16 @@ void main() {
           (document['definitions'] as Map<String, dynamic>)['uiNode']
               as Map<String, dynamic>;
       for (final variant in variants['oneOf'] as List) {
-        final properties = (variant as Map<String, dynamic>)['properties']
-            as Map<String, dynamic>;
+        final properties =
+            (variant as Map<String, dynamic>)['properties']
+                as Map<String, dynamic>;
         final type = properties['type']['const'] as String;
         final accepted = v4UiNodeProps[type]!.toSet();
         // `props` is structural for every node — the legacy nested shape — and
         // a real prop of `hostWidget`. The type's own list decides which.
-        final declared = properties.keys
-            .toSet()
-            .difference(uiStructuralKeys.difference(accepted));
+        final declared = properties.keys.toSet().difference(
+          uiStructuralKeys.difference(accepted),
+        );
         expect(
           declared.difference(accepted),
           isEmpty,
@@ -123,10 +124,14 @@ void main() {
       final variants =
           (document['definitions'] as Map<String, dynamic>)['uiNode']
               as Map<String, dynamic>;
-      final branch = (variants['oneOf'] as List).cast<Map<String, dynamic>>().firstWhere(
-          (variant) =>
-              (variant['properties'] as Map<String, dynamic>)['type']['const'] ==
-              'hostWidget');
+      final branch = (variants['oneOf'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere(
+            (variant) =>
+                (variant['properties']
+                    as Map<String, dynamic>)['type']['const'] ==
+                'hostWidget',
+          );
       expect(
         (branch['properties']['id'] as Map<String, dynamic>)['enum'],
         unorderedEquals(v4HostWidgetProps.keys),
@@ -169,8 +174,7 @@ void main() {
             (document['definitions']
                     as Map<String, dynamic>)['uiBinding']['anyOf']
                 as List;
-        final exact = ((anyOf.first as Map<String, dynamic>)['enum']
-                as List)
+        final exact = ((anyOf.first as Map<String, dynamic>)['enum'] as List)
             .cast<String>();
         final patterns = <RegExp>[
           for (final branch in anyOf.skip(1))

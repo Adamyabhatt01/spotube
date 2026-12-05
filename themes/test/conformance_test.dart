@@ -61,23 +61,26 @@ void main() {
 
   group('the hand-written fixtures', () {
     test('the minimal payload is valid', () {
-      final report =
-          validateThemePayload(readJson('$repoRoot/conformance/handwritten/v2-minimal.json'));
+      final report = validateThemePayload(
+        readJson('$repoRoot/conformance/handwritten/v2-minimal.json'),
+      );
       expect(report.hasErrors, isFalse);
       expect(report.warningCount, 0);
     });
 
     test('the out-of-range payload is clamped rather than rejected', () {
-      final report =
-          validateThemePayload(readJson('$repoRoot/conformance/broken/out-of-range.json'));
+      final report = validateThemePayload(
+        readJson('$repoRoot/conformance/broken/out-of-range.json'),
+      );
       expect(report.hasErrors, isFalse);
       expect(report.warningCount, greaterThan(0));
       expect((report.resolved!['radius'] as Map)['large'], 64.0);
     });
 
     test('the unknown-field payload is only a warning', () {
-      final report =
-          validateThemePayload(readJson('$repoRoot/conformance/broken/unknown-field.json'));
+      final report = validateThemePayload(
+        readJson('$repoRoot/conformance/broken/unknown-field.json'),
+      );
       expect(report.hasErrors, isFalse);
       expect(report.warningCount, 1);
     });
@@ -95,16 +98,20 @@ void main() {
 
       // As a v2 payload: the colour schemes still carry the theme, and the
       // blocks a v2 host does not know are warnings rather than errors.
-      final v2 = validateThemePayload(Map<String, dynamic>.from(payload)
-        ..remove('specVersion'));
+      final v2 = validateThemePayload(
+        Map<String, dynamic>.from(payload)..remove('specVersion'),
+      );
       expect(v2.hasErrors, isFalse);
       expect(v2.resolved, isNotNull);
 
       final unknown = {
         for (final issue in v2.issues)
-          if (issue.severity == Severity.warning) issue.path
+          if (issue.severity == Severity.warning) issue.path,
       };
-      expect(unknown, containsAll(['branding', 'ui', 'typography', 'components']));
+      expect(
+        unknown,
+        containsAll(['branding', 'ui', 'typography', 'components']),
+      );
     });
 
     test('the host rejects them until they are migrated', () {
@@ -134,8 +141,9 @@ void main() {
       // and the payload is still usable by an app that knows only v2. The v2
       // part has to be complete and valid, or the app would throw on the
       // whole payload instead of ignoring the blocks it does not know.
-      final payload = readJson('$repoRoot/conformance/draft/v3-kitchen-sink.json')
-        ..remove('specVersion');
+      final payload = readJson(
+        '$repoRoot/conformance/draft/v3-kitchen-sink.json',
+      )..remove('specVersion');
 
       final report = validateThemePayload(payload);
       expect(report.hasErrors, isFalse);
@@ -143,7 +151,7 @@ void main() {
 
       final unknown = {
         for (final issue in report.issues)
-          if (issue.severity == Severity.warning) issue.path
+          if (issue.severity == Severity.warning) issue.path,
       };
       expect(
         unknown,

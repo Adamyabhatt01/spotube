@@ -28,8 +28,7 @@ class ArtistPageTopTracks extends HookConsumerWidget {
 
     // Perf: queue-membership + highlight only. Rebuilds on queue/active-
     // track changes, not on playing/loop/shuffle toggles.
-    final queueTracks =
-        ref.watch(audioPlayerProvider.select((s) => s.tracks));
+    final queueTracks = ref.watch(audioPlayerProvider.select((s) => s.tracks));
     final activeTrackId =
         ref.watch(audioPlayerProvider.select((s) => s.activeTrack?.id));
     final playlistNotifier = ref.watch(audioPlayerProvider.notifier);

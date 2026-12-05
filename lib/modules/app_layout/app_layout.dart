@@ -165,11 +165,9 @@ class _SemanticColorsTween extends Tween<ThemeSemanticColors> {
     final b = end!;
     return ThemeSemanticColors(
       success: _lerpHex(a.success, b.success, t),
-      successForeground:
-          _lerpHex(a.successForeground, b.successForeground, t),
+      successForeground: _lerpHex(a.successForeground, b.successForeground, t),
       warning: _lerpHex(a.warning, b.warning, t),
-      warningForeground:
-          _lerpHex(a.warningForeground, b.warningForeground, t),
+      warningForeground: _lerpHex(a.warningForeground, b.warningForeground, t),
       info: _lerpHex(a.info, b.info, t),
       infoForeground: _lerpHex(a.infoForeground, b.infoForeground, t),
       chart6: _lerpHex(a.chart6, b.chart6, t),

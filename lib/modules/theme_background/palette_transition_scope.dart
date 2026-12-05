@@ -151,9 +151,8 @@ class PaletteTransitionScope extends HookWidget {
               data: materialBase.copyWith(
                 // Real transparency: Material grounds go clear with the
                 // rest, instead of covering the compositor.
-                scaffoldBackgroundColor: realTransparent
-                    ? material.Colors.transparent
-                    : background,
+                scaffoldBackgroundColor:
+                    realTransparent ? material.Colors.transparent : background,
                 canvasColor:
                     realTransparent ? material.Colors.transparent : background,
               ),

@@ -33,17 +33,21 @@ Future<void> main(List<String> arguments) async {
     return;
   }
 
-  final repoRoot = p.dirname(p.dirname(p.absolute(Platform.script.toFilePath())));
+  final repoRoot = p.dirname(
+    p.dirname(p.absolute(Platform.script.toFilePath())),
+  );
   final outDir = Directory(p.join(repoRoot, 'conformance'));
   final selected = options['theme'] as List<String>;
 
-  final themes = loadThemes(repoRoot)
-      .where((theme) => selected.isEmpty || selected.contains(theme.id))
-      .toList();
+  final themes = loadThemes(
+    repoRoot,
+  ).where((theme) => selected.isEmpty || selected.contains(theme.id)).toList();
   if (themes.isEmpty) {
-    stderr.writeln(selected.isEmpty
-        ? 'no themes found under themes/'
-        : 'no theme matched ${selected.join(', ')}');
+    stderr.writeln(
+      selected.isEmpty
+          ? 'no themes found under themes/'
+          : 'no theme matched ${selected.join(', ')}',
+    );
     exitCode = 1;
     return;
   }
@@ -51,8 +55,14 @@ Future<void> main(List<String> arguments) async {
   var failed = false;
 
   for (final theme in themes) {
-    final byteCode = compileThemeSource(theme.source, sourceName: '${theme.id}_theme');
-    final compiled = await evaluateTheme(byteCode, entryPoint: theme.entryPoint);
+    final byteCode = compileThemeSource(
+      theme.source,
+      sourceName: '${theme.id}_theme',
+    );
+    final compiled = await evaluateTheme(
+      byteCode,
+      entryPoint: theme.entryPoint,
+    );
 
     final report = compiled.payload['specVersion'] == 3
         ? validateLegacyThemePayload(compiled.payload)

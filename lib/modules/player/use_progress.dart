@@ -39,8 +39,7 @@ import 'package:spotube/provider/audio_player/audio_player_port.dart';
     // Shared whole-second ticks (~1/sec instead of the raw ~5/sec), and the
     // player service forces a tick after a seek so a scrub shows up within one
     // position event instead of waiting for the second to roll over.
-    final positionSubscription =
-        player.positionTickStream.listen((event) {
+    final positionSubscription = player.positionTickStream.listen((event) {
       position.value = event;
     });
 

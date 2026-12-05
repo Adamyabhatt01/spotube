@@ -42,7 +42,8 @@ ThemeUiPage? routableThemePage(ThemeUiDocument? ui, String id) {
 }
 
 /// The pages injected into one host section, in declaration order.
-List<SideBarTiles> themePageTiles(ThemeUiDocument? ui, {required String parent}) {
+List<SideBarTiles> themePageTiles(ThemeUiDocument? ui,
+    {required String parent}) {
   if (ui == null || !themePageParents.contains(parent)) return const [];
   final tiles = <SideBarTiles>[];
   for (final page in ui.pages) {

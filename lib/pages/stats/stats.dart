@@ -78,6 +78,23 @@ class StatsPage extends HookConsumerWidget {
             fallback: CustomScrollView(
               slivers: [
                 if (kIsMacOS) const SliverGap(20),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                    child: PrimaryButton(
+                      onPressed: () =>
+                          context.navigateTo(const StatsWrappedRoute()),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.auto_awesome),
+                          Gap(8),
+                          Text('Wrapped'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 const StatsPageSummarySection(),
                 const StatsPageTopSection(),
                 const SliverToBoxAdapter(

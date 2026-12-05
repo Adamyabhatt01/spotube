@@ -70,15 +70,15 @@ abstract class ServiceUtils {
     final Response response;
     try {
       response = await ref.read(appDioProvider).getUri(
-        Uri.parse(
-          Env.releaseChannel == ReleaseChannel.nightly
-              ? "https://api.github.com/repos/${Env.updateRepo}/actions/workflows/spotube-release-binary.yml/runs?status=success&per_page=1"
-              : "https://api.github.com/repos/${Env.updateRepo}/releases/latest",
-        ),
-        options: Options(
-          responseType: ResponseType.json,
-        ),
-      );
+            Uri.parse(
+              Env.releaseChannel == ReleaseChannel.nightly
+                  ? "https://api.github.com/repos/${Env.updateRepo}/actions/workflows/spotube-release-binary.yml/runs?status=success&per_page=1"
+                  : "https://api.github.com/repos/${Env.updateRepo}/releases/latest",
+            ),
+            options: Options(
+              responseType: ResponseType.json,
+            ),
+          );
     } on Object {
       return;
     }
@@ -292,9 +292,8 @@ abstract class ServiceUtils {
     SpotubeTrackObject track, {
     required bool spaceAfterComma,
   }) {
-    final artists = track.artists
-        .map((e) => e.name)
-        .join(spaceAfterComma ? ", " : ",");
+    final artists =
+        track.artists.map((e) => e.name).join(spaceAfterComma ? ", " : ",");
     return "${track.name} - $artists";
   }
 }

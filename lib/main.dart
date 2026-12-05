@@ -32,6 +32,7 @@ import 'package:spotube/components/scroll_motion_scope.dart';
 import 'package:spotube/modules/theme_background/palette_transition_scope.dart';
 import 'package:spotube/modules/theme_background/real_transparency.dart';
 import 'package:spotube/modules/theme_background/theme_background_scope.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_native_engine.dart';
 import 'package:spotube/services/theme_definition_cache.dart';
 import 'package:spotube/modules/settings/color_scheme_picker_dialog.dart';
 import 'package:spotube/modules/theme_shell/theme_branding.dart';
@@ -212,6 +213,13 @@ Future<void> _initDeferredServices(WidgetRef ref) async {
     // No host code reads tz data (only the plugin API enum names it); the
     // ~500KB parse has no business on the pre-frame path.
     tz.initializeTimeZones();
+  });
+  await guardedStartupInit('RustLib.init', () async {
+    // Native in-process yt-extract (flutter_rust_bridge). If the library
+    // can't load, the video engine falls back to NewPipe / yt-dlp / CLI.
+    if (YtExtractNativeEngine.isSupported) {
+      await YtExtractNativeEngine.ensureBridge();
+    }
   });
   await guardedStartupInit('MetadataGod.initialize', () async {
     // Only local-library scans and metadata writes touch the bridge, all
@@ -811,12 +819,9 @@ class Spotube extends HookConsumerWidget {
       () => pluginTheme == null
           ? const ThemeRadius()
           : pluginTheme.radius.copyWith(
-              small: pluginTheme.radius.small *
-                  lightPresentation.radiusScale,
-              medium: pluginTheme.radius.medium *
-                  lightPresentation.radiusScale,
-              large: pluginTheme.radius.large *
-                  lightPresentation.radiusScale,
+              small: pluginTheme.radius.small * lightPresentation.radiusScale,
+              medium: pluginTheme.radius.medium * lightPresentation.radiusScale,
+              large: pluginTheme.radius.large * lightPresentation.radiusScale,
               pill: pluginTheme.radius.pill * lightPresentation.radiusScale,
             ),
       [pluginThemeKey, lightPresentation.radiusScale],

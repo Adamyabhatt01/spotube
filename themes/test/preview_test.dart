@@ -12,9 +12,9 @@ void main() {
   late String html;
 
   setUpAll(() {
-    final payload = jsonDecode(
-      File('conformance/obsidian.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final payload =
+        jsonDecode(File('conformance/obsidian.json').readAsStringSync())
+            as Map<String, dynamic>;
     html = PreviewBuilder(
       id: 'obsidian',
       themeDir: 'themes/obsidian',
@@ -25,8 +25,11 @@ void main() {
   test('is one standalone document', () {
     expect(html, startsWith('<!doctype html>'));
     expect(html, contains('data-mode="dark"'));
-    expect(html, isNot(contains('asset://')),
-        reason: 'every asset has to be inlined, not left as a theme path');
+    expect(
+      html,
+      isNot(contains('asset://')),
+      reason: 'every asset has to be inlined, not left as a theme path',
+    );
     expect(html, isNot(contains('src="themes/')));
   });
 

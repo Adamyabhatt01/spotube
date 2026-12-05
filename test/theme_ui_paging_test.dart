@@ -97,8 +97,7 @@ void main() {
       expect(find.text('gamma'), findsNothing);
     });
 
-    testWidgets('a fixed multi-column list lays cells in rows',
-        (tester) async {
+    testWidgets('a fixed multi-column list lays cells in rows', (tester) async {
       final node = ThemeUiNodeView(
         runtime: _runtime(bindings: {'tracks': _rows(6)}),
         node: const {
@@ -260,8 +259,7 @@ void main() {
       expect(fired, isEmpty, reason: 'loading must silence onEndReached');
     });
 
-    testWidgets('virtualList box path fires near its own end',
-        (tester) async {
+    testWidgets('virtualList box path fires near its own end', (tester) async {
       final fired = <ThemeUiAction>[];
       await tester.pumpWidget(
         ShadcnApp(
@@ -325,8 +323,7 @@ void main() {
         (tester) async {
       final refContainer = container();
       final ctx = await context(tester);
-      final notifier =
-          refContainer.read(themeUiLocalStateProvider.notifier);
+      final notifier = refContainer.read(themeUiLocalStateProvider.notifier);
 
       await dispatchThemeUiAction(
         ctx,

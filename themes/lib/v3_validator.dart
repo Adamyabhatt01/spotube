@@ -1277,6 +1277,7 @@ void _shellLayout(Object? raw, List<Issue> issues) {
       'showVolume',
       'showLyrics',
       'showProgress',
+      'showVideo',
     ]) {
       final value = flags[key];
       if (value != null && value is! bool) {
@@ -1400,6 +1401,7 @@ void _shellLayout(Object? raw, List<Issue> issues) {
           'showVolume',
           'showLyrics',
           'showProgress',
+          'showVideo',
         ]) {
           final value = flags[key];
           if (value != null && value is! bool) {
@@ -3033,7 +3035,11 @@ void _uiProp(
       return;
     }
     issues.add(
-      Issue(Severity.error, path, 'must be an integer 1..12 or a breakpoint map'),
+      Issue(
+        Severity.error,
+        path,
+        'must be an integer 1..12 or a breakpoint map',
+      ),
     );
     return;
   }
@@ -3375,8 +3381,7 @@ void _uiAction(
 }
 
 /// Whether an action argument is a number or the `$value` placeholder.
-bool _isNumberOrValue(Object? value) =>
-    value is num || value == r'$value';
+bool _isNumberOrValue(Object? value) => value is num || value == r'$value';
 
 /// A number given directly, rather than looked up in a map.
 void _uiNumber(

@@ -49,6 +49,7 @@ part 'tables/track_download.dart';
 part 'tables/playlist_download.dart';
 part 'tables/playlist_download_mirror.dart';
 part 'tables/radio_favorites.dart';
+part 'tables/listen_event.dart';
 
 part 'typeconverters/color.dart';
 part 'typeconverters/locale.dart';
@@ -77,6 +78,7 @@ part 'typeconverters/subtitle.dart';
     PlaylistDownloadTable,
     PlaylistDownloadMirrorTable,
     RadioFavoritesTable,
+    ListenEventTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -90,7 +92,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 35;
+  int get schemaVersion => 37;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1016,9 +1018,8 @@ class AppDatabase extends _$AppDatabase {
                   "PRAGMA table_info('preferences_table')",
                 )
                 .get();
-            final names = columns
-                .map((row) => row.read<String>('name'))
-                .toSet();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
             if (!names.contains('player_visualizer')) {
               await m.addColumn(
                 schema.preferencesTable,
@@ -1038,9 +1039,8 @@ class AppDatabase extends _$AppDatabase {
                   "PRAGMA table_info('preferences_table')",
                 )
                 .get();
-            final names = columns
-                .map((row) => row.read<String>('name'))
-                .toSet();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
             if (!names.contains('player_visualizer_style')) {
               await m.addColumn(
                 schema.preferencesTable,
@@ -1058,9 +1058,8 @@ class AppDatabase extends _$AppDatabase {
             final columns = await m.database
                 .customSelect("PRAGMA table_info('preferences_table')")
                 .get();
-            final names = columns
-                .map((row) => row.read<String>('name'))
-                .toSet();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
             if (!names.contains('equalizer_saved_presets')) {
               await m.addColumn(
                 schema.preferencesTable,
@@ -1079,13 +1078,120 @@ class AppDatabase extends _$AppDatabase {
             final columns = await m.database
                 .customSelect("PRAGMA table_info('preferences_table')")
                 .get();
-            final names = columns
-                .map((row) => row.read<String>('name'))
-                .toSet();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
             if (!names.contains('player_visualizer_brightness')) {
               await m.addColumn(
                 schema.preferencesTable,
                 schema.preferencesTable.playerVisualizerBrightness,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from35To36: (m, schema) async {
+          try {
+            // Wrapped/listen-event log. Append-only; existing history_table
+            // rows are NOT mutated. Inside the same step we backfill a
+            // legacy-flagged listen_event per already-counted track listen
+            // (`type='track'`, not a legacy `external_urls` row). Unknowns
+            // stay NULL; nothing is invented. `history_table` is left as-is.
+            await m.createTable(schema.listenEventTable);
+
+            // Idempotent: dev builds created this table (and logged events)
+            // before the schema version was bumped, so some `legacy-*` rows
+            // may already be present. Re-running must fill only the gaps.
+            await m.database.customStatement(r'''
+INSERT OR IGNORE INTO listen_event_table (
+  event_id, origin, backfilled, estimated, kind, created_at,
+  listen_started_at_utc, listen_ended_at_utc,
+  track_id, track_name, track_provider, audio_source_plugin,
+  is_local, was_downloaded, is_remote_device, track_duration_ms,
+  listened_ms, start_position_ms, end_position_ms, seek_count, was_seeked,
+  completion, completion_ratio, counted_stream, spotify30_stream,
+  stream_threshold_ms, user_initiated, "trigger", source_kind,
+  collection_id, collection_name, collection_type, queue_index, queue_length,
+  repeat_mode, shuffle, playback_speed, session_id,
+  device_id, platform, app_version,
+  local_timestamp, tz_name, tz_offset_minutes, local_date, local_hour, local_weekday,
+  isrc, "explicit", album_id, album_name, album_type, album_release_date,
+  artist_ids, artist_names, artist_genres, snapshot_json
+)
+SELECT
+  'legacy-' || history_table.id,
+  'legacy',
+  1,
+  1,
+  'track',
+  history_table.created_at,
+  NULL, history_table.created_at,
+  COALESCE(json_extract(history_table.data, '$.id'), history_table.item_id),
+  json_extract(history_table.data, '$.name'),
+  NULL, NULL,
+  CASE WHEN json_extract(history_table.data, '$.path') IS NOT NULL THEN 1 ELSE 0 END,
+  0, 0,
+  CAST(json_extract(history_table.data, '$.durationMs') AS INTEGER),
+  NULL, NULL, NULL, NULL, NULL,
+  'unknown', NULL, 1, 0,
+  CASE
+    WHEN CAST(json_extract(history_table.data, '$.durationMs') AS INTEGER) IS NULL THEN NULL
+    ELSE MIN(CAST(json_extract(history_table.data, '$.durationMs') AS INTEGER) / 2, 240000)
+  END,
+  0, 'unknown', 'unknown',
+  NULL, NULL, NULL, NULL, NULL,
+  'unknown', NULL, NULL, NULL,
+  NULL, NULL, NULL,
+  NULL, NULL, NULL, NULL, NULL, NULL,
+  json_extract(history_table.data, '$.isrc'),
+  CASE WHEN json_extract(history_table.data, '$.explicit') = 1 THEN 1
+       WHEN json_extract(history_table.data, '$.explicit') = 0 THEN 0 ELSE NULL END,
+  json_extract(history_table.data, '$.album.id'),
+  json_extract(history_table.data, '$.album.name'),
+  COALESCE(json_extract(history_table.data, '$.album.albumType'), 'unknown'),
+  json_extract(history_table.data, '$.album.releaseDate'),
+  NULL, NULL, NULL,
+  history_table.data
+FROM history_table
+WHERE history_table.type = 'track'
+  AND json_extract(history_table.data, '$.external_urls') IS NULL;
+''');
+
+            await m.database.customStatement(
+              'CREATE INDEX IF NOT EXISTS listen_event_created_at '
+              'ON listen_event_table (created_at);',
+            );
+            await m.database.customStatement(
+              'CREATE INDEX IF NOT EXISTS listen_event_kind_created '
+              'ON listen_event_table (kind, created_at);',
+            );
+            await m.database.customStatement(
+              'CREATE INDEX IF NOT EXISTS listen_event_track '
+              'ON listen_event_table (track_id);',
+            );
+            await m.database.customStatement(
+              'CREATE INDEX IF NOT EXISTS listen_event_source_kind '
+              'ON listen_event_table (source_kind, kind);',
+            );
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from36To37: (m, schema) async {
+          try {
+            // Startup library re-sync opt-out. Defaults to false (off), so
+            // existing rows need no backfill.
+            final columns = await m.database
+                .customSelect("PRAGMA table_info('preferences_table')")
+                .get();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
+            if (!names.contains('sync_on_startup')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.syncOnStartup,
               );
             }
           } catch (e, stack) {

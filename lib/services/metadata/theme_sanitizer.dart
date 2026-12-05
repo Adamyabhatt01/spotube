@@ -67,8 +67,8 @@ ThemeDefinition sanitizeThemeDefinition(ThemeDefinition definition) {
       sidebarWidth: _optionalPx(definition.layout.sidebarWidth, max: 1000),
       asideWidth: _optionalPx(definition.layout.asideWidth, max: 1000),
       player: definition.layout.player.copyWith(
-        visualizer: _sanitizePlayerVisualizer(
-            definition.layout.player.visualizer),
+        visualizer:
+            _sanitizePlayerVisualizer(definition.layout.player.visualizer),
       ),
     ),
     tokens: tokens.copyWith(

@@ -123,7 +123,10 @@ class SourceResolver {
       modes = [userPref, ...YoutubeClientEngine.values];
     }
 
-    return modes.where((mode) => mode.isAvailableForPlatform()).toSet().toList();
+    return modes
+        .where((mode) => mode.isAvailableForPlatform())
+        .toSet()
+        .toList();
   }
 
   List<YouTubeEngine> _orderedEngines() {
@@ -257,12 +260,10 @@ class SourceResolver {
   Future<SourcedTrack> resolveFirstAvailable(
     SpotubeFullTrackObject track, {
     required List<SourceCandidate> candidates,
-    @visibleForTesting
-    SourceResolutionAttempt? attempt,
+    @visibleForTesting SourceResolutionAttempt? attempt,
   }) async {
-    Future<SourcedTrack> run(SourceCandidate candidate) => attempt != null
-        ? attempt(candidate, track)
-        : resolve(candidate, track);
+    Future<SourcedTrack> run(SourceCandidate candidate) =>
+        attempt != null ? attempt(candidate, track) : resolve(candidate, track);
 
     TrackNotFoundError? nothingFound;
     Object? engineFailure;
@@ -417,8 +418,8 @@ Future<List<String>> playbackFallbackUrls(
           // A hung sibling resolve is blockage, not absence: skip it without
           // consuming urgency — the next candidate still gets its chance.
           PerfCounters.note('playback.fallbackCascade.candidateTimeout');
-          AppLogger.log.d(
-              () => 'fallback sibling match timed out: ${candidate.key}');
+          AppLogger.log
+              .d(() => 'fallback sibling match timed out: ${candidate.key}');
         } catch (e) {
           // A broken sibling match should not block the other candidates.
           // Isolation stays; the failure itself is counted so a plugin that

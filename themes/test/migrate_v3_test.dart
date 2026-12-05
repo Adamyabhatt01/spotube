@@ -93,7 +93,10 @@ void main() {
     test('keeps dynamic and drops the v3-only layout gate', () {
       // v4 reads the same block the host always did: shell and artwork palette
       // sync have no other spelling, so a migration must not strip it.
-      expect(report.payload['dynamic'], {'source': 'albumArt', 'algorithm': 'material'});
+      expect(report.payload['dynamic'], {
+        'source': 'albumArt',
+        'algorithm': 'material',
+      });
       expect(report.removed, isNot(contains(contains('dynamic'))));
       expect((report.payload['layout'] as Map), isNot(contains('enforce')));
       expect(report.removed, contains(contains('layout.enforce')));
@@ -165,9 +168,9 @@ void main() {
                 .where((file) => file.path.endsWith('.json')))
             .map((file) => MapEntry(file.uri.pathSegments.last, file))
             .where((entry) {
-              final payload = jsonDecode(
-                entry.value.readAsStringSync(),
-              ) as Map<String, dynamic>;
+              final payload =
+                  jsonDecode(entry.value.readAsStringSync())
+                      as Map<String, dynamic>;
               return payload['specVersion'] == 3;
             })
             .toList()
@@ -179,9 +182,8 @@ void main() {
 
     for (final entry in v3Payloads) {
       test('${entry.key} migrates to a clean v4 payload', () {
-        final payload = jsonDecode(
-          entry.value.readAsStringSync(),
-        ) as Map<String, dynamic>;
+        final payload =
+            jsonDecode(entry.value.readAsStringSync()) as Map<String, dynamic>;
         final report = migrateV3Theme(payload);
 
         expect(report.payload['specVersion'], 4);

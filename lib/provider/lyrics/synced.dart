@@ -186,7 +186,8 @@ class SyncedLyricsNotifier
               }
             }
             return null;
-          })().timeout(lyricsCascadeBudget);
+          })()
+              .timeout(lyricsCascadeBudget);
         } on TimeoutException catch (e, stackTrace) {
           AppLogger.reportError(
             e,

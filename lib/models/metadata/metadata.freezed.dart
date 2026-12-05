@@ -8637,6 +8637,7 @@ mixin _$ThemePlayerLayout {
   bool get showVolume => throw _privateConstructorUsedError;
   bool get showLyrics => throw _privateConstructorUsedError;
   bool get showProgress => throw _privateConstructorUsedError;
+  bool get showVideo => throw _privateConstructorUsedError;
   ThemePlayerVisualizer get visualizer => throw _privateConstructorUsedError;
 
   /// Serializes this ThemePlayerLayout to a JSON map.
@@ -8662,6 +8663,7 @@ abstract class $ThemePlayerLayoutCopyWith<$Res> {
       bool showVolume,
       bool showLyrics,
       bool showProgress,
+      bool showVideo,
       ThemePlayerVisualizer visualizer});
 
   $ThemePlayerVisualizerCopyWith<$Res> get visualizer;
@@ -8688,6 +8690,7 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
     Object? showVolume = null,
     Object? showLyrics = null,
     Object? showProgress = null,
+    Object? showVideo = null,
     Object? visualizer = null,
   }) {
     return _then(_value.copyWith(
@@ -8714,6 +8717,10 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
       showProgress: null == showProgress
           ? _value.showProgress
           : showProgress // ignore: cast_nullable_to_non_nullable
+              as bool,
+      showVideo: null == showVideo
+          ? _value.showVideo
+          : showVideo // ignore: cast_nullable_to_non_nullable
               as bool,
       visualizer: null == visualizer
           ? _value.visualizer
@@ -8748,6 +8755,7 @@ abstract class _$$ThemePlayerLayoutImplCopyWith<$Res>
       bool showVolume,
       bool showLyrics,
       bool showProgress,
+      bool showVideo,
       ThemePlayerVisualizer visualizer});
 
   @override
@@ -8773,6 +8781,7 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
     Object? showVolume = null,
     Object? showLyrics = null,
     Object? showProgress = null,
+    Object? showVideo = null,
     Object? visualizer = null,
   }) {
     return _then(_$ThemePlayerLayoutImpl(
@@ -8800,6 +8809,10 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
           ? _value.showProgress
           : showProgress // ignore: cast_nullable_to_non_nullable
               as bool,
+      showVideo: null == showVideo
+          ? _value.showVideo
+          : showVideo // ignore: cast_nullable_to_non_nullable
+              as bool,
       visualizer: null == visualizer
           ? _value.visualizer
           : visualizer // ignore: cast_nullable_to_non_nullable
@@ -8819,6 +8832,7 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
       this.showVolume = true,
       this.showLyrics = true,
       this.showProgress = true,
+      this.showVideo = true,
       this.visualizer = const ThemePlayerVisualizer()});
 
   factory _$ThemePlayerLayoutImpl.fromJson(Map<String, dynamic> json) =>
@@ -8844,11 +8858,14 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
   final bool showProgress;
   @override
   @JsonKey()
+  final bool showVideo;
+  @override
+  @JsonKey()
   final ThemePlayerVisualizer visualizer;
 
   @override
   String toString() {
-    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress, visualizer: $visualizer)';
+    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress, showVideo: $showVideo, visualizer: $visualizer)';
   }
 
   @override
@@ -8867,6 +8884,8 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
                 other.showLyrics == showLyrics) &&
             (identical(other.showProgress, showProgress) ||
                 other.showProgress == showProgress) &&
+            (identical(other.showVideo, showVideo) ||
+                other.showVideo == showVideo) &&
             (identical(other.visualizer, visualizer) ||
                 other.visualizer == visualizer));
   }
@@ -8874,7 +8893,7 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
   int get hashCode => Object.hash(runtimeType, dock, showTrackDetails,
-      showActions, showVolume, showLyrics, showProgress, visualizer);
+      showActions, showVolume, showLyrics, showProgress, showVideo, visualizer);
 
   /// Create a copy of ThemePlayerLayout
   /// with the given fields replaced by the non-null parameter values.
@@ -8902,6 +8921,7 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
       final bool showVolume,
       final bool showLyrics,
       final bool showProgress,
+      final bool showVideo,
       final ThemePlayerVisualizer visualizer}) = _$ThemePlayerLayoutImpl;
 
   factory _ThemePlayerLayout.fromJson(Map<String, dynamic> json) =
@@ -8920,6 +8940,8 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
   bool get showLyrics;
   @override
   bool get showProgress;
+  @override
+  bool get showVideo;
   @override
   ThemePlayerVisualizer get visualizer;
 

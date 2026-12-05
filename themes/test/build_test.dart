@@ -23,9 +23,9 @@ Future<Map<String, dynamic>> payloadOfArtifact(File archive) async {
     (file) => file.isFile && file.name == 'plugin.json',
     orElse: () => throw StateError('${archive.path} has no plugin.json'),
   );
-  final manifest = jsonDecode(
-    utf8.decode(manifestEntry.content as List<int>),
-  ) as Map<String, dynamic>;
+  final manifest =
+      jsonDecode(utf8.decode(manifestEntry.content as List<int>))
+          as Map<String, dynamic>;
 
   final compiled = await evaluateTheme(
     Uint8List.fromList(entry.content as List<int>),
@@ -114,12 +114,14 @@ void main() {
           reason: theme.id,
         );
 
-        final manifest = jsonDecode(
-          utf8.decode(
-            zip.firstWhere((file) => file.name == 'plugin.json').content
-                as List<int>,
-          ),
-        ) as Map<String, dynamic>;
+        final manifest =
+            jsonDecode(
+                  utf8.decode(
+                    zip.firstWhere((file) => file.name == 'plugin.json').content
+                        as List<int>,
+                  ),
+                )
+                as Map<String, dynamic>;
 
         expect(manifest['entryPoint'], theme.entryPoint, reason: theme.id);
         expect(manifest['version'], theme.version, reason: theme.id);
@@ -130,9 +132,9 @@ void main() {
 
   group('the built index', () {
     test('lists every theme and matches its artifact', () {
-      final index = jsonDecode(
-        File('$repoRoot/dist/index.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      final index =
+          jsonDecode(File('$repoRoot/dist/index.json').readAsStringSync())
+              as Map<String, dynamic>;
       final entries = (index['themes'] as List).cast<Map<String, dynamic>>();
 
       expect(
@@ -156,34 +158,28 @@ void main() {
     test('a subset build keeps the rest of the catalog', () async {
       final temp = Directory.systemTemp.createTempSync('spotube-index-');
       addTearDown(() => temp.deleteSync(recursive: true));
-      File('${temp.path}/index.json').writeAsStringSync(jsonEncode({
-        'generatedAt': '1970-01-01T00:00:00.000Z',
-        'themes': [
-          {'id': 'keep-me', 'name': 'Keep Me', 'version': '0.0.1'},
-        ],
-      }));
-
-      final result = await Process.run(
-        Platform.resolvedExecutable,
-        [
-          'run',
-          'tools/build.dart',
-          '-t',
-          'minimal',
-          '--out',
-          p.relative(temp.path, from: repoRoot),
-        ],
-        workingDirectory: repoRoot,
-      );
-      expect(
-        result.exitCode,
-        0,
-        reason: '${result.stdout}\n${result.stderr}',
+      File('${temp.path}/index.json').writeAsStringSync(
+        jsonEncode({
+          'generatedAt': '1970-01-01T00:00:00.000Z',
+          'themes': [
+            {'id': 'keep-me', 'name': 'Keep Me', 'version': '0.0.1'},
+          ],
+        }),
       );
 
-      final index = jsonDecode(
-        File('${temp.path}/index.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
+      final result = await Process.run(Platform.resolvedExecutable, [
+        'run',
+        'tools/build.dart',
+        '-t',
+        'minimal',
+        '--out',
+        p.relative(temp.path, from: repoRoot),
+      ], workingDirectory: repoRoot);
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+
+      final index =
+          jsonDecode(File('${temp.path}/index.json').readAsStringSync())
+              as Map<String, dynamic>;
       final ids = (index['themes'] as List)
           .map((entry) => (entry as Map)['id'])
           .toList();

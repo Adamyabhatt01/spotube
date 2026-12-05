@@ -19,18 +19,18 @@ import '../lib/validator.dart';
 /// 1 when the app would reject it.
 Future<void> main(List<String> arguments) async {
   final parser = ArgParser()
-    ..addMultiOption('file', help: 'Payload or artifact to validate.', abbr: 'f')
+    ..addMultiOption(
+      'file',
+      help: 'Payload or artifact to validate.',
+      abbr: 'f',
+    )
     ..addFlag('json', help: 'Print the payload as JSON.', negatable: false)
     ..addFlag(
       'explain',
       help: 'Print the payload as the app will use it.',
       negatable: false,
     )
-    ..addFlag(
-      'strict',
-      help: 'Treat warnings as errors.',
-      negatable: false,
-    );
+    ..addFlag('strict', help: 'Treat warnings as errors.', negatable: false);
 
   final options = parser.parse(arguments);
   final files = options['file'] as List<String>;
@@ -121,9 +121,9 @@ Future<Map<String, dynamic>> _payloadFromArchive(File archive) async {
     (file) => file.isFile && file.name == 'plugin.json',
     orElse: () => throw StateError('no plugin.json in the archive'),
   );
-  final manifest = jsonDecode(
-    utf8.decode(manifestEntry.content as List<int>),
-  ) as Map<String, dynamic>;
+  final manifest =
+      jsonDecode(utf8.decode(manifestEntry.content as List<int>))
+          as Map<String, dynamic>;
 
   final compiled = await evaluateTheme(
     Uint8List.fromList(entry.content as List<int>),

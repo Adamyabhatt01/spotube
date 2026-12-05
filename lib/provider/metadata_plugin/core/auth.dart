@@ -33,6 +33,9 @@ class MetadataPluginAuthenticatedNotifier extends AsyncNotifier<bool> {
     // short (the plugin reads them from local storage) and bounded: a
     // plugin that never says is treated as "loaded", which is the older,
     // less careful behaviour.
+    //
+    // The first published answer is *settled*, never a transient `false`
+    // corrected a moment later: see [_settledAuthenticated].
     await _awaitCredentials(defaultPlugin);
 
     final sub = defaultPlugin.auth.authStateStream.listen((event) {
@@ -52,7 +55,7 @@ class MetadataPluginAuthenticatedNotifier extends AsyncNotifier<bool> {
       // the whole library for nothing, and on a rejected token it loops:
       // read → 401 → refresh the token → rebuild → read → 401 → …
       // The library never settled, and never got the new rows.
-      final authenticated = defaultPlugin.auth.isAuthenticated();
+      final authenticated = _readAuthenticated(defaultPlugin);
       if (state.value != authenticated) {
         state = AsyncData(authenticated);
       }
@@ -62,7 +65,74 @@ class MetadataPluginAuthenticatedNotifier extends AsyncNotifier<bool> {
       sub.cancel();
     });
 
-    return defaultPlugin.auth.isAuthenticated();
+    return _settledAuthenticated(defaultPlugin);
+  }
+
+  /// Reads the plugin's answer without ever letting it throw.
+  ///
+  /// `MetadataAuthEndpoint.isAuthenticated` already maps a throwing plugin to
+  /// `false`, but this is defence in depth for the listener path: a plugin
+  /// whose `isAuthenticated()` raises (e.g. a corrupt stored token) must not
+  /// become an unhandled async error, it is simply "not authenticated".
+  bool _readAuthenticated(MetadataPlugin plugin) {
+    try {
+      return plugin.auth.isAuthenticated();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The answer to publish once the plugin has read its stored credentials.
+  ///
+  /// A stored access token that is expired *or* corrupt must not surface as a
+  /// transient signed-out that a moment later corrects itself, nor as a
+  /// permanently signed-out state when the session is actually recoverable.
+  /// The plugin tries to re-mint from stored cookies on its own; we wait,
+  /// briefly, for that to settle, and if it still isn't authenticated we ask
+  /// once, explicitly. Failure is honest `false`, never a throw.
+  Future<bool> _settledAuthenticated(MetadataPlugin plugin) async {
+    if (_readAuthenticated(plugin)) return true;
+
+    // (a) The plugin may already be running its own startup
+    //     `refreshCredentials()`. Wait, bounded, for `recovered`/`refreshed`.
+    final fromPlugin = await _awaitAuthEvent(plugin, _settleCeiling);
+    if (fromPlugin) return true;
+
+    // (b) The plugin could not self-heal — e.g. its own `isExpired()` rejected
+    //     a corrupt stored token before starting a refresh. Ask once; if it
+    //     still can't, the session is genuinely not authenticated.
+    try {
+      await plugin.auth.refresh();
+    } catch (_) {
+      // honest signed-out below; never a throw
+    }
+    return _readAuthenticated(plugin);
+  }
+
+  static const _settleCeiling = Duration(seconds: 2);
+
+  /// Resolves `true` on a `recovered`/`refreshed` auth event that leaves the
+  /// plugin authenticated, `false` on `logout`, or `false` at [ceiling].
+  Future<bool> _awaitAuthEvent(MetadataPlugin plugin, Duration ceiling) async {
+    if (_readAuthenticated(plugin)) return true;
+
+    final completer = Completer<bool>();
+    final sub = plugin.auth.authStateStream.listen((event) {
+      if (event is! Map) return;
+      final type = event['type'];
+      if (type != 'recovered' && type != 'refreshed' && type != 'logout') {
+        return;
+      }
+      if (!completer.isCompleted) {
+        completer.complete(_readAuthenticated(plugin));
+      }
+    });
+
+    try {
+      return await completer.future.timeout(ceiling, onTimeout: () => false);
+    } finally {
+      sub.cancel();
+    }
   }
 
   /// Waits until the plugin has read its stored credentials.

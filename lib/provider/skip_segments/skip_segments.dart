@@ -8,7 +8,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:spotube/provider/server/active_track_sources.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 
-
 class SourcedSegments {
   final String source;
   final List<SkipSegmentTableData> segments;
@@ -29,28 +28,28 @@ Future<List<SkipSegmentTableData>> getAndCacheSkipSegments(
     }
 
     final res = await ref.read(appDioProvider).getUri(
-      Uri(
-        scheme: "https",
-        host: "sponsor.ajay.app",
-        path: "/api/skipSegments",
-        queryParameters: {
-          "videoID": id,
-          "category": [
-            'sponsor',
-            'selfpromo',
-            'interaction',
-            'intro',
-            'outro',
-            'music_offtopic'
-          ],
-          "actionType": 'skip'
-        },
-      ),
-      options: Options(
-        responseType: ResponseType.json,
-        validateStatus: (status) => (status ?? 0) < 500,
-      ),
-    );
+          Uri(
+            scheme: "https",
+            host: "sponsor.ajay.app",
+            path: "/api/skipSegments",
+            queryParameters: {
+              "videoID": id,
+              "category": [
+                'sponsor',
+                'selfpromo',
+                'interaction',
+                'intro',
+                'outro',
+                'music_offtopic'
+              ],
+              "actionType": 'skip'
+            },
+          ),
+          options: Options(
+            responseType: ResponseType.json,
+            validateStatus: (status) => (status ?? 0) < 500,
+          ),
+        );
 
     if (res.data == "Not Found") {
       return List.castFrom<dynamic, SkipSegmentTableData>([]);

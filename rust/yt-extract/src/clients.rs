@@ -13,6 +13,10 @@ pub enum Client {
     AndroidVr,
     #[value(name = "tv")]
     TvDowngraded,
+    /// YouTube Music web identity. NOT a streaming identity (no plain audio
+    /// URLs) — used for music-scoped search and browse (playlists, artists).
+    #[value(name = "webremix")]
+    WebRemix,
 }
 
 impl Client {
@@ -22,6 +26,7 @@ impl Client {
             Client::Ios => "ios",
             Client::AndroidVr => "android_vr",
             Client::TvDowngraded => "tv_downgraded",
+            Client::WebRemix => "webremix",
         }
     }
 
@@ -32,6 +37,7 @@ impl Client {
             Client::Ios => "5",
             Client::AndroidVr => "28",
             Client::TvDowngraded => "7",
+            Client::WebRemix => "67",
         }
     }
 
@@ -74,6 +80,13 @@ impl Client {
                     "clientVersion": "5.20260707",
                 }
             }),
+            // Version synced from yt-dlp master `_base.py` (2026-10).
+            Client::WebRemix => json!({
+                "client": {
+                    "clientName": "WEB_REMIX",
+                    "clientVersion": "1.20260707.12.00",
+                }
+            }),
         }
     }
 
@@ -89,6 +102,9 @@ impl Client {
                 "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
             }
             Client::TvDowngraded => "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version",
+            Client::WebRemix => {
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36"
+            }
         }
     }
 }

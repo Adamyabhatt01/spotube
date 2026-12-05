@@ -63,8 +63,10 @@ class LocalLibraryLookup {
     final trackName = _normalize(track.name);
     if (trackName.isEmpty) return null;
 
-    final trackArtists =
-        track.artists.map((a) => _normalize(a.name)).where((a) => a.isNotEmpty).toList();
+    final trackArtists = track.artists
+        .map((a) => _normalize(a.name))
+        .where((a) => a.isNotEmpty)
+        .toList();
 
     LocalLibraryMatch? best;
 
@@ -77,7 +79,8 @@ class LocalLibraryLookup {
         score += 100;
       } else if (candidateName == trackName) {
         score += 60;
-      } else if (candidateName.contains(trackName) || trackName.contains(candidateName)) {
+      } else if (candidateName.contains(trackName) ||
+          trackName.contains(candidateName)) {
         score += 20;
       } else {
         // Not the same title: an artist match alone is not enough. The

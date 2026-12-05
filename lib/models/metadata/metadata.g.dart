@@ -840,6 +840,7 @@ _$ThemePlayerLayoutImpl _$$ThemePlayerLayoutImplFromJson(Map json) =>
       showVolume: json['showVolume'] as bool? ?? true,
       showLyrics: json['showLyrics'] as bool? ?? true,
       showProgress: json['showProgress'] as bool? ?? true,
+      showVideo: json['showVideo'] as bool? ?? true,
       visualizer: json['visualizer'] == null
           ? const ThemePlayerVisualizer()
           : ThemePlayerVisualizer.fromJson(
@@ -855,6 +856,7 @@ Map<String, dynamic> _$$ThemePlayerLayoutImplToJson(
       'showVolume': instance.showVolume,
       'showLyrics': instance.showLyrics,
       'showProgress': instance.showProgress,
+      'showVideo': instance.showVideo,
       'visualizer': instance.visualizer.toJson(),
     };
 

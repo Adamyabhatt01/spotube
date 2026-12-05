@@ -329,6 +329,7 @@ void main() {
           'showVolume': true,
           'showLyrics': true,
           'showProgress': true,
+          'showVideo': true,
           'visualizer': {
             'style': 'bars',
             'color': null,

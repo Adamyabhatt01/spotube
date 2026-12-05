@@ -112,7 +112,8 @@ class PlayerControls extends HookConsumerWidget {
                       size: buttonSize,
                       enabled: !isResolvingActiveTrack,
                       icon: const Icon(SpotubeIcons.skipBack),
-                      onPressed: ref.read(audioPlayerPortProvider).skipToPrevious,
+                      onPressed:
+                          ref.read(audioPlayerPortProvider).skipToPrevious,
                     ),
                   ),
                   PlayerPlayPauseButton(
@@ -163,13 +164,17 @@ class PlayerControls extends HookConsumerWidget {
                         onPressed: isResolvingActiveTrack
                             ? null
                             : () async {
-                                await ref.read(audioPlayerPortProvider).setLoopMode(
-                                  switch (loopMode) {
-                                    PlaylistMode.loop => PlaylistMode.single,
-                                    PlaylistMode.single => PlaylistMode.none,
-                                    PlaylistMode.none => PlaylistMode.loop,
-                                  },
-                                );
+                                await ref
+                                    .read(audioPlayerPortProvider)
+                                    .setLoopMode(
+                                      switch (loopMode) {
+                                        PlaylistMode.loop =>
+                                          PlaylistMode.single,
+                                        PlaylistMode.single =>
+                                          PlaylistMode.none,
+                                        PlaylistMode.none => PlaylistMode.loop,
+                                      },
+                                    );
                               },
                       ),
                     );

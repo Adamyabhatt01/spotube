@@ -120,8 +120,7 @@ Future<List<int>> _sampleBarCenter(
     final codec = await ui.instantiateImageCodec(png!);
     final frame = await codec.getNextFrame();
     final image = frame.image;
-    final byteData =
-        await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     final px = byteData!.buffer.asUint8List();
     final offset = ((center.dy.floor() * image.width) + center.dx.floor()) * 4;
     sample = [px[offset], px[offset + 1], px[offset + 2], px[offset + 3]];

@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:spotube/models/database/database.dart';
 import 'package:spotube/services/kv_store/kv_store.dart';
 import 'package:spotube/services/sourced_track/exceptions.dart';
+import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
+import 'package:spotube/services/youtube_engine/video_stream_builder.dart';
 import 'package:spotube/utils/platform.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'package:yt_dlp_dart/yt_dlp_dart.dart';
@@ -280,6 +282,98 @@ class YtDlpEngine implements YouTubeEngine {
     );
 
     return _parseFormats(formats, videoId);
+  }
+
+  @override
+  Future<PlaybackBundle> getPlaybackManifest(String videoId) async {
+    if (!await isBinaryReady()) throw YtDlpNotInstalledError();
+    final formats = await withinEngineCallBudget(
+      'yt_dlp.getPlaybackManifest',
+      () async {
+        final extracted = await YtDlp.instance.extractInfo(
+          "https://www.youtube.com/watch?v=$videoId",
+          formatSpecifiers: "%(formats)j",
+          extraArgs: const [
+            "--no-check-certificate",
+            "--geo-bypass",
+            "--quiet",
+            "--ignore-errors"
+          ],
+        );
+        return extracted as List;
+      },
+    );
+
+    const engineName = 'YtDlpEngine';
+    final muxed = <PlaybackStream>[];
+    final videoOnly = <PlaybackStream>[];
+    final audioOnly = <PlaybackStream>[];
+
+    for (final raw in formats) {
+      if (raw is! Map) continue;
+      final f = raw.cast<String, dynamic>();
+      final url = f["url"];
+      if (url is! String || url.isEmpty) continue;
+
+      final vcodec = (f["vcodec"] as String?)?.toLowerCase();
+      final acodec = (f["acodec"] as String?)?.toLowerCase();
+      final hasVideo = vcodec != null && vcodec != "none" && vcodec != "";
+      final hasAudio = acodec != null && acodec != "none" && acodec != "";
+      if (!hasVideo && !hasAudio) continue;
+
+      final width = (f["width"] as num?)?.toInt();
+      final height = (f["height"] as num?)?.toInt();
+      final bitrate = (((f["vbr"] as num?) ??
+                  (f["tbr"] as num?) ??
+                  (f["abr"] as num?) ??
+                  0) *
+              1000)
+          .toInt();
+      final container = containerFromName(
+        (f["container"] as String?) ??
+            (f["ext"] as String?) ??
+            (f["protocol"] as String?),
+      );
+      final isStillCover = hasVideo &&
+          width != null &&
+          height != null &&
+          width == height &&
+          height <= 360;
+
+      final stream = PlaybackStream(
+        url: Uri.parse(url),
+        container: container,
+        videoCodec: hasVideo ? vcodec : null,
+        audioCodec: hasAudio ? acodec : null,
+        bitrate: bitrate,
+        width: width,
+        height: height,
+        fps: (f["fps"] as num?)?.toInt(),
+        hasVideo: hasVideo,
+        hasAudio: hasAudio,
+        isStillCover: isStillCover,
+        engine: engineName,
+        itag: int.tryParse(
+                (f["format_id"]?.toString() ?? '0').split('.').first) ??
+            0,
+      );
+
+      if (hasVideo && hasAudio) {
+        muxed.add(stream);
+      } else if (hasVideo) {
+        videoOnly.add(stream);
+      } else {
+        audioOnly.add(stream);
+      }
+    }
+
+    return PlaybackBundle(
+      videoId: videoId,
+      engine: engineName,
+      muxed: muxed,
+      videoOnly: videoOnly,
+      audioOnly: audioOnly,
+    );
   }
 
   @override

@@ -109,8 +109,7 @@ CollectionListStyle collectionListStyleFromProps(Map<String, dynamic> props) {
   final spacing = props['rowSpacing'];
   return CollectionListStyle(
     showDividers: dividers is bool ? dividers : true,
-    rowSpacing: spacing is num && spacing.isFinite
-        ? spacing.round().clamp(0, 24)
-        : 0,
+    rowSpacing:
+        spacing is num && spacing.isFinite ? spacing.round().clamp(0, 24) : 0,
   );
 }

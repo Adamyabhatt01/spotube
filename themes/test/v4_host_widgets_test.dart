@@ -63,7 +63,9 @@ ValidationReport _validate(
     'ui': {
       'specVersion': 2,
       'slots': {
-        'home.content': {'children': [node]},
+        'home.content': {
+          'children': [node],
+        },
       },
     },
   });
@@ -86,14 +88,14 @@ List<String> _warnings(ValidationReport report) =>
 void main() {
   group('the registry tables', () {
     test('every mountable id has a prop row', () {
-      expect(v4HostWidgetIds, hasLength(12));
+      expect(v4HostWidgetIds, hasLength(13));
       expect(v4HostWidgetProps.keys.toSet(), v4HostWidgetIds);
     });
 
     test('the widget count stays under the contract cap', () {
       // The plan caps the catalogue so `hostWidget` cannot grow into a second
       // UI framework. Raising this number is a contract change, not a fix.
-      expect(v4HostWidgetIds.length, lessThanOrEqualTo(12));
+      expect(v4HostWidgetIds.length, lessThanOrEqualTo(13));
     });
 
     test('every prop has a type rule', () {
@@ -218,9 +220,7 @@ void main() {
 
     test('counts must be whole numbers inside the host clamp', () {
       for (final limit in [0, 201, 12.5, '50', double.infinity]) {
-        final report = _validate(
-          _host('library.playlists', {'limit': limit}),
-        );
+        final report = _validate(_host('library.playlists', {'limit': limit}));
 
         expect(
           _errors(report),
@@ -270,10 +270,10 @@ void main() {
 
       expect(
         _validate(
-          _host(
-            'library.playlists',
-            {'filter': 'recent', 'direction': 'horizontal'},
-          ),
+          _host('library.playlists', {
+            'filter': 'recent',
+            'direction': 'horizontal',
+          }),
         ).issues,
         isEmpty,
       );
@@ -445,13 +445,12 @@ void main() {
     test('a nested child is reached', () {
       final report = _validate({
         'type': 'box',
-        'children': [_host('library.playlists', {'limit': 5000})],
+        'children': [
+          _host('library.playlists', {'limit': 5000}),
+        ],
       });
 
-      expect(
-        _errors(report),
-        contains('$_slotNode.children[0].props.limit'),
-      );
+      expect(_errors(report), contains('$_slotNode.children[0].props.limit'));
     });
   });
 }

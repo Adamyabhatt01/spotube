@@ -60,7 +60,8 @@ class ThemeDefinition with _$ThemeDefinition {
     /// `showSettings()` document still dispatches actions, so the grant lives
     /// here too and `themeCapabilitiesProvider` unions the two.
     @JsonKey(fromJson: _capabilitiesFromJson)
-    @Default(<String>[]) List<String> capabilities,
+    @Default(<String>[])
+    List<String> capabilities,
   }) = _ThemeDefinition;
 
   factory ThemeDefinition.fromJson(Map<String, dynamic> json) =>
@@ -191,6 +192,7 @@ class ThemePlayerLayout with _$ThemePlayerLayout {
     @Default(true) bool showVolume,
     @Default(true) bool showLyrics,
     @Default(true) bool showProgress,
+    @Default(true) bool showVideo,
     @Default(ThemePlayerVisualizer()) ThemePlayerVisualizer visualizer,
   }) = _ThemePlayerLayout;
 

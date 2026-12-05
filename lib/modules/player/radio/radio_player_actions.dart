@@ -30,8 +30,7 @@ class RadioPlayerActions extends ConsumerWidget {
     final detail = [
       if (station.codec case final String c when c.isNotEmpty) 'Codec: $c',
       if (station.bitrate case final int b when b > 0) 'Bitrate: ${b}kbps',
-      if (station.country case final String country
-          when country.isNotEmpty)
+      if (station.country case final String country when country.isNotEmpty)
         'Country: $country',
     ].join('  ·  ');
 
@@ -43,7 +42,8 @@ class RadioPlayerActions extends ConsumerWidget {
           leading: Icon(
             favorited ? SpotubeIcons.heartFilled : SpotubeIcons.heart,
           ),
-          onPressed: (_) => ref.read(radioFavoritesProvider.notifier).toggle(station),
+          onPressed: (_) =>
+              ref.read(radioFavoritesProvider.notifier).toggle(station),
           child: Text(favorited ? 'Remove from favorites' : 'Add to favorites'),
         ),
         AdaptiveMenuButton<String>(

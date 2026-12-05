@@ -36,7 +36,7 @@ void main() {
     expect(bandIndexForHz(kAudioSpectrumMinFrequency), 0);
     expect(bandIndexForHz(kAudioSpectrumMaxFrequency), kAudioSpectrumBandCount);
     expect(bandIndexForHz(999999), kAudioSpectrumBandCount);
-    final mid = kAudioSpectrumMinFrequency *
+    const mid = kAudioSpectrumMinFrequency *
         (kAudioSpectrumMaxFrequency / kAudioSpectrumMinFrequency);
     expect(bandIndexForHz(mid), inInclusiveRange(0, kAudioSpectrumBandCount));
   });

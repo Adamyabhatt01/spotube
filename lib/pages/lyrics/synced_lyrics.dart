@@ -46,13 +46,11 @@ class SyncedLyrics extends HookConsumerWidget {
 
     final delay = ref.watch(syncedLyricsDelayProvider);
 
-    final timedLyricsQuery =
-        ref.watch(syncedLyricsProvider(activeTrack));
+    final timedLyricsQuery = ref.watch(syncedLyricsProvider(activeTrack));
 
     final lyricValue = timedLyricsQuery.asData?.value;
 
-    final isStaticLyrics =
-        (lyricValue?.lyrics.isNotEmpty ?? false) &&
+    final isStaticLyrics = (lyricValue?.lyrics.isNotEmpty ?? false) &&
         lyricValue!.lyrics.every((l) => l.time == Duration.zero);
 
     final currentTime = useSyncedLyrics(
@@ -99,7 +97,8 @@ class SyncedLyrics extends HookConsumerWidget {
       // A plain local is enough: the effect runs once after mount and its
       // teardown runs exactly once, so there is no same-frame race to defend
       // against and no post-frame hand-off is needed.
-      final subscription = ref.read(audioPlayerPortProvider).positionStream.listen((event) {
+      final subscription =
+          ref.read(audioPlayerPortProvider).positionStream.listen((event) {
         try {
           if (event > Duration.zero || !controller.hasClients) return;
           controller.animateTo(
@@ -218,11 +217,16 @@ class SyncedLyrics extends HookConsumerWidget {
                                         seconds:
                                             lyricSlice.time.inSeconds - delay,
                                       );
-                                      if (time > ref.read(audioPlayerPortProvider).duration ||
+                                      if (time >
+                                              ref
+                                                  .read(audioPlayerPortProvider)
+                                                  .duration ||
                                           time.isNegative) {
                                         return;
                                       }
-                                      ref.read(audioPlayerPortProvider).seek(time);
+                                      ref
+                                          .read(audioPlayerPortProvider)
+                                          .seek(time);
                                     },
                                     child: Text(lyricSlice.text),
                                   ),
@@ -236,8 +240,7 @@ class SyncedLyrics extends HookConsumerWidget {
             if (activeTrack != null &&
                 (timedLyricsQuery.isLoading || timedLyricsQuery.isRefreshing))
               const SliverToBoxAdapter(child: ShimmerLyrics())
-            else if (activeTrack != null &&
-                (timedLyricsQuery.hasError)) ...[
+            else if (activeTrack != null && (timedLyricsQuery.hasError)) ...[
               SliverToBoxAdapter(
                 child: Container(
                   alignment: Alignment.center,

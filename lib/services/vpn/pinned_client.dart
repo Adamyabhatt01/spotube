@@ -51,8 +51,7 @@ HttpClient createPinnedClient(
 }) {
   final allowBadCertificate = certificateRule ?? allowsBadCertificateForHost;
   final client = HttpClient();
-  client.connectionFactory =
-      (Uri uri, String? proxyHost, int? proxyPort) {
+  client.connectionFactory = (Uri uri, String? proxyHost, int? proxyPort) {
     final pin = readPin();
     if (proxyHost != null) {
       // Reachable only if proxy support is added later; see above.

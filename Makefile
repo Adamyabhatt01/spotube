@@ -106,9 +106,18 @@ test-ci:
 # Full local gate, including the unpublished tests. CI runs `test-ci`; run
 # this before a push so the plugin/device/network paths stay covered too.
 .PHONY: check
-check:
+check: rust-lib
 		$(FLUTTER) analyze
 		$(FLUTTER) test
+
+# Build the in-process `yt-extract` Rust library (flutter_rust_bridge +
+# Cargokit links it into the app; `flutter test` on the native smoke test
+# needs it built first). Requires `cargo` + `rustup`.
+CARGO ?= cargo
+
+.PHONY: rust-lib
+rust-lib:
+		$(CARGO) build --release --lib --manifest-path rust/yt-extract/Cargo.toml
 
 gensums:
 				sh -c scripts/gensums.sh

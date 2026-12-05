@@ -59,7 +59,9 @@ Future<void> main(List<String> arguments) async {
     return;
   }
 
-  final repoRoot = p.dirname(p.dirname(p.absolute(Platform.script.toFilePath())));
+  final repoRoot = p.dirname(
+    p.dirname(p.absolute(Platform.script.toFilePath())),
+  );
   final outDir = Directory(p.join(repoRoot, options['out'] as String));
 
   final selected = options['theme'] as List<String>;
@@ -82,9 +84,11 @@ Future<void> main(List<String> arguments) async {
         .toList();
 
     if (themes.isEmpty) {
-      stderr.writeln(selected.isEmpty
-          ? 'no themes found under themes/'
-          : 'no theme matched ${selected.join(', ')}');
+      stderr.writeln(
+        selected.isEmpty
+            ? 'no themes found under themes/'
+            : 'no theme matched ${selected.join(', ')}',
+      );
       failed = true;
       return;
     }
@@ -134,8 +138,9 @@ Future<void> main(List<String> arguments) async {
         final indexFile = File(p.join(outDir.path, 'index.json'));
         if (indexFile.existsSync()) {
           try {
-            final existing = jsonDecode(indexFile.readAsStringSync())
-                as Map<String, dynamic>;
+            final existing =
+                jsonDecode(indexFile.readAsStringSync())
+                    as Map<String, dynamic>;
             final merged = <String, Map<String, dynamic>>{
               for (final entry in (existing['themes'] as List? ?? const []))
                 (entry as Map<String, dynamic>)['id'] as String: entry,
@@ -152,8 +157,7 @@ Future<void> main(List<String> arguments) async {
         }
       }
 
-      entries.sort((a, b) =>
-          (a['id'] as String).compareTo(b['id'] as String));
+      entries.sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
       index = {
         'generatedAt': DateTime.now().toUtc().toIso8601String(),
         'themes': entries,
@@ -241,16 +245,17 @@ Future<_BuildResult> _buildTheme({
   required bool quiet,
 }) async {
   if (!theme.abilities.contains('theme')) {
-    return _BuildResult(
-      error: 'manifest does not declare the "theme" ability',
-    );
+    return _BuildResult(error: 'manifest does not declare the "theme" ability');
   }
 
   final issues = <Issue>[];
 
   final Uint8List byteCode;
   try {
-    byteCode = compileThemeSource(theme.source, sourceName: '${theme.id}_theme');
+    byteCode = compileThemeSource(
+      theme.source,
+      sourceName: '${theme.id}_theme',
+    );
   } catch (error) {
     return _BuildResult(error: 'compile failed: $error');
   }
@@ -274,8 +279,9 @@ Future<_BuildResult> _buildTheme({
   // set applies depends on the payload version the theme declared.
   if (compiled.uiSpec != null) {
     final version = compiled.payload['specVersion'];
-    final vocabulary =
-        version is num && version >= 4 ? v4UiVocabulary : v3UiVocabulary;
+    final vocabulary = version is num && version >= 4
+        ? v4UiVocabulary
+        : v3UiVocabulary;
     for (final issue in validateUiSpec(
       compiled.uiSpec!,
       vocabulary: vocabulary,
@@ -297,20 +303,24 @@ Future<_BuildResult> _buildTheme({
   final shipped = theme.assets.keys.toSet();
   for (final path in declared) {
     if (!shipped.contains(path)) {
-      issues.add(Issue(
-        Severity.error,
-        'assets',
-        'points at $path, which the theme does not ship',
-      ));
+      issues.add(
+        Issue(
+          Severity.error,
+          'assets',
+          'points at $path, which the theme does not ship',
+        ),
+      );
     }
   }
   for (final path in shipped) {
     if (!declared.contains(path)) {
-      issues.add(Issue(
-        Severity.warning,
-        'assets/$path',
-        'shipped but never referenced — the host has no reason to load it',
-      ));
+      issues.add(
+        Issue(
+          Severity.warning,
+          'assets/$path',
+          'shipped but never referenced — the host has no reason to load it',
+        ),
+      );
     }
   }
 
@@ -351,7 +361,8 @@ Future<_BuildResult> _buildTheme({
   return _BuildResult(
     issues: [...?report?.issues, ...issues],
     report: report,
-    summary: '${theme.id}: ${theme.version} — ${theme.artifactName} '
+    summary:
+        '${theme.id}: ${theme.version} — ${theme.artifactName} '
         '(${outputFile.lengthSync()} bytes)',
     indexEntry: {
       'id': theme.id,

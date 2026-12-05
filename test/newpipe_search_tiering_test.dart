@@ -266,6 +266,47 @@ void main() {
     });
   });
 
+  group('NewPipeEngine.searchVideoFootage', () {
+    test('asks the videos category, not the songs category', () async {
+      final search =
+          _FakeSearch({songsKey: _songsPage, videosKey: _videosPage});
+
+      final results =
+          await NewPipeEngine(search: search.call, init: () async {})
+              .searchVideoFootage('Tum Hi Ho Arijit Singh');
+
+      // The video path needs footage. The songs page answers a popular track
+      // with its "- Topic" art upload, so it must not even be the first call.
+      expect(search.calls, [videosKey]);
+      expect(results.first.id, 'Umqb9KENgmk');
+    });
+
+    test('an empty videos page falls back to the songs page', () async {
+      final search = _FakeSearch({videosKey: [], songsKey: _songsPage});
+
+      final results =
+          await NewPipeEngine(search: search.call, init: () async {})
+              .searchVideoFootage('Tum Hi Ho Arijit Singh');
+
+      expect(search.calls, [videosKey, songsKey]);
+      expect(results.first.id, 'BjL7AuPsmEk');
+    });
+
+    test('a throwing videos page still answers from the songs page', () async {
+      final search = _FakeSearch({
+        videosKey: Exception('429 too many requests'),
+        songsKey: _songsPage,
+      });
+
+      final results =
+          await NewPipeEngine(search: search.call, init: () async {})
+              .searchVideoFootage('Tum Hi Ho Arijit Singh');
+
+      expect(search.calls, [videosKey, songsKey]);
+      expect(results, isNotEmpty);
+    });
+  });
+
   group('NewPipeEngine.orderTiers', () {
     test('a row carried by both tiers appears once, in songs position', () {
       final ordered = NewPipeEngine.orderTiers(

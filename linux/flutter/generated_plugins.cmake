@@ -10,6 +10,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_timezone
   local_notifier
   media_kit_libs_linux
+  media_kit_video
   open_file_linux
   screen_retriever_linux
   sqlite3_flutter_libs
@@ -21,6 +22,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_discord_rpc
   metadata_god
+  yt_extract
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

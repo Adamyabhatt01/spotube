@@ -7,8 +7,10 @@
 // a fallback that works is used, empty manifests are skipped, and when every
 // engine fails the selected engine's error survives with its stack.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/youtube_engine/manifest_fallback.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_engine.dart';
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import 'package:http_parser/http_parser.dart';
 
@@ -51,6 +53,10 @@ class _FakeEngine implements YouTubeEngine {
   @override
   Future<List<YouTubeSearchResult>> searchVideos(String query) =>
       throw UnimplementedError();
+
+  @override
+  Future<PlaybackBundle> getPlaybackManifest(String videoId) async =>
+      PlaybackBundle(videoId: videoId, engine: name);
 }
 
 void main() {
@@ -129,5 +135,13 @@ void main() {
   test('the selected engine is always first in the chain', () {
     final primary = _FakeEngine('explode');
     expect(manifestFallbackChain(primary).first, same(primary));
+  });
+  test('audio chain excludes YtExtract; video chain includes it', () {
+    final primary = _FakeEngine('primary');
+    expect(
+        manifestFallbackChain(primary).whereType<YtExtractEngine>(), isEmpty);
+    expect(
+        videoManifestChain(primary).whereType<YtExtractEngine>(), isNotEmpty);
+    expect(videoManifestChain(primary).first, same(primary));
   });
 }

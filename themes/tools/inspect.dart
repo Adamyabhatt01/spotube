@@ -37,13 +37,18 @@ Future<void> main(List<String> arguments) async {
       (file) => file.isFile && file.name == 'plugin.out',
       orElse: () => throw StateError('$path has no plugin.out'),
     );
-    final manifest = jsonDecode(
-      utf8.decode(
-        archive
-            .firstWhere((file) => file.isFile && file.name == 'plugin.json')
-            .content as List<int>,
-      ),
-    ) as Map<String, dynamic>;
+    final manifest =
+        jsonDecode(
+              utf8.decode(
+                archive
+                        .firstWhere(
+                          (file) => file.isFile && file.name == 'plugin.json',
+                        )
+                        .content
+                    as List<int>,
+              ),
+            )
+            as Map<String, dynamic>;
 
     final compiled = await evaluateTheme(
       Uint8List.fromList(entry.content as List<int>),
@@ -60,10 +65,14 @@ Future<void> main(List<String> arguments) async {
       for (final issue in report.issues) {
         stdout.writeln('  $issue');
       }
-      stdout.writeln('  ${report.errorCount} errors, ${report.warningCount} warnings');
+      stdout.writeln(
+        '  ${report.errorCount} errors, ${report.warningCount} warnings',
+      );
     }
     if (options['json'] as bool) {
-      stdout.writeln(const JsonEncoder.withIndent('  ').convert(compiled.payload));
+      stdout.writeln(
+        const JsonEncoder.withIndent('  ').convert(compiled.payload),
+      );
     }
   }
 
@@ -77,8 +86,10 @@ Future<void> main(List<String> arguments) async {
     final b = entries[i + 1];
     final equal = _deepEquals(a.value, b.value);
     if (!equal) same = false;
-    stdout.writeln('${a.key} vs ${b.key}: '
-        '${equal ? 'same payload' : 'DIFFERENT payloads'}');
+    stdout.writeln(
+      '${a.key} vs ${b.key}: '
+      '${equal ? 'same payload' : 'DIFFERENT payloads'}',
+    );
   }
   if (!same) exitCode = 1;
 }

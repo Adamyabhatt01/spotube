@@ -47,8 +47,7 @@ void useEndlessPlayback(WidgetRef ref) {
   final playback = ref.watch(audioPlayerProvider.notifier);
   // Perf: the effect only depends on queue shape + position, not on
   // playing/loop/shuffle toggles.
-  final queueTracks =
-      ref.watch(audioPlayerProvider.select((s) => s.tracks));
+  final queueTracks = ref.watch(audioPlayerProvider.select((s) => s.tracks));
   final currentIndex =
       ref.watch(audioPlayerProvider.select((s) => s.currentIndex));
   final endlessPlayback =

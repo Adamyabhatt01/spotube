@@ -18,31 +18,29 @@ Map<String, dynamic> _palette(String background, String foreground) {
 }
 
 Map<String, dynamic> _payload(List<Map<String, dynamic>> children) => {
-      'specVersion': 4,
-      'light': _palette('#ffffff', '#121212'),
-      'dark': _palette('#121212', '#ffffff'),
-      'ui': {
-        'slots': {
-          'sidebar.content': {
-            'children': children,
-          },
-        },
-      },
-    };
+  'specVersion': 4,
+  'light': _palette('#ffffff', '#121212'),
+  'dark': _palette('#121212', '#ffffff'),
+  'ui': {
+    'slots': {
+      'sidebar.content': {'children': children},
+    },
+  },
+};
 
 List<String> _errors(ValidationReport report) => [
-      for (final issue in report.issues)
-        if (issue.severity == Severity.error) issue.path,
-    ];
+  for (final issue in report.issues)
+    if (issue.severity == Severity.error) issue.path,
+];
 
 void main() {
   ValidationReport validate(List<Map<String, dynamic>> children) =>
       validateThemePayload(_payload(children));
 
   List<String> errorsEndingWith(ValidationReport report, String suffix) => [
-        for (final path in _errors(report))
-          if (path.endsWith(suffix)) path,
-      ];
+    for (final path in _errors(report))
+      if (path.endsWith(suffix)) path,
+  ];
 
   test('accepts the Phase 1 layout vocabulary', () {
     final report = validate([
@@ -102,11 +100,7 @@ void main() {
 
   test('a bare colour border is accepted', () {
     final report = validate([
-      {
-        'type': 'box',
-        'border': '@border',
-        'children': const [],
-      },
+      {'type': 'box', 'border': '@border', 'children': const []},
     ]);
 
     expect(_errors(report), isEmpty);
@@ -130,7 +124,9 @@ void main() {
     final report = validate([
       {
         'type': 'box',
-        'gradient': {'colors': ['@primary']},
+        'gradient': {
+          'colors': ['@primary'],
+        },
         'children': const [],
       },
     ]);
@@ -205,16 +201,8 @@ void main() {
 
   test('grid columns are an integer 1..12', () {
     final report = validate([
-      {
-        'type': 'grid',
-        'columns': 0,
-        'children': const [],
-      },
-      {
-        'type': 'grid',
-        'columns': 13,
-        'children': const [],
-      },
+      {'type': 'grid', 'columns': 0, 'children': const []},
+      {'type': 'grid', 'columns': 13, 'children': const []},
     ]);
 
     expect(errorsEndingWith(report, '.columns'), isNotEmpty);
@@ -248,11 +236,7 @@ void main() {
 
   test('kitScope only accepts a known kit', () {
     final report = validate([
-      {
-        'type': 'kitScope',
-        'kit': 'watchos',
-        'children': const [],
-      },
+      {'type': 'kitScope', 'kit': 'watchos', 'children': const []},
     ]);
 
     expect(errorsEndingWith(report, '.kit'), isNotEmpty);

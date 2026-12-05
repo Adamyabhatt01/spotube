@@ -417,7 +417,8 @@ class _VisualizerBrightnessTile extends HookConsumerWidget {
               if (override != null)
                 Tooltip(
                   tooltip: TooltipContainer(
-                    child: Text(context.l10n.player_visualizer_brightness_reset),
+                    child:
+                        Text(context.l10n.player_visualizer_brightness_reset),
                   ).call,
                   child: IconButton(
                     variance: ButtonVariance.ghost,

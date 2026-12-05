@@ -71,8 +71,7 @@ Future<SpotubePaginationResponseObject<RadioStation>>
     fetchStationsAcrossProviders(
   Future<SpotubePaginationResponseObject<RadioStation>> Function(
     RadioDirectoryProvider provider,
-  )
-      request,
+  ) request,
 ) async {
   Object? lastError;
   StackTrace? lastStack;
@@ -85,8 +84,7 @@ Future<SpotubePaginationResponseObject<RadioStation>>
   // per-provider catch below, since that only wraps the request call.
   for (final provider in List.of(radioProviders)) {
     try {
-      final page =
-          await request(provider).timeout(radioProviderBudget);
+      final page = await request(provider).timeout(radioProviderBudget);
       if (page.items.isNotEmpty) return page;
     } on TimeoutException catch (e, stack) {
       // A stall is a miss for this provider, never a global failure: the

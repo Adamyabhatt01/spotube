@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_player/audio_player_port.dart';
 import 'package:spotube/provider/audio_player/state.dart';
 import 'package:spotube/provider/discord_provider.dart';
 import 'package:spotube/provider/history/history.dart';
+import 'package:spotube/provider/history/listen_events.dart';
+import 'package:spotube/services/history/listen_tracker.dart';
 import 'package:spotube/provider/metadata_plugin/core/scrobble.dart';
 import 'package:spotube/provider/server/sourced_track_provider.dart';
 import 'package:spotube/provider/skip_segments/skip_segments.dart';
@@ -38,6 +41,12 @@ class AudioPlayerStreamListeners {
   /// Guards the sponsor seek loop: ticks arriving mid-seek skip instead
   /// of piling up concurrent seeks.
   bool _seekingSponsorSkip = false;
+
+  // ------------------------------------------------------- listen tracking
+  final ListenSessionTracker _listenTracker = ListenSessionTracker();
+  final String _listenSessionId =
+      'ses-${DateTime.now().toUtc().microsecondsSinceEpoch}';
+  SpotubeTrackObject? _lastListenedTrack;
 
   // ------------------------------------------------------------ car queue
   /// Last queue published to the platform media session (Android Auto),
@@ -72,6 +81,7 @@ class AudioPlayerStreamListeners {
       subscribeToPlaylist(),
       subscribeToSkipSponsor(),
       subscribeToScrobbleChanged(),
+      subscribeToListenTracking(),
       subscribeToPosition(),
       subscribeToPlayerError(),
     ];
@@ -82,6 +92,25 @@ class AudioPlayerStreamListeners {
       }
       _carQueueSub?.close();
       _carQueueSub = null;
+      final pending = _listenTracker.stop(
+        now: DateTime.now(),
+        completionHint: 'appKilled',
+      );
+      final last = _lastListenedTrack;
+      if (pending != null && last != null) {
+        // best-effort flush on teardown; not awaited
+        ref
+            .read(listenEventActionsProvider)
+            .recordTrack(
+              pending,
+              track: last,
+              context: ListenContext(
+                sessionId: _listenSessionId,
+                kind: 'track',
+              ),
+            )
+            .catchError((Object _) {});
+      }
     });
   }
 
@@ -252,6 +281,58 @@ class AudioPlayerStreamListeners {
         lastScrobbled = uid;
 
         await history.addTrack(audioPlayerState.activeTrack!);
+      } catch (e, stack) {
+        AppLogger.reportError(e, stack);
+      }
+    });
+  }
+
+  /// Append-only [listen_event] capture. Independent of scrobbling: records
+  /// *every* track instance (including skipped / unscrobbled ones) with
+  /// measured listening time. Honest NULLs for anything not known.
+  StreamSubscription subscribeToListenTracking() {
+    return player.positionTickStream.listen((position) async {
+      try {
+        final active = audioPlayerState.activeTrack;
+        final key = active == null
+            ? null
+            : (active is SpotubeLocalTrackObject ? active.path : active.id);
+
+        final repeat = switch (audioPlayerState.loopMode) {
+          PlaylistMode.single => 'one',
+          PlaylistMode.loop => 'all',
+          _ => 'none',
+        };
+
+        final finished = _listenTracker.onTick(
+          trackKey: key,
+          trackId: active?.id,
+          trackName: active?.name,
+          position: position,
+          duration: player.duration,
+          playing: audioPlayerState.playing,
+          now: DateTime.now(),
+        );
+
+        if (finished != null && _lastListenedTrack != null) {
+          final previous = _lastListenedTrack!;
+          await ref.read(listenEventActionsProvider).recordTrack(
+                finished,
+                track: previous,
+                context: ListenContext(
+                  sourceKind:
+                      previous is SpotubeLocalTrackObject ? 'local' : 'unknown',
+                  queueIndex: audioPlayerState.currentIndex,
+                  queueLength: audioPlayerState.tracks.length,
+                  repeatMode: repeat,
+                  shuffle: audioPlayerState.shuffled,
+                  sessionId: _listenSessionId,
+                  kind: 'track',
+                ),
+              );
+        }
+
+        _lastListenedTrack = active;
       } catch (e, stack) {
         AppLogger.reportError(e, stack);
       }

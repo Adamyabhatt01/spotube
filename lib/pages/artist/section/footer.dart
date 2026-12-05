@@ -30,8 +30,7 @@ class ArtistPageFooter extends ConsumerWidget {
     // through to a full-resolution decode for a 300px-tall container. Fall
     // back to the quantized viewport band instead.
     final thumbnail = summary.asData?.value!.thumbnail;
-    final fallbackSide =
-        quantizeBackdropSide(mediaQuery.size.longestSide);
+    final fallbackSide = quantizeBackdropSide(mediaQuery.size.longestSide);
 
     return Container(
       margin: const EdgeInsets.all(8),
