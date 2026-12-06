@@ -78,7 +78,11 @@ class PlaybackBundleResolver {
     required bool requireVideo,
   }) async {
     final cached = _cache[videoId];
-    if (cached != null && cached.hasVideo) return cached;
+    if (cached != null) {
+      if (cached.hasVideo && !cached.isExpired) return cached;
+      // Signed URL expired (or cached without a picture): never serve it.
+      _cache.remove(videoId);
+    }
 
     Object? firstError;
     StackTrace? firstStack;
@@ -155,21 +159,116 @@ class PlaybackBundleResolver {
   /// A picture at least this tall can't be meaningfully beaten; stop probing.
   static const int _kGoodEnoughHeight = 1080;
 
-  /// `resolveFirstUsable`: complete on first engine with a playable video row.
-  /// Full bundle still caches in background when available.
+  /// True first-usable: hedges the engine chain and completes as soon as any
+  /// engine returns a non-still picture. Engines already started keep running
+  /// to fill the cache with a better picture; no new engine is started after
+  /// the first success.
   Future<PlaybackBundle> resolveFirstUsable({
     required String videoId,
     required YouTubeEngine primary,
     List<YouTubeEngine>? chain,
     bool sameSource = false,
+    Duration hedgeDelay = const Duration(milliseconds: 250),
   }) {
-    return resolve(
+    final key = '$videoId|${primary.runtimeType}|$sameSource|first';
+    final existing = _inFlight[key];
+    if (existing != null) return existing;
+    final future = _resolveFirstUsableUncached(
       videoId: videoId,
-      primary: primary,
-      chain: chain,
-      sameSource: sameSource,
-      requireVideo: true,
-    );
+      chain: chain ?? videoManifestChain(primary),
+      hedgeDelay: hedgeDelay,
+    ).whenComplete(() {
+      _inFlight.remove(key);
+    });
+    _inFlight[key] = future;
+    return future;
+  }
+
+  Future<PlaybackBundle> _resolveFirstUsableUncached({
+    required String videoId,
+    required List<YouTubeEngine> chain,
+    required Duration hedgeDelay,
+  }) async {
+    final cached = _cache[videoId];
+    if (cached != null) {
+      if (cached.hasVideo && !cached.isExpired) return cached;
+      _cache.remove(videoId);
+    }
+    if (chain.isEmpty) {
+      return PlaybackBundle(videoId: videoId, engine: '');
+    }
+
+    final completer = Completer<PlaybackBundle>();
+    final stopwatch = Stopwatch()..start();
+    var next = 0;
+    var pending = 0;
+    Timer? hedge;
+    PlaybackBundle? best;
+    PlaybackBundle? firstEmpty;
+    Object? firstError;
+    StackTrace? firstStack;
+
+    void maybeFinish() {
+      if (pending > 0) return;
+      hedge?.cancel();
+      if (best != null) _cache[videoId] = best!;
+      if (completer.isCompleted) return;
+      if (best != null) {
+        completer.complete(best);
+      } else if (firstError != null) {
+        completer.completeError(firstError!, firstStack);
+      } else {
+        completer.complete(
+          firstEmpty ?? PlaybackBundle(videoId: videoId, engine: ''),
+        );
+      }
+    }
+
+    void startNext() {
+      if (completer.isCompleted || next >= chain.length) return;
+      if (stopwatch.elapsed >= chainBudget) {
+        maybeFinish();
+        return;
+      }
+      final engine = chain[next++];
+      pending++;
+      final callWatch = Stopwatch()..start();
+      AppLogger.logEvent(
+        '[video] first-usable engine ${engine.runtimeType} start $videoId',
+      );
+      engine.getPlaybackManifest(videoId).timeout(perEngineTimeout).then(
+        (bundle) {
+          AppLogger.logEvent(
+            '[video] first-usable engine ${engine.runtimeType} done $videoId '
+            'ms=${callWatch.elapsedMilliseconds} hasVideo=${bundle.hasVideo}',
+          );
+          if (bundle.hasVideo) {
+            best = _betterPicture(best, bundle);
+            if (!completer.isCompleted) completer.complete(bundle);
+          } else {
+            firstEmpty ??= bundle;
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          AppLogger.logEvent(
+            '[video] first-usable engine ${engine.runtimeType} failed '
+            '$videoId ms=${callWatch.elapsedMilliseconds}: $error',
+          );
+          firstError ??= error;
+          firstStack ??= stack;
+        },
+      ).whenComplete(() {
+        pending--;
+        maybeFinish();
+      });
+      hedge?.cancel();
+      hedge = Timer(hedgeDelay, startNext);
+    }
+
+    startNext();
+    final result = await completer.future;
+    hedge?.cancel();
+    return result;
   }
 
   void invalidate(String videoId) => _cache.remove(videoId);

@@ -40,6 +40,10 @@ enum VisualizerStyle {
   /// silence and a bright leading dot.
   dots,
 
+  /// Rack meter bridge: segmented ladder columns with a bright cap that falls
+  /// back down after each peak instead of dropping with the level.
+  peakLadder,
+
   /// Linear waterfall: stacked scrolling spectrum history, newest at bottom
   /// (driven only by real frames; silence -> flat rows).
   ridgelines,

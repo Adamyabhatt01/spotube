@@ -162,7 +162,7 @@ allowlist live in `lib/modules/theme_ui/theme_ui_action_dispatcher.dart`.
 - `ui.menus.<target>` appends namespaced `theme.*` rows to the host context
   menu. The user's hidden/order configuration in `contextMenu.config` always
   wins; a theme row cannot reorder host rows.
-- `hostWidget` mounts one of the twelve host-owned surfaces. The catalogue and
+- `hostWidget` mounts one of the thirteen host-owned surfaces. The catalogue and
   props are in the table in [Host widgets](#9-host-widgets).
 - `showSettings()` returns a document whose `settings.content` slot is rendered
   in **Settings → Appearance → Theme settings**; values persist per theme as
@@ -1290,7 +1290,7 @@ theme — and only inside the plugin's directory.
 Most of a screen is yours to draw with the node vocabulary. A few surfaces are
 too stateful to redraw from JSON — the real player bar, the equalizer, your own
 settings page — so v4 has one escape hatch, `hostWidget`, and its catalogue is
-closed on purpose. It is a hatch, not a second UI framework: twelve ids, each a
+closed on purpose. It is a hatch, not a second UI framework: thirteen ids, each a
 presentation wrapper over the widget the app already draws.
 
 Declare the capability, then name the widget:
@@ -1319,6 +1319,7 @@ Declare the capability, then name the widget:
 | `library.albums` | `compact`, `showQueue`, `showPlay`, `coverPlays`, `showTitle`, `showSubtitle`, `density`, `coverSize` 32..96, `coverRadius` 0..24, `showDividers`, `rowSpacing` 0..24 | |
 | `library.artists` | `compact`, `showPlay`, `coverPlays`, `showTitle`, `showSubtitle`, `density`, `coverSize` 32..96, `coverRadius` 0..24, `showDividers`, `rowSpacing` 0..24 | |
 | `player.controls` | `compact`, `showProgress`, `showVolume` | |
+| `player.video` | `fit` `contain`/`cover`/`fill`/`fitWidth`/`fitHeight`, `aspect` `16:9`/`4:3`/`1:1`/`9:16`/`21:9`, `controls`, `radius` 0..24, `eager` | |
 | `audio.bass` | `compact` | `audio.effects` |
 | `audio.equalizer` | `bands` 1..10 | `audio.effects` |
 | `audio.crossfade` | — | `audio.effects` |
@@ -1330,6 +1331,13 @@ Declare the capability, then name the widget:
 What the host does with them:
 
 - **Row chrome is opt-in.** `showPin`, `showQueue`, `showPlay`, and `coverPlays` describe how the trailing buttons and the cover behave. All four default to the historical presentation: every trailing button renders, and the cover navigates. Set any of them `false` to hide a button, or `coverPlays: true` to make the cover a play/pause hit target instead of opening the collection. `density: "compact"`, `coverSize`, `coverRadius`, `rowSpacing`, `showSubtitle` and `showDividers` shrink the row for Spotify-style sidebar lists. `showTitle: false` drops the title line and leaves the cover alone — the collapsed-sidebar rail draws one cover per playlist.
+- **`player.video` fills the box you give it.** The layout node/region decides
+  where it sits and how big it is; the widget only decides how the picture
+  fills that box. A bounded height fills; an unbounded one uses `aspect`
+  (default `16:9`). `fit` maps to the picture's `BoxFit`, `radius` rounds the
+  corners, `controls` adds the transport overlay, and `eager` resolves a video
+  for a restored-but-paused track at startup (default false; once a video is
+  mounted, pausing keeps the frame).
 - **An id outside the table is a warning, not an error.** The build reports
   `not a host widget the host mounts — ignored at runtime`, the slot renders
   nothing, and the rest of the theme still loads. A *prop* outside the row is an

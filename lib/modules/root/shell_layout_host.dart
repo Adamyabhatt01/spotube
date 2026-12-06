@@ -287,18 +287,25 @@ class ShellLayoutHost extends ConsumerWidget {
         .toList()
       ..sort((a, b) => a.zIndex.compareTo(b.zIndex));
     if (children.isEmpty) return const SizedBox.shrink();
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final child in children)
-          _buildNode(
-            context,
-            ref,
-            child,
-            hidden,
-            parentAxis: Axis.vertical,
-          ),
-      ],
+    // Expand can only fill a bounded axis. A stack region inside a column (or
+    // any unbounded parent) would otherwise forward infinite height to
+    // fixed-size children and assert during layout.
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: constraints.hasBoundedWidth && constraints.hasBoundedHeight
+            ? StackFit.expand
+            : StackFit.loose,
+        children: [
+          for (final child in children)
+            _buildNode(
+              context,
+              ref,
+              child,
+              hidden,
+              parentAxis: Axis.vertical,
+            ),
+        ],
+      ),
     );
   }
 
@@ -564,37 +571,41 @@ class ShellLayoutHost extends ConsumerWidget {
         node.resizable != null && storageKey != null && !collapsed;
     final canCollapse = node.collapsible && storageKey != null;
     if (hasHandle || canCollapse) {
-      result = Stack(
-        fit: StackFit.expand,
-        children: [
-          result,
-          if (hasHandle)
-            Positioned(
-              // The strip rides the trailing main-axis edge and fills the
-              // cross axis. Pinning both cross ends keeps the handle's
-              // infinite dimension bounded; leaving one end null hands the
-              // child an unbounded constraint and trips size.isFinite.
-              right: 0,
-              bottom: 0,
-              left: parentAxis == Axis.horizontal ? null : 0,
-              top: parentAxis == Axis.horizontal ? 0 : null,
-              child: _ResizeHandle(
-                node: node,
-                storageKey: storageKey,
-                horizontal: parentAxis == Axis.horizontal,
-                current: mainSize,
+      result = LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          fit: constraints.hasBoundedWidth && constraints.hasBoundedHeight
+              ? StackFit.expand
+              : StackFit.loose,
+          children: [
+            result,
+            if (hasHandle)
+              Positioned(
+                // The strip rides the trailing main-axis edge and fills the
+                // cross axis. Pinning both cross ends keeps the handle's
+                // infinite dimension bounded; leaving one end null hands the
+                // child an unbounded constraint and trips size.isFinite.
+                right: 0,
+                bottom: 0,
+                left: parentAxis == Axis.horizontal ? null : 0,
+                top: parentAxis == Axis.horizontal ? 0 : null,
+                child: _ResizeHandle(
+                  node: node,
+                  storageKey: storageKey,
+                  horizontal: parentAxis == Axis.horizontal,
+                  current: mainSize,
+                ),
               ),
-            ),
-          if (canCollapse)
-            Positioned(
-              top: 2,
-              right: 2,
-              child: _CollapseControl(
-                storageKey: storageKey,
-                collapsed: collapsed,
+            if (canCollapse)
+              Positioned(
+                top: 2,
+                right: 2,
+                child: _CollapseControl(
+                  storageKey: storageKey,
+                  collapsed: collapsed,
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
 

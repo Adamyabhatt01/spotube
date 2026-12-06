@@ -41,6 +41,21 @@ class PlaybackStream {
       ? Size(width!.toDouble(), height!.toDouble())
       : null;
 
+  /// Signed CDN URLs carry their expiry as an `expire` epoch-seconds query
+  /// parameter. Null when the URL has none (local/proxied/test rows).
+  DateTime? get expiresAt {
+    final raw = url.queryParameters['expire'];
+    if (raw == null) return null;
+    final seconds = int.tryParse(raw);
+    if (seconds == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+  }
+
+  bool get isExpired {
+    final expiry = expiresAt;
+    return expiry != null && expiry.isBefore(DateTime.now().toUtc());
+  }
+
   PlaybackStream copyWith({
     Uri? url,
     bool? hasAudio,
@@ -88,6 +103,10 @@ class PlaybackBundle {
   bool get hasVideo => muxed.isNotEmpty || videoOnly.isNotEmpty;
 
   bool get hasAudio => audioOnly.isNotEmpty || muxed.isNotEmpty;
+
+  /// True when any picture row's signed URL is past its expiry. A bundle is
+  /// refetched rather than mounted with a dead URL.
+  bool get isExpired => videoRows.any((row) => row.isExpired);
 
   List<PlaybackStream> get videoRows =>
       <PlaybackStream>[...muxed, ...videoOnly];

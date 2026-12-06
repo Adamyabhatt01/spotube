@@ -188,30 +188,28 @@ class BottomPlayer extends HookConsumerWidget {
                               : null,
                         ),
                       ),
-                    // See video on the music base/bottom player. `watchTrack`
-                    // decoupled from audio source; `routeKeyForTrack` `track-<id>`.
-                    Button(
-                      style: const ButtonStyle.ghost(),
-                      onPressed: activeTrack != null
-                          ? () async {
-                              final track = activeTrack;
-                              unawaited(
-                                ref
-                                    .read(videoPlaybackProvider.notifier)
-                                    .watchTrack(track),
-                              );
-                              await context.navigateTo(
-                                VideoRoute(videoId: routeKeyForTrack(track)),
-                              );
-                            }
-                          : null,
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(SpotubeIcons.play),
-                          SizedBox(width: 4),
-                          Text('See video'),
-                        ],
+                    // Video action on the music base/bottom player, icon
+                    // only. `watchTrack` is decoupled from the audio source;
+                    // `routeKeyForTrack` is `track-<id>`.
+                    Tooltip(
+                      tooltip:
+                          const TooltipContainer(child: Text('See video')).call,
+                      child: IconButton(
+                        variance: ButtonVariance.ghost,
+                        icon: const Icon(SpotubeIcons.play),
+                        onPressed: activeTrack != null
+                            ? () async {
+                                final track = activeTrack;
+                                unawaited(
+                                  ref
+                                      .read(videoPlaybackProvider.notifier)
+                                      .watchTrack(track),
+                                );
+                                await context.navigateTo(
+                                  VideoRoute(videoId: routeKeyForTrack(track)),
+                                );
+                              }
+                            : null,
                       ),
                     ),
                   ],

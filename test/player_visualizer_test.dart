@@ -2,6 +2,9 @@
 // when real FFT frames are arriving; off/unavailable renders nothing and
 // never listens, so no capture runs. Controls sit on top (`Stack` order in
 // `BottomPlayer`), which this checks structurally for the visualizer layer.
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -18,6 +21,7 @@ Widget _wrap(Widget child, List<Override> overrides) {
 
 void main() {
   _styleRendering();
+  _cellStylesPaintOnlyLitCells();
   testWidgets('renders nothing when spectrum is unavailable', (tester) async {
     await tester.pumpWidget(_wrap(
       const SizedBox(height: 64, child: BottomBarVisualizer()),
@@ -122,6 +126,79 @@ void _styleRendering() {
           );
         }
       }
+    }
+  });
+}
+
+/// Counts painted (non-transparent) pixels for one cell-grid style.
+Future<int> _paintedPixels(
+  WidgetTester tester,
+  VisualizerStyle style,
+  List<double> bands,
+) async {
+  final key = GlobalKey();
+  await tester.pumpWidget(
+    ShadcnApp(
+      home: Scaffold(
+        child: Center(
+          child: RepaintBoundary(
+            key: key,
+            child: SizedBox(
+              width: 300,
+              height: 80,
+              child: AudioVisualizer(
+                bands: bands,
+                color: const Color(0xFF8A5CF6),
+                track: const Color(0x00000000),
+                style: style,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  final boundary =
+      key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  final image = await tester.runAsync(() => boundary.toImage());
+  final data = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
+  );
+  final bytes = data!.buffer.asUint8List();
+  // The style's baseline line sits on the bottom edge; count only the cell
+  // field above it (cells never exceed 86% of the height).
+  const rowBytes = 300 * 4;
+  final cellRows = (80 * 0.85).floor() * rowBytes;
+  var painted = 0;
+  for (var i = 3; i < cellRows; i += 4) {
+    if (bytes[i] != 0) painted++;
+  }
+  return painted;
+}
+
+void _cellStylesPaintOnlyLitCells() {
+  // `blocks`/`dots` used to paint a full unlit matrix first, so the panel was
+  // already visible at silence and music only changed its colour. Pin the
+  // intended behaviour: silence paints nothing, real bands paint cells.
+  testWidgets('cell styles grow with the music instead of a dim matrix',
+      (tester) async {
+    const bands = [0.9, 0.7, 0.9, 0.6, 0.8, 0.5, 0.9, 0.7];
+    for (final style in [
+      VisualizerStyle.blocks,
+      VisualizerStyle.dots,
+      VisualizerStyle.peakLadder,
+    ]) {
+      expect(
+        await _paintedPixels(tester, style, const []),
+        0,
+        reason: '$style must be blank at silence',
+      );
+      expect(
+        await _paintedPixels(tester, style, bands),
+        greaterThan(0),
+        reason: '$style must paint cells for real bands',
+      );
     }
   });
 }

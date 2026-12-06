@@ -72,6 +72,14 @@ abstract interface class VideoTransport {
   Stream<bool> get completedStream;
   Stream<double> get volumeStream;
   Stream<String> get errorStream;
+
+  /// Decoded picture height; null while no video frame is available. Used to
+  /// time/clear the switch frame overlay.
+  Stream<int?> get videoHeightStream;
+
+  /// Last rendered frame as encoded image bytes, or null when unavailable.
+  /// Used to bridge the black gap while a new video opens.
+  Future<Uint8List?> screenshot();
 }
 
 /// One dedicated media_kit video player. Does not extend `CustomPlayer`, which
@@ -250,6 +258,20 @@ class VideoPlayerHost implements VideoTransport {
   Stream<String> get errorStream =>
       _player?.stream.error ?? const Stream<String>.empty();
 
+  @override
+  Stream<int?> get videoHeightStream =>
+      _player?.stream.videoParams.map((params) => params.h) ??
+      const Stream<int?>.empty();
+
+  @override
+  Future<Uint8List?> screenshot() async {
+    try {
+      return await _player?.screenshot();
+    } catch (_) {
+      return null;
+    }
+  }
+
   bool get audioFromPicture => _audioFromPicture;
 
   Player _createPlayer() {
@@ -267,14 +289,12 @@ class VideoPlayerHost implements VideoTransport {
   Future<Player> _ensurePlayer() async {
     final existing = _player;
     if (existing != null) {
-      _videoController ??= VideoController(existing);
       await _applyPictureOnlyProperties(existing);
       return existing;
     }
 
     final player = _createPlayer();
     _player = player;
-    _videoController = VideoController(player);
     await _applyPictureOnlyProperties(player);
     return player;
   }
@@ -303,8 +323,10 @@ class VideoPlayerHost implements VideoTransport {
   Future<void> _setProperty(Player player, String name, String value) async {
     final platform = player.platform;
     if (platform is NativePlayer) {
+      // The player is created with `async: true`; touching mpv before its
+      // native handle is initialized segfaults. Wait for initialization.
       await platform
-          .setProperty(name, value, waitForInitialization: false)
+          .setProperty(name, value)
           .timeout(const Duration(seconds: 5));
     }
   }
@@ -399,6 +421,10 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
   final _recoverySinceMs = <String, int>{};
   final _subscriptions = <StreamSubscription<dynamic>>[];
 
+  /// Per-switch timing: search, bundle and mount all log against this.
+  final Stopwatch _switchWatch = Stopwatch();
+  StreamSubscription<int?>? _frameSubscription;
+
   VideoTransport get _host => _hostRef;
   AudioPlayerPort get _music => _musicRef;
 
@@ -427,6 +453,8 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     _attachMusic();
     ref.onDispose(() async {
       _disposed = true;
+      await _frameSubscription?.cancel();
+      _frameSubscription = null;
       await _stop();
       for (final sub in _subscriptions) {
         await sub.cancel();
@@ -530,6 +558,80 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
   }) =>
       _prefetch(track, videoId, raw: manual, force: manual);
 
+  bool _warming = false;
+  int _warmGeneration = 0;
+
+  /// Fills the source and bundle caches for [track] without touching the
+  /// mounted session. A later switch then skips search+manifest and only
+  /// mounts. Best effort: failures leave the normal resolve path intact.
+  Future<void> warmTrack(SpotubeTrackObject track) async {
+    if (_disposed || _warming) return;
+    if (_prefetchInflight || _requestedPrefetch != null || _mountInFlight) {
+      return;
+    }
+    final generation = ++_warmGeneration;
+    _warming = true;
+    final watch = Stopwatch()..start();
+    try {
+      final ranked = await ref.read(videoSourceResolverProvider).resolve(
+            track,
+            _searchEngines(),
+            sourceVideoId: _youtubeIdFrom(track.externalUri),
+          );
+      if (_disposed || generation != _warmGeneration) return;
+      final searchMs = watch.elapsedMilliseconds;
+
+      final resolver = ref.read(playbackBundleResolverProvider);
+      final primary = ref.read(youtubeEngineProvider);
+      final sameSource = _soundMode == VideoSoundMode.sameSource;
+      final probes = <VideoCandidate>[
+        ...ranked.where(
+          (c) => c.matchKind != VideoMatchKind.officialAudioOrStill,
+        ),
+        ...ranked.where(
+          (c) => c.matchKind == VideoMatchKind.officialAudioOrStill,
+        ),
+      ].take(2);
+
+      var warmed = false;
+      for (final candidate in probes) {
+        if (_prefetchInflight || _requestedPrefetch != null || _mountInFlight) {
+          break;
+        }
+        try {
+          final bundle = await resolver.resolve(
+            videoId: candidate.videoId,
+            primary: primary,
+            sameSource: sameSource,
+          );
+          if (bundle.hasVideo) {
+            warmed = true;
+            break;
+          }
+        } catch (_) {
+          // Best effort; the switch will resolve again if this was the only
+          // candidate.
+        }
+        if (_disposed || generation != _warmGeneration) return;
+      }
+      AppLogger.logEvent(
+        '[video] warm track=${track.id} search=${searchMs}ms '
+        'total=${watch.elapsedMilliseconds}ms warmed=$warmed',
+      );
+    } catch (error) {
+      AppLogger.logEvent('[video] warm failed track=${track.id}: $error');
+    } finally {
+      if (generation == _warmGeneration) _warming = false;
+    }
+  }
+
+  /// Drops warm bookkeeping (a running best-effort warm still caches its
+  /// result, which is harmless).
+  void cancelWarm() {
+    _warmGeneration++;
+    _warming = false;
+  }
+
   Future<void> present() async {
     _cancelIdleDispose();
     final selection = _selection;
@@ -619,6 +721,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     _set(_current.copyWith(
       status: VideoSessionStatus.stopped,
       clearSelection: true,
+      clearHeldFrame: true,
       pictureActive: false,
       soundMode: _soundMode,
       mountedAudio: false,
@@ -710,6 +813,12 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
 
   Future<void> _runPrefetchAttempt(_PrefetchRequest request) async {
     final generation = ++_mountGeneration;
+    _switchWatch
+      ..reset()
+      ..start();
+    AppLogger.logEvent(
+      '[video] switch start track=$_currentTrackId video=${request.videoId}',
+    );
     _set(_current.copyWith(
       videoId: request.videoId,
       status: VideoSessionStatus.loading,
@@ -765,6 +874,10 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       _kSearchTimeout,
     );
     _ensureCurrent(generation);
+    AppLogger.logEvent(
+      '[video] switch search=${_switchWatch.elapsedMilliseconds}ms '
+      'ranked=${ranked.length}',
+    );
 
     if (request.raw) {
       _lastMatchKind = VideoMatchKind.unknown;
@@ -813,7 +926,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       PlaybackBundle bundle;
       try {
         bundle = await resolver
-            .resolve(
+            .resolveFirstUsable(
               videoId: id,
               primary: primary,
               sameSource: sameSource,
@@ -846,6 +959,11 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
         lastReason = 'no video row';
         continue;
       }
+
+      AppLogger.logEvent(
+        '[video] switch bundle=${_switchWatch.elapsedMilliseconds}ms id=$id '
+        'engine=${bundle.engine}',
+      );
 
       final selection = defaultSelection(
         bundle,
@@ -903,19 +1021,22 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     // added for candidate recall: it queries YouTube's regular `videos` tier
     // (official uploads, full metadata), which can find the official music
     // video when the selected engine returns only art tracks / few results.
+    final sourceVideoId = _youtubeIdFrom(track.externalUri);
+    final candidates = await ref
+        .read(videoSourceResolverProvider)
+        .resolve(track, _searchEngines(), sourceVideoId: sourceVideoId);
+    _ensureCurrent(generation);
+    return candidates;
+  }
+
+  List<YouTubeEngine> _searchEngines() {
     final selected = ref.read(youtubeEngineProvider);
-    final engines = <YouTubeEngine>[
+    return <YouTubeEngine>[
       selected,
       if (selected is! YtExtractNativeEngine &&
           YtExtractNativeEngine.isSupported)
         YtExtractNativeEngine(),
     ];
-    final sourceVideoId = _youtubeIdFrom(track.externalUri);
-    final candidates = await ref
-        .read(videoSourceResolverProvider)
-        .resolve(track, engines, sourceVideoId: sourceVideoId);
-    _ensureCurrent(generation);
-    return candidates;
   }
 
   String _labelForKind(VideoMatchKind kind) {
@@ -1033,6 +1154,26 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     // Failures propagate to `_runMount`, which reports them only after
     // clearing `_mountInFlight`.
     final mountedStart = startAt ?? _startPosition;
+    await _frameSubscription?.cancel();
+    _frameSubscription = _host.videoHeightStream.listen((height) {
+      if (height == null || height <= 0) return;
+      AppLogger.logEvent(
+        '[video] switch firstFrame=${_switchWatch.elapsedMilliseconds}ms '
+        'height=$height',
+      );
+      _frameSubscription?.cancel();
+      _frameSubscription = null;
+      if (_current.heldFrame != null) {
+        _set(_current.copyWith(clearHeldFrame: true));
+      }
+    });
+    // Bridge the gap between stopping the old media and the first new frame.
+    if (_current.selection != null) {
+      final frame = await _host.screenshot();
+      if (frame != null && _isCurrent(generation)) {
+        _set(_current.copyWith(heldFrame: frame));
+      }
+    }
     final audioAttached = await _host
         .open(
           videoUrl: videoProxied,
@@ -1053,6 +1194,9 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     await _resumePicture();
 
     await _host.logDiagnostics('mount-ready');
+    AppLogger.logEvent(
+      '[video] switch mount=${_switchWatch.elapsedMilliseconds}ms',
+    );
     _set(_current.copyWith(
       videoId: _currentVideoId,
       status: VideoSessionStatus.ready,
@@ -1355,6 +1499,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       videoId: videoId,
       status: VideoSessionStatus.unsupported,
       clearSelection: true,
+      clearHeldFrame: true,
       pictureActive: false,
       mountedAudio: false,
       error: reason,
@@ -1375,6 +1520,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       videoId: videoId,
       status: VideoSessionStatus.failed,
       clearSelection: true,
+      clearHeldFrame: true,
       pictureActive: false,
       mountedAudio: false,
       error: error,

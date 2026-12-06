@@ -142,7 +142,13 @@ class ThemeUiHostWidgets {
       'rowSpacing',
     },
     'player.controls': {'compact', 'showProgress', 'showVolume'},
-    'player.video': <String>{},
+    'player.video': {
+      'fit',
+      'aspect',
+      'controls',
+      'radius',
+      'eager',
+    },
     'audio.bass': {'compact'},
     'audio.equalizer': {'bands'},
     'audio.crossfade': {},
@@ -235,7 +241,7 @@ class ThemeUiHostWidgets {
       'library.albums' => _ThemeUiAlbums(clean),
       'library.artists' => _ThemeUiArtists(clean),
       'player.controls' => _ThemeUiPlayerControls(clean),
-      'player.video' => const _ThemeUiVideo(),
+      'player.video' => _ThemeUiVideo(clean),
       'audio.bass' => _ThemeUiBass(clean),
       'audio.equalizer' => _ThemeUiEqualizer(clean),
       'audio.crossfade' => const _ThemeUiCrossfade(),
@@ -1158,7 +1164,17 @@ class _ThemeUiSettings extends ConsumerWidget {
 }
 
 class _ThemeUiVideo extends ConsumerWidget {
-  const _ThemeUiVideo();
+  final Map<String, dynamic> props;
+
+  const _ThemeUiVideo(this.props);
+
+  static const _aspects = <String, double>{
+    '16:9': 16 / 9,
+    '4:3': 4 / 3,
+    '1:1': 1,
+    '9:16': 9 / 16,
+    '21:9': 21 / 9,
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1167,6 +1183,46 @@ class _ThemeUiVideo extends ConsumerWidget {
     final activeTrack =
         ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
     if (activeTrack == null) return const SizedBox.shrink();
-    return VideoSurface(videoId: routeKeyForTrack(activeTrack));
+
+    // Lazy by default: a restored but paused track must not kick off a
+    // network resolve at startup. Once a picture exists the surface stays
+    // mounted so pausing keeps the frame.
+    final eager = ThemeUiHostWidgets.boolProp(props['eager']);
+    final session = ref.watch(videoPlaybackProvider).valueOrNull;
+    final hasPicture = session?.hasPicture ?? false;
+    final playing = ref.watch(audioPlayerProvider.select((s) => s.playing));
+    if (!eager && !hasPicture && !playing) {
+      return const SizedBox.shrink();
+    }
+
+    final fit = ThemeUiHostWidgets.enumProp(
+      props['fit'],
+      values: const {'contain', 'cover', 'fill', 'fitWidth', 'fitHeight'},
+      fallback: 'contain',
+    );
+    final aspect = ThemeUiHostWidgets.enumProp(
+      props['aspect'],
+      values: _aspects.keys.toSet(),
+      fallback: '16:9',
+    );
+    final radius = ThemeUiHostWidgets.intProp(
+      props['radius'],
+      min: 0,
+      max: 24,
+      fallback: 0,
+    );
+    return VideoSurface(
+      videoId: routeKeyForTrack(activeTrack),
+      fit: switch (fit) {
+        'cover' => BoxFit.cover,
+        'fill' => BoxFit.fill,
+        'fitWidth' => BoxFit.fitWidth,
+        'fitHeight' => BoxFit.fitHeight,
+        _ => BoxFit.contain,
+      },
+      controls: ThemeUiHostWidgets.boolProp(props['controls']),
+      aspectRatio: _aspects[aspect]!,
+      radius: radius.toDouble(),
+    );
   }
 }

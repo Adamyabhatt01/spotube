@@ -780,7 +780,13 @@ const v4HostWidgetProps = <String, Set<String>>{
     'rowSpacing',
   },
   'player.controls': {'compact', 'showProgress', 'showVolume'},
-  'player.video': <String>{},
+  'player.video': {
+    'fit',
+    'aspect',
+    'controls',
+    'radius',
+    'eager',
+  },
   'audio.bass': {'compact'},
   'audio.equalizer': {'bands'},
   'audio.crossfade': <String>{},
@@ -804,6 +810,8 @@ const _hostWidgetBoolProps = <String>{
   'showTitle',
   'showSubtitle',
   'showDividers',
+  'controls',
+  'eager',
 };
 
 /// Host widget props that must be whole numbers inside a range the host can
@@ -815,6 +823,7 @@ const _hostWidgetCountProps = <String, ({int min, int max})>{
   'coverSize': (min: 32, max: 96),
   'coverRadius': (min: 0, max: 24),
   'rowSpacing': (min: 0, max: 24),
+  'radius': (min: 0, max: 24),
 };
 
 /// Host widget props whose value is a closed vocabulary.
@@ -822,6 +831,8 @@ const _hostWidgetEnumProps = <String, Set<String>>{
   'filter': {'all', 'pins', 'recent'},
   'direction': {'vertical', 'horizontal'},
   'density': {'standard', 'compact'},
+  'fit': {'contain', 'cover', 'fill', 'fitWidth', 'fitHeight'},
+  'aspect': {'16:9', '4:3', '1:1', '9:16', '21:9'},
 };
 
 /// Host widget props that must be strings, with their length cap.

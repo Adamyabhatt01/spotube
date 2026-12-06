@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/video_player/video_source_resolver.dart';
 
@@ -30,6 +32,10 @@ class VideoSessionState {
   final bool pictureActive;
   final VideoStage stage;
 
+  /// Last frame of the previous video, shown while the next one opens so the
+  /// switch doesn't flash black.
+  final Uint8List? heldFrame;
+
   const VideoSessionState({
     required this.videoId,
     required this.status,
@@ -43,10 +49,16 @@ class VideoSessionState {
     this.prefetching = false,
     this.pictureActive = false,
     this.stage = VideoStage.none,
+    this.heldFrame,
   });
 
   bool get hasPicture =>
       status == VideoSessionStatus.ready && selection != null;
+
+  /// A previous picture is still known while the next one resolves; the
+  /// surface keeps it on screen instead of replacing it with a loading label.
+  bool get switching =>
+      status == VideoSessionStatus.loading && selection != null;
 
   VideoSessionState copyWith({
     String? videoId,
@@ -61,9 +73,11 @@ class VideoSessionState {
     bool? prefetching,
     bool? pictureActive,
     VideoStage? stage,
+    Uint8List? heldFrame,
     bool clearSelection = false,
     bool clearBundle = false,
     bool clearError = false,
+    bool clearHeldFrame = false,
   }) =>
       VideoSessionState(
         videoId: videoId ?? this.videoId,
@@ -78,6 +92,7 @@ class VideoSessionState {
         prefetching: prefetching ?? this.prefetching,
         pictureActive: pictureActive ?? this.pictureActive,
         stage: stage ?? this.stage,
+        heldFrame: clearHeldFrame ? null : (heldFrame ?? this.heldFrame),
       );
 
   static const initial = VideoSessionState(

@@ -705,6 +705,26 @@ void main() {
       expect(find.byType(Slider), findsNothing);
     });
 
+    test('player.video exposes only its documented prop surface', () {
+      expect(
+        ThemeUiHostWidgets.unknownProps('player.video', {
+          'fit': 'cover',
+          'aspect': '1:1',
+          'controls': true,
+          'radius': 12,
+          'eager': true,
+        }),
+        isEmpty,
+      );
+      expect(
+        ThemeUiHostWidgets.unknownProps(
+          'player.video',
+          {'width': 300, 'height': 200},
+        ),
+        ['width', 'height'],
+      );
+    });
+
     testWidgets('a missing capability hides the widget', (tester) async {
       await _pump(
         tester,

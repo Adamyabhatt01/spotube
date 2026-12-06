@@ -66,18 +66,28 @@ class _AudioVisualizerState extends State<AudioVisualizer> {
   /// real frame changes; the current frame is already the newest entry.
   final List<List<double>> _history = [];
 
+  /// Falling peak caps for [VisualizerStyle.peakLadder], one per source band.
+  /// Decays per received frame (the spectrum provider pushes ~every 23 ms, so
+  /// 0.006/frame ≈ 0.25 level per second) and never drops below the level.
+  final List<double> _peaks = [];
+
   @override
   void initState() {
     super.initState();
     _recordHistory(widget.bands);
+    _updatePeaks(widget.bands);
   }
 
   @override
   void didUpdateWidget(covariant AudioVisualizer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.bands.isEmpty) return;
+    if (widget.bands.isEmpty) {
+      _peaks.clear();
+      return;
+    }
     if (listEquals(widget.bands, oldWidget.bands)) return;
     _recordHistory(widget.bands);
+    _updatePeaks(widget.bands);
   }
 
   void _recordHistory(List<double> bands) {
@@ -85,6 +95,22 @@ class _AudioVisualizerState extends State<AudioVisualizer> {
     _history.add(List<double>.unmodifiable(bands));
     while (_history.length > kVisualizerHistoryCap) {
       _history.removeAt(0);
+    }
+  }
+
+  void _updatePeaks(List<double> bands) {
+    if (bands.isEmpty) {
+      _peaks.clear();
+      return;
+    }
+    if (_peaks.length != bands.length) {
+      _peaks
+        ..clear()
+        ..addAll(List<double>.filled(bands.length, 0));
+    }
+    for (var i = 0; i < bands.length; i++) {
+      final level = bands[i].clamp(0.0, 1.0).toDouble();
+      _peaks[i] = math.max(_peaks[i] - 0.006, level);
     }
   }
 
@@ -99,6 +125,7 @@ class _AudioVisualizerState extends State<AudioVisualizer> {
         glow: widget.glow,
         fill: widget.fill,
         history: List<List<double>>.unmodifiable(_history),
+        peaks: List<double>.unmodifiable(_peaks),
       ),
       child: const SizedBox.expand(),
     );
@@ -113,6 +140,7 @@ class _AudioVisualizerPainter extends CustomPainter {
   final bool glow;
   final bool fill;
   final List<List<double>> history;
+  final List<double> peaks;
 
   const _AudioVisualizerPainter({
     required this.bands,
@@ -122,6 +150,7 @@ class _AudioVisualizerPainter extends CustomPainter {
     required this.glow,
     required this.fill,
     required this.history,
+    required this.peaks,
   });
 
   // ---- colour helpers -----------------------------------------------------
@@ -288,20 +317,6 @@ class _AudioVisualizerPainter extends CustomPainter {
     );
   }
 
-  /// Alpha for the dim unlit cell-grid panel (`blocks` / `dots`). A faint
-  /// placeholder when no real bands exist, but fades toward silence so a
-  /// paused bar isn't a full-brightness texture. Never invents level: driven
-  /// by the real peak band.
-  double _panelAlpha() {
-    if (bands.isEmpty) return 0.12;
-    var peak = 0.0;
-    for (final b in bands) {
-      if (b > peak) peak = b;
-    }
-    final p = peak.clamp(0.0, 1.0).toDouble();
-    return 0.02 + 0.10 * p;
-  }
-
   // ---- dispatch -----------------------------------------------------------
 
   @override
@@ -320,6 +335,8 @@ class _AudioVisualizerPainter extends CustomPainter {
         _paintBlocks(canvas, size);
       case VisualizerStyle.dots:
         _paintDots(canvas, size);
+      case VisualizerStyle.peakLadder:
+        _paintPeakLadder(canvas, size);
       case VisualizerStyle.wave:
         _paintWave(canvas, size);
       case VisualizerStyle.area:
@@ -507,9 +524,10 @@ class _AudioVisualizerPainter extends CustomPainter {
   //
   // Width-aware like `bars` (interpolated from the 28 real bands) and rounded
   // like the rest of the family. Chunky cells: ~30 px column pitch (28-column
-  // floor), ~18 px row pitch, with separation kept. The fractional top segment
-  // and its bright cap come from the current REAL level, so the ladder never
-  // animates on its own. Cells are batched into one path per row.
+  // floor), ~18 px row pitch, with separation kept. Only lit cells are painted
+  // (no unlit matrix), so the ladder grows out of the baseline with the music.
+  // The fractional top segment and its bright cap come from the current REAL
+  // level, so the ladder never animates on its own.
 
   void _paintBlocks(Canvas canvas, Size size) {
     final accent = _vivid(color);
@@ -528,7 +546,6 @@ class _AudioVisualizerPainter extends CustomPainter {
     final radius = Radius.circular(math.min(blockWidth, segHeight) * 0.28);
     final values = _values(columns);
 
-    final dimPath = Path();
     final litPaths = List<Path>.generate(rows, (_) => Path());
     final partialPaths = List<Path>.generate(rows, (_) => Path());
     final capPath = Path();
@@ -539,15 +556,6 @@ class _AudioVisualizerPainter extends CustomPainter {
     for (var i = 0; i < columns; i++) {
       final left = i * cell + (cell - blockWidth) / 2;
       final right = left + blockWidth;
-      for (var r = 0; r < rows; r++) {
-        final top = topOf(r);
-        dimPath.addRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTRB(left, top, right, top + segHeight),
-            radius,
-          ),
-        );
-      }
 
       final level = _cellLevel(values[i], rows);
       for (var r = 0; r < level.full; r++) {
@@ -590,11 +598,6 @@ class _AudioVisualizerPainter extends CustomPainter {
       }
     }
 
-    canvas.drawPath(
-      dimPath,
-      Paint()..color = accent.withValues(alpha: _panelAlpha()),
-    );
-
     if (glow) {
       canvas.drawPath(
         glowPath,
@@ -624,10 +627,10 @@ class _AudioVisualizerPainter extends CustomPainter {
   // ---- dots (dense dot-matrix) -------------------------------------------
   //
   // Same width-aware grid as `blocks`, but with round cells small enough to
-  // leave breathing room between them. The whole unlit matrix is drawn dim so
-  // the panel reads even at silence; lit rows use the shared level ramp, the
-  // leading dot is bright, and a fractional leading dot keeps the top edge
-  // smooth. Batched into one path per row instead of a Paint per dot.
+  // leave breathing room between them. Only lit dots are painted (no unlit
+  // matrix), so the matrix grows with the music; lit rows use the shared level
+  // ramp, the leading dot is bright, and a fractional leading dot keeps the top
+  // edge smooth. Batched into one path per row instead of a Paint per dot.
 
   void _paintDots(Canvas canvas, Size size) {
     final accent = _vivid(color);
@@ -639,11 +642,9 @@ class _AudioVisualizerPainter extends CustomPainter {
     final radius = cell * 0.30;
     final values = _values(columns);
 
-    final dimPath = Path();
     final litPaths = List<Path>.generate(rows, (_) => Path());
     final capPath = Path();
     final glowPath = Path();
-    final dimColour = accent.withValues(alpha: _panelAlpha());
     double cy(int row) => baseline - (row + 0.5) * cell;
 
     for (var i = 0; i < columns; i++) {
@@ -654,12 +655,6 @@ class _AudioVisualizerPainter extends CustomPainter {
       // fraction is in progress.
       final litCount =
           !hasPartial && level.full > 0 ? level.full - 1 : level.full;
-
-      for (var r = 0; r < rows; r++) {
-        dimPath.addOval(
-          Rect.fromCircle(center: Offset(cx, cy(r)), radius: radius),
-        );
-      }
 
       for (var r = 0; r < litCount; r++) {
         final oval = Rect.fromCircle(center: Offset(cx, cy(r)), radius: radius);
@@ -688,8 +683,6 @@ class _AudioVisualizerPainter extends CustomPainter {
       }
     }
 
-    canvas.drawPath(dimPath, Paint()..color = dimColour);
-
     if (glow) {
       canvas.drawPath(
         glowPath,
@@ -709,6 +702,83 @@ class _AudioVisualizerPainter extends CustomPainter {
       Paint()
         ..color = Color.lerp(_levelColor(accent, 1), Colors.white, 0.16)!
             .withValues(alpha: 0.92),
+    );
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- peak ladder (rack meter bridge) ------------------------------------
+  //
+  // Segmented ladder columns, one per ~18 px (interpolated from the real
+  // bands). Whole segments light from the baseline in the shared level ramp,
+  // and a bright cap holds each column's recent peak, falling back at a fixed
+  // rate (`_peaks` in the widget state) instead of dropping with the level.
+
+  void _paintPeakLadder(Canvas canvas, Size size) {
+    final accent = _vivid(color);
+    final baseline = size.height;
+    final maxHeight = size.height * 0.85;
+    final columns = _gridColumns(size, 18, max: 96);
+    final cell = size.width / columns;
+    final barWidth = math.max(1.0, cell * 0.62);
+    final rows = (maxHeight / math.max(4.0, size.height / 24)).floor().clamp(
+          4,
+          24,
+        );
+    final pitch = maxHeight / rows;
+    final gap = (pitch * 0.18).clamp(1.0, 2.0);
+    final segHeight = math.max(1.5, pitch - gap);
+    final values = _values(columns);
+
+    final litPaths = List<Path>.generate(rows, (_) => Path());
+    final capPath = Path();
+    final glowPath = Path();
+
+    for (var i = 0; i < columns; i++) {
+      final left = i * cell + (cell - barWidth) / 2;
+      final right = left + barWidth;
+      final level = _cellLevel(values[i], rows);
+      for (var r = 0; r < level.full; r++) {
+        final top = baseline - (r + 1) * pitch + gap;
+        final rrect = RRect.fromRectAndRadius(
+          Rect.fromLTRB(left, top, right, top + segHeight),
+          const Radius.circular(1),
+        );
+        litPaths[r].addRRect(rrect);
+        if (glow) glowPath.addRRect(rrect);
+      }
+
+      final peak = _bandValue(peaks, i, columns).clamp(0.0, 1.0).toDouble();
+      if (peak > 0) {
+        final y = baseline - peak * maxHeight;
+        capPath.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTRB(left, y - 1.4, right, y + 1.4),
+            const Radius.circular(1),
+          ),
+        );
+      }
+    }
+
+    if (glow) {
+      canvas.drawPath(
+        glowPath,
+        Paint()
+          ..color = accent.withValues(alpha: 0.30)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      );
+    }
+
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var r = 0; r < rows; r++) {
+      paint.color = _levelColor(accent, rows <= 1 ? 0 : r / (rows - 1))
+          .withValues(alpha: 0.9);
+      canvas.drawPath(litPaths[r], paint);
+    }
+    canvas.drawPath(
+      capPath,
+      Paint()
+        ..color = Color.lerp(_levelColor(accent, 1), Colors.white, 0.35)!
+            .withValues(alpha: 0.95),
     );
     _trackLine(canvas, size, size.height - 1);
   }
@@ -949,6 +1019,7 @@ class _AudioVisualizerPainter extends CustomPainter {
         style != oldDelegate.style ||
         glow != oldDelegate.glow ||
         fill != oldDelegate.fill ||
-        history.length != oldDelegate.history.length;
+        history.length != oldDelegate.history.length ||
+        !listEquals(peaks, oldDelegate.peaks);
   }
 }

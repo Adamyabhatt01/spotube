@@ -900,6 +900,7 @@ const _$VisualizerStyleEnumMap = {
   VisualizerStyle.capsules: 'capsules',
   VisualizerStyle.blocks: 'blocks',
   VisualizerStyle.dots: 'dots',
+  VisualizerStyle.peakLadder: 'peakLadder',
   VisualizerStyle.ridgelines: 'ridgelines',
   VisualizerStyle.glow: 'glow',
 };

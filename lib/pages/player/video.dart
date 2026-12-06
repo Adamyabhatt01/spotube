@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +50,30 @@ class VideoPage extends HookConsumerWidget {
     final hasQueue = ref.watch(
       audioPlayerProvider.select((state) => state.tracks.isNotEmpty),
     );
+    final activeTrackId = ref.watch(
+      audioPlayerProvider.select((state) => state.activeTrack?.id),
+    );
+    final pictureReady = ref.watch(
+      videoPlaybackProvider.select(
+        (state) => state.valueOrNull?.hasPicture ?? false,
+      ),
+    );
+
+    // Warm the next queue track once the current picture is up, so switching
+    // from the queue panel only has to mount the already-resolved video.
+    useEffect(() {
+      if (!pictureReady) return null;
+      final queue = ref.read(audioPlayerProvider);
+      final nextIndex = queue.currentIndex + 1;
+      if (nextIndex < queue.tracks.length) {
+        unawaited(
+          ref
+              .read(videoPlaybackProvider.notifier)
+              .warmTrack(queue.tracks[nextIndex]),
+        );
+      }
+      return null;
+    }, [pictureReady, activeTrackId]);
 
     ref.listen(
       audioPlayerProvider.select((state) => state.activeTrack),

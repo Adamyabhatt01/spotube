@@ -20,8 +20,16 @@ class VideoSurface extends ConsumerStatefulWidget {
   final bool explicit;
 
   /// Shows the full transport overlay. Only the fullscreen `/video/:videoId`
-  /// page enables this; the inline `player.video` slot stays picture-only.
+  /// page enables this; the inline `player.video` slot is picture-only unless
+  /// the theme asks for controls.
   final bool controls;
+
+  /// Shape of the picture box when the parent leaves height unbounded.
+  /// A bounded parent always wins (the picture fills the box it is given).
+  final double aspectRatio;
+
+  /// Corner radius of the picture, in logical px.
+  final double radius;
 
   const VideoSurface({
     super.key,
@@ -29,6 +37,8 @@ class VideoSurface extends ConsumerStatefulWidget {
     this.fit = BoxFit.contain,
     this.explicit = false,
     this.controls = false,
+    this.aspectRatio = 16 / 9,
+    this.radius = 0,
   });
 
   @override
@@ -108,51 +118,133 @@ class _VideoSurfaceState extends ConsumerState<VideoSurface> {
         status == VideoSessionStatus.stopped;
   }
 
+  String _stageLabel(VideoSessionState? session) {
+    return switch (session?.stage ?? VideoStage.none) {
+      VideoStage.searching => 'Searching YouTube…',
+      VideoStage.stream => 'Loading video stream…',
+      VideoStage.mounting => 'Opening video…',
+      VideoStage.none => 'Loading video…',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final host = ref.watch(videoPlayerHostProvider);
     final session = ref.watch(videoPlaybackProvider).valueOrNull;
     final hasPicture = session?.hasPicture ?? false;
+    final switching = session?.switching ?? false;
+    final heldFrame = session?.heldFrame;
 
     return ColoredBox(
       color: Colors.black,
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          Video(
-            controller: host.controller,
-            fit: widget.fit,
-            fill: Colors.black,
-            controls: NoVideoControls,
-          ),
-          if (hasPicture && widget.controls) const VideoControlsOverlay(),
-          if (!hasPicture)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      _label(session),
-                      style: const TextStyle(color: Colors.white),
-                      textAlign: TextAlign.center,
-                    ),
-                    if (_canRetry(session)) ...[
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () {
-                          setState(() => _error = null);
-                          unawaited(_open());
-                        },
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stack = Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              // Mount the mpv video output only when there is a picture to
+              // show (or one is being replaced). Creating a VideoController at
+              // startup, before any video is mounted, touches mpv from the UI
+              // isolate and crashed.
+              if (hasPicture || switching)
+                Video(
+                  controller: host.controller,
+                  fit: widget.fit,
+                  fill: Colors.black,
+                  controls: NoVideoControls,
+                )
+              else
+                const SizedBox.expand(),
+              IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: heldFrame != null
+                      ? Image.memory(
+                          heldFrame,
+                          key: ValueKey(heldFrame),
+                          fit: widget.fit,
+                          gaplessPlayback: true,
+                        )
+                      : const SizedBox.shrink(),
                 ),
               ),
-            ),
-        ],
+              if (hasPicture && widget.controls) const VideoControlsOverlay(),
+              if (switching)
+                Positioned(
+                  left: 12,
+                  bottom: 12,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.6,
+                              color: Colors.white70,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _stageLabel(session),
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (!hasPicture && !switching)
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          _label(session),
+                          style: const TextStyle(color: Colors.white),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_canRetry(session)) ...[
+                          const SizedBox(height: 12),
+                          TextButton(
+                            onPressed: () {
+                              setState(() => _error = null);
+                              unawaited(_open());
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          );
+          // An inline `player.video` node can sit in a slot with unbounded
+          // height (a theme column). Expand would forward that infinity to
+          // the picture; fall back to the theme's aspect box instead.
+          final sized = constraints.hasBoundedHeight
+              ? stack
+              : AspectRatio(aspectRatio: widget.aspectRatio, child: stack);
+          if (widget.radius <= 0) return sized;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(widget.radius),
+            child: sized,
+          );
+        },
       ),
     );
   }

@@ -146,44 +146,52 @@ class VideoSourceResolver {
     // Label on the outer loop so a satisfied search stops issuing more calls.
     search:
     for (final engine in engines) {
+      if (stopwatch.elapsed >= searchBudget) break search;
+      // Queries of one engine are independent searches: run them together so
+      // a slow query doesn't add to the next one's latency. Ranking happens
+      // after the batch, so result order is unchanged.
+      final engineHits = <VideoCandidate>[];
+      final batch = <Future<void>>[];
       for (final query in queries) {
-        if (stopwatch.elapsed >= searchBudget) break search;
-        final callWatch = Stopwatch()..start();
-        final queryName = engine.runtimeType.toString();
-        try {
-          // A hung engine call must not eat the whole lookup budget.
-          final results = await (engine is VideoFootageSearch
-                  ? (engine as VideoFootageSearch).searchVideoFootage(query)
-                  : engine.searchVideos(query))
-              .timeout(queryBudget);
-          for (final result in results) {
-            final candidate = classify(
-              track: track,
-              result: result,
-              engine: queryName,
-              artistNames: artistNames,
+        batch.add(() async {
+          final callWatch = Stopwatch()..start();
+          final queryName = engine.runtimeType.toString();
+          try {
+            // A hung engine call must not eat the whole lookup budget.
+            final results = await (engine is VideoFootageSearch
+                    ? (engine as VideoFootageSearch).searchVideoFootage(query)
+                    : engine.searchVideos(query))
+                .timeout(queryBudget);
+            for (final result in results) {
+              final candidate = classify(
+                track: track,
+                result: result,
+                engine: queryName,
+                artistNames: artistNames,
+              );
+              if (candidate.matchKind.acceptable) engineHits.add(candidate);
+            }
+            AppLogger.logEvent(
+              '[video] search "$query" engine=$queryName '
+              'hits=${results.length} kept=${hits.length + engineHits.length} '
+              'ms=${callWatch.elapsedMilliseconds}',
             );
-            if (candidate.matchKind.acceptable) hits.add(candidate);
+          } on TimeoutException {
+            AppLogger.logEvent(
+              '[video] search "$query" engine=$queryName timed out '
+              'ms=${callWatch.elapsedMilliseconds}',
+            );
+          } catch (error, stack) {
+            // provider failures isolated; never poison others
+            AppLogger.reportError(error, stack);
           }
-          AppLogger.logEvent(
-            '[video] search "$query" engine=$queryName '
-            'hits=${results.length} kept=${hits.length} '
-            'ms=${callWatch.elapsedMilliseconds}',
-          );
-        } on TimeoutException {
-          AppLogger.logEvent(
-            '[video] search "$query" engine=$queryName timed out '
-            'ms=${callWatch.elapsedMilliseconds}',
-          );
-        } catch (error, stack) {
-          // provider failures isolated; never poison others
-          AppLogger.reportError(error, stack);
-        }
-        // A solid hit means the extra queries cannot improve it; don't pay
-        // for more network calls.
-        if (_hasStrongMatch(hits)) break search;
-        if (stopwatch.elapsed >= searchBudget) break search;
+        }());
       }
+      await Future.wait(batch);
+      hits.addAll(engineHits);
+      // A solid hit means the extra queries/engines cannot improve it; don't
+      // pay for more network calls.
+      if (_hasStrongMatch(hits)) break search;
     }
 
     // A source audio id is a hint, not authoritative; keep it if not already present.

@@ -465,6 +465,7 @@ String _visualizerStyleLabel(BuildContext context, VisualizerStyle style) {
     VisualizerStyle.capsules => l10n.player_visualizer_style_capsules,
     VisualizerStyle.blocks => l10n.player_visualizer_style_blocks,
     VisualizerStyle.dots => l10n.player_visualizer_style_dots,
+    VisualizerStyle.peakLadder => l10n.player_visualizer_style_peak_ladder,
     VisualizerStyle.ridgelines => l10n.player_visualizer_style_ridgelines,
     VisualizerStyle.glow => l10n.player_visualizer_style_glow,
   };

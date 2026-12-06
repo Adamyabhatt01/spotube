@@ -2919,6 +2919,12 @@ abstract class AppLocalizations {
   /// **'Dots'**
   String get player_visualizer_style_dots;
 
+  /// No description provided for @player_visualizer_style_peak_ladder.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak ladder'**
+  String get player_visualizer_style_peak_ladder;
+
   /// No description provided for @player_visualizer_style_ridgelines.
   ///
   /// In en, this message translates to:

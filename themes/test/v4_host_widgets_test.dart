@@ -483,4 +483,9 @@ const _checkedProps = <String>{
   'coverSize',
   'coverRadius',
   'rowSpacing',
+  'fit',
+  'aspect',
+  'controls',
+  'radius',
+  'eager',
 };

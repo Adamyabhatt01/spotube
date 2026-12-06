@@ -460,6 +460,7 @@
   "player_visualizer_style_capsules": "Capsules",
   "player_visualizer_style_blocks": "Blocks",
   "player_visualizer_style_dots": "Dots",
+  "player_visualizer_style_peak_ladder": "Peak ladder",
   "player_visualizer_style_ridgelines": "Ridgelines",
   "player_visualizer_style_glow": "Glow",
   "player_dock_full_width": "Full width",

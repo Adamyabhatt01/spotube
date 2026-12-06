@@ -1,11 +1,15 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
+import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
 import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/components/titlebar/titlebar.dart';
 import 'package:spotube/modules/stats/summary/summary.dart';
 import 'package:spotube/modules/stats/top/top.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_host.dart';
+import 'package:spotube/pages/stats/wrapped/wrapped_ui.dart';
 import 'package:spotube/provider/history/summary.dart';
+import 'package:spotube/provider/history/wrapped.dart';
+import 'package:spotube/utils/theme_converter.dart';
 import 'package:spotube/provider/history/top.dart';
 import 'package:spotube/provider/history/top/albums.dart';
 import 'package:spotube/provider/history/top/playlists.dart';
@@ -44,6 +48,20 @@ class StatsPage extends HookConsumerWidget {
             .map((entry) => entry.playlist)
             .toList()
         : const [];
+    final wrappedYear = DateTime.now().year;
+    final wrappedSummary = hasContent
+        ? null
+        : ref
+            .watch(
+              wrappedSummaryProvider(
+                WrappedWindow.calendarYear(wrappedYear),
+              ),
+            )
+            .asData
+            ?.value;
+    final wrappedMinutes = wrappedSummary == null
+        ? null
+        : (wrappedSummary.totalListenedMsEstimated / 60000).round();
 
     return PopScope(
       canPop: false,
@@ -81,17 +99,11 @@ class StatsPage extends HookConsumerWidget {
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                    child: PrimaryButton(
-                      onPressed: () =>
+                    child: _WrappedTeaser(
+                      year: wrappedYear,
+                      minutes: wrappedMinutes,
+                      onTap: () =>
                           context.navigateTo(const StatsWrappedRoute()),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.auto_awesome),
-                          Gap(8),
-                          Text('Wrapped'),
-                        ],
-                      ),
                     ),
                   ),
                 ),
@@ -104,6 +116,75 @@ class StatsPage extends HookConsumerWidget {
                 )
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Gradient entry card to the Wrapped recap/story. Colours come from the
+/// same theme-derived chart palette as the Wrapped pages themselves.
+class _WrappedTeaser extends StatelessWidget {
+  final int year;
+  final int? minutes;
+  final VoidCallback onTap;
+
+  const _WrappedTeaser({
+    required this.year,
+    required this.minutes,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = ThemeConverter.chartPalette(
+      primary: scheme.primary,
+      secondary: scheme.secondary,
+      accent: scheme.accent,
+      destructive: scheme.destructive,
+      brightness: scheme.brightness,
+    );
+    final ink = wrappedInkOn(Color.lerp(palette[0], palette[2], 0.5)!);
+
+    return Semantics(
+      label: 'Open your $year Wrapped',
+      button: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [palette[0], palette[2]],
+            ),
+            borderRadius: context.theme.borderRadiusLg,
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 22, color: ink),
+              const Gap(12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Your $year Wrapped')
+                        .large()
+                        .semiBold
+                        .call(color: ink),
+                    Text(
+                      minutes == null
+                          ? 'Replay your year in music'
+                          : '${wrappedCount(minutes!)} minutes listened',
+                    ).xSmall.call(color: ink.withValues(alpha: 0.85)),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, size: 22, color: ink),
+            ],
           ),
         ),
       ),

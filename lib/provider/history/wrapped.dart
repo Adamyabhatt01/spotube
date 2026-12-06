@@ -23,10 +23,6 @@ class WrappedWindow {
     );
   }
 
-  /// The previous calendar year relative to [year].
-  factory WrappedWindow.priorYear(int year) =>
-      WrappedWindow.calendarYear(year - 1);
-
   @override
   bool operator ==(Object other) =>
       other is WrappedWindow &&
@@ -76,6 +72,7 @@ typedef WrappedTopTrack = ({
   String? trackId,
   String? trackName,
   String? artistNames,
+  String? imageUrl,
   int plays,
   int listenedMs,
 });
@@ -90,11 +87,30 @@ typedef WrappedTopArtist = ({
 typedef WrappedTopAlbum = ({
   String? albumId,
   String? albumName,
+  String? imageUrl,
   int plays,
   int listenedMs,
 });
 
 typedef WrappedClockBucket = ({int hour, int plays, int listenedMs});
+
+/// One bookend of the year: the first or last track listen in the window.
+typedef WrappedMoment = ({
+  String? trackName,
+  String? artistNames,
+  String? imageUrl,
+  int atMs,
+});
+
+/// The app session with the most measured listening in the window.
+typedef WrappedLongestSession = ({
+  int listenedMs,
+  int plays,
+  int startedAtMs,
+});
+
+/// One active day in the window, local date.
+typedef WrappedDay = ({String date, int plays, int listenedMs});
 
 const _kindTrack = "kind = 'track'";
 
@@ -150,13 +166,27 @@ final wrappedSummaryProvider =
   final distinctArtists =
       artistRows.isEmpty ? 0 : (artistRows.first.data['n'] as int? ?? 0);
 
-  // active days + longest session approximation
+  // active days + longest session by measured listening
   final dayRows = await db.customSelect(
     'SELECT COUNT(DISTINCT COALESCE(local_date, strftime(\'%Y-%m-%d\', created_at, \'unixepoch\'))) AS days FROM listen_event_table WHERE $_kindTrack AND $w',
     readsFrom: {db.listenEventTable},
   ).get();
   final activeDays =
       dayRows.isEmpty ? 0 : (dayRows.first.data['days'] as int? ?? 0);
+
+  // Longest app session by measured listening time. `session_id` is only
+  // present on rows recorded by the live tracker, so legacy rows never
+  // fabricate a session.
+  final sessionRows = await db.customSelect(
+    'SELECT MAX(session_total) AS longest FROM ('
+    'SELECT SUM(COALESCE(listened_ms, 0)) AS session_total '
+    'FROM listen_event_table WHERE $_kindTrack AND $w AND session_id IS NOT NULL '
+    'GROUP BY session_id)',
+    readsFrom: {db.listenEventTable},
+  ).get();
+  final longestSessionMs = sessionRows.isEmpty
+      ? 0
+      : ((sessionRows.first.data['longest'] as num?) ?? 0).toInt();
 
   int ms(Object? v) => v is num ? v.toInt() : 0;
 
@@ -172,7 +202,7 @@ final wrappedSummaryProvider =
     skippedEarly: ms(r['skipped_early']),
     completed: ms(r['completed']),
     activeDays: activeDays,
-    longestSessionMs: 0, // session aggregation not guaranteed; see note
+    longestSessionMs: longestSessionMs,
     firstListenMs: r['first_listen'] is num
         ? (r['first_listen'] as num).toInt() * 1000
         : null,
@@ -188,7 +218,9 @@ final wrappedTopTracksProvider =
   final db = ref.watch(databaseProvider);
   final w = _windowSql(window);
   final rows = await db.customSelect(
-    'SELECT track_id, track_name, artist_names, COUNT(*) AS plays, COALESCE(SUM(COALESCE(listened_ms, track_duration_ms, 0)), 0) AS listened_ms FROM listen_event_table WHERE $_kindTrack AND $w GROUP BY track_id ORDER BY listened_ms DESC, plays DESC LIMIT 100',
+    'SELECT track_id, track_name, artist_names, '
+    "MAX(json_extract(snapshot_json, '\$.album.images[0].url')) AS image_url, "
+    'COUNT(*) AS plays, COALESCE(SUM(COALESCE(listened_ms, track_duration_ms, 0)), 0) AS listened_ms FROM listen_event_table WHERE $_kindTrack AND $w GROUP BY track_id ORDER BY listened_ms DESC, plays DESC LIMIT 100',
     readsFrom: {db.listenEventTable},
   ).get();
   return rows
@@ -196,6 +228,7 @@ final wrappedTopTracksProvider =
             trackId: r.data['track_id'] as String?,
             trackName: r.data['track_name'] as String?,
             artistNames: r.data['artist_names'] as String?,
+            imageUrl: r.data['image_url'] as String?,
             plays: (r.data['plays'] as num? ?? 0).toInt(),
             listenedMs: (r.data['listened_ms'] as num? ?? 0).toInt(),
           ))
@@ -208,7 +241,9 @@ final wrappedTopArtistsProvider =
   final db = ref.watch(databaseProvider);
   final w = _windowSql(window);
   final rows = await db.customSelect(
-    'SELECT artist_id.value AS artist_id, COUNT(*) AS plays, '
+    'SELECT artist_id.value AS artist_id, '
+            "MAX(json_extract(listen_event_table.artist_names, '\$[' || artist_id.key || ']')) AS artist_name, "
+            'COUNT(*) AS plays, '
             'COALESCE(SUM(COALESCE(listen_event_table.listened_ms, listen_event_table.track_duration_ms, 0)), 0) AS listened_ms '
             'FROM listen_event_table, json_each(listen_event_table.artist_ids) AS artist_id '
             'WHERE ' +
@@ -222,7 +257,7 @@ final wrappedTopArtistsProvider =
   return rows
       .map((r) => (
             artistId: (r.data['artist_id'] as String?) ?? 'unknown',
-            artistName: null,
+            artistName: r.data['artist_name'] as String?,
             plays: (r.data['plays'] as num? ?? 0).toInt(),
             listenedMs: (r.data['listened_ms'] as num? ?? 0).toInt(),
           ))
@@ -235,13 +270,16 @@ final wrappedTopAlbumsProvider =
   final db = ref.watch(databaseProvider);
   final w = _windowSql(window);
   final rows = await db.customSelect(
-    'SELECT album_id, album_name, COUNT(*) AS plays, COALESCE(SUM(COALESCE(listened_ms, track_duration_ms, 0)), 0) AS listened_ms FROM listen_event_table WHERE $_kindTrack AND $w AND album_id IS NOT NULL GROUP BY album_id ORDER BY listened_ms DESC, plays DESC LIMIT 100',
+    'SELECT album_id, album_name, '
+    "MAX(json_extract(snapshot_json, '\$.album.images[0].url')) AS image_url, "
+    'COUNT(*) AS plays, COALESCE(SUM(COALESCE(listened_ms, track_duration_ms, 0)), 0) AS listened_ms FROM listen_event_table WHERE $_kindTrack AND $w AND album_id IS NOT NULL GROUP BY album_id ORDER BY listened_ms DESC, plays DESC LIMIT 100',
     readsFrom: {db.listenEventTable},
   ).get();
   return rows
       .map((r) => (
             albumId: r.data['album_id'] as String?,
             albumName: r.data['album_name'] as String?,
+            imageUrl: r.data['image_url'] as String?,
             plays: (r.data['plays'] as num? ?? 0).toInt(),
             listenedMs: (r.data['listened_ms'] as num? ?? 0).toInt(),
           ))
@@ -292,6 +330,102 @@ final wrappedBestMonthProvider = FutureProvider.family<
       .toList();
 });
 
+/// First and last track listen in the window, with the stored snapshot art.
+final wrappedFirstLastProvider = FutureProvider.family<
+    ({WrappedMoment? first, WrappedMoment? last}), WrappedWindow>(
+  (ref, window) async {
+    final db = ref.watch(databaseProvider);
+    final w = _windowSql(window);
+    final base = 'SELECT track_name, artist_names, '
+        "json_extract(snapshot_json, '\$.album.images[0].url') AS image_url, "
+        'created_at FROM listen_event_table WHERE $_kindTrack AND $w';
+    final firstRows = await db.customSelect(
+      '$base ORDER BY created_at ASC LIMIT 1',
+      readsFrom: {db.listenEventTable},
+    ).get();
+    final lastRows = await db.customSelect(
+      '$base ORDER BY created_at DESC LIMIT 1',
+      readsFrom: {db.listenEventTable},
+    ).get();
+
+    WrappedMoment? moment(List<dynamic> rows) {
+      if (rows.isEmpty) return null;
+      final r = rows.first.data as Map<String, dynamic>;
+      return (
+        trackName: r['track_name'] as String?,
+        artistNames: r['artist_names'] as String?,
+        imageUrl: r['image_url'] as String?,
+        atMs: ((r['created_at'] as num?) ?? 0).toInt() * 1000,
+      );
+    }
+
+    return (first: moment(firstRows), last: moment(lastRows));
+  },
+);
+
+/// The app session with the most measured listening in the window.
+final wrappedLongestSessionProvider =
+    FutureProvider.family<WrappedLongestSession?, WrappedWindow>(
+  (ref, window) async {
+    final db = ref.watch(databaseProvider);
+    final w = _windowSql(window);
+    final rows = await db.customSelect(
+      'SELECT session_id, SUM(COALESCE(listened_ms, 0)) AS listened_ms, '
+      'COUNT(*) AS plays, MIN(created_at) AS started_at '
+      'FROM listen_event_table WHERE $_kindTrack AND $w AND session_id IS NOT NULL '
+      'GROUP BY session_id ORDER BY listened_ms DESC, plays DESC LIMIT 1',
+      readsFrom: {db.listenEventTable},
+    ).get();
+    if (rows.isEmpty) return null;
+    final r = rows.first.data;
+    final listenedMs = ((r['listened_ms'] as num?) ?? 0).toInt();
+    if (listenedMs <= 0) return null;
+    return (
+      listenedMs: listenedMs,
+      plays: ((r['plays'] as num?) ?? 0).toInt(),
+      startedAtMs: ((r['started_at'] as num?) ?? 0).toInt() * 1000,
+    );
+  },
+);
+
+/// Active days in the window (local date), for a streak.
+final wrappedListeningDaysProvider =
+    FutureProvider.family<List<WrappedDay>, WrappedWindow>(
+  (ref, window) async {
+    final db = ref.watch(databaseProvider);
+    final w = _windowSql(window);
+    final rows = await db.customSelect(
+      'SELECT COALESCE(local_date, strftime(\'%Y-%m-%d\', created_at, \'unixepoch\')) AS day, '
+      'COUNT(*) AS plays, '
+      'COALESCE(SUM(COALESCE(listened_ms, track_duration_ms, 0)), 0) AS listened_ms '
+      'FROM listen_event_table WHERE $_kindTrack AND $w '
+      'GROUP BY day ORDER BY day',
+      readsFrom: {db.listenEventTable},
+    ).get();
+    return rows
+        .map((r) => (
+              date: (r.data['day'] as String?) ?? '',
+              plays: (r.data['plays'] as num? ?? 0).toInt(),
+              listenedMs: (r.data['listened_ms'] as num? ?? 0).toInt(),
+            ))
+        .toList();
+  },
+);
+
+/// Earliest year with any recorded listen (local time), for nav floors.
+final wrappedEarliestYearProvider = FutureProvider<int?>((ref) async {
+  final db = ref.watch(databaseProvider);
+  final rows = await db.customSelect(
+    'SELECT MIN(created_at) AS first FROM listen_event_table',
+    readsFrom: {db.listenEventTable},
+  ).get();
+  final first = rows.isEmpty ? null : rows.first.data['first'];
+  if (first is! num) return null;
+  return DateTime.fromMillisecondsSinceEpoch(first.toInt() * 1000)
+      .toLocal()
+      .year;
+});
+
 // ------------------------------------------------------------------ radio
 class RadioWrappedSummary {
   final int stationPlays;
@@ -317,7 +451,7 @@ final radioWrappedSummaryProvider =
   final db = ref.watch(databaseProvider);
   final w = _windowSql(window);
   final rows = await db.customSelect(
-    "SELECT COUNT(*) AS plays, COUNT(DISTINCT track_id) AS stations, "
+    "SELECT COUNT(*) AS plays, COUNT(DISTINCT COALESCE(track_id, 'unknown')) AS stations, "
     "COALESCE(SUM(COALESCE(listened_ms, 0)), 0) AS listened_ms, "
     "COUNT(DISTINCT COALESCE(local_date, strftime('%Y-%m-%d', created_at, 'unixepoch'))) AS days, "
     "MIN(created_at) AS first_listen, MAX(created_at) AS last_listen "
@@ -353,17 +487,19 @@ final radioWrappedTopStationsProvider = FutureProvider.family<
   final db = ref.watch(databaseProvider);
   final w = _windowSql(window);
   final rows = await db.customSelect(
-    "SELECT track_id, track_name, track_provider, COUNT(*) AS plays, "
-    "COALESCE(SUM(COALESCE(listened_ms, 0)), 0) AS listened_ms "
-    "FROM listen_event_table WHERE kind = 'radio' AND $w AND track_id IS NOT NULL "
-    "GROUP BY track_id ORDER BY plays DESC, listened_ms DESC LIMIT 100",
+    "SELECT COALESCE(track_id, 'unknown') AS station_key, "
+    "MAX(track_name) AS name, MAX(track_provider) AS provider, "
+    "COUNT(*) AS plays, COALESCE(SUM(COALESCE(listened_ms, 0)), 0) AS listened_ms "
+    "FROM listen_event_table WHERE kind = 'radio' AND $w "
+    "GROUP BY COALESCE(track_id, 'unknown') "
+    "ORDER BY plays DESC, listened_ms DESC LIMIT 100",
     readsFrom: {db.listenEventTable},
   ).get();
   return rows
       .map((r) => (
-            stationKey: (r.data['track_id'] as String?) ?? '',
-            name: r.data['track_name'] as String?,
-            provider: r.data['track_provider'] as String?,
+            stationKey: (r.data['station_key'] as String?) ?? 'unknown',
+            name: r.data['name'] as String?,
+            provider: r.data['provider'] as String?,
             plays: (r.data['plays'] as num? ?? 0).toInt(),
             listenedMs: (r.data['listened_ms'] as num? ?? 0).toInt(),
           ))

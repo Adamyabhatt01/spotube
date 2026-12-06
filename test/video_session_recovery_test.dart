@@ -10,6 +10,7 @@
 // These tests assert the session always reaches a terminal state.
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -188,6 +189,10 @@ class _VideoTransport implements VideoTransport {
   Stream<double> get volumeStream => const Stream<double>.empty();
   @override
   Stream<String> get errorStream => const Stream<String>.empty();
+  @override
+  Stream<int?> get videoHeightStream => const Stream<int?>.empty();
+  @override
+  Future<Uint8List?> screenshot() async => null;
 }
 
 class _Engine implements YouTubeEngine {
@@ -229,6 +234,21 @@ class _BundleResolver extends PlaybackBundleResolver {
     if (perVideoId) return _bundleFor(videoId);
     return bundle;
   }
+
+  @override
+  Future<PlaybackBundle> resolveFirstUsable({
+    required String videoId,
+    required YouTubeEngine primary,
+    List<YouTubeEngine>? chain,
+    bool sameSource = false,
+    Duration hedgeDelay = const Duration(milliseconds: 250),
+  }) =>
+      resolve(
+        videoId: videoId,
+        primary: primary,
+        chain: chain,
+        sameSource: sameSource,
+      );
 }
 
 class _SourceResolver extends VideoSourceResolver {

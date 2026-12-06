@@ -1490,6 +1490,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get player_visualizer_style_dots => 'Dots';
 
   @override
+  String get player_visualizer_style_peak_ladder => 'Peak ladder';
+
+  @override
   String get player_visualizer_style_ridgelines => 'Ridgelines';
 
   @override
