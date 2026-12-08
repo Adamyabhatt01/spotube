@@ -24,6 +24,7 @@ import 'package:spotube/extensions/context.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_visualizer/audio_spectrum_provider.dart';
 import 'package:spotube/services/audio_visualizer/visualizer_brightness.dart';
+import 'package:spotube/services/audio_visualizer/visualizer_fade.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/utils/theme_converter.dart';
@@ -193,7 +194,8 @@ class BottomPlayer extends HookConsumerWidget {
                     // `routeKeyForTrack` is `track-<id>`.
                     Tooltip(
                       tooltip:
-                          const TooltipContainer(child: Text('See video')).call,
+                          TooltipContainer(child: Text(context.l10n.watch_video))
+                              .call,
                       child: IconButton(
                         variance: ButtonVariance.ghost,
                         icon: const Icon(SpotubeIcons.play),
@@ -305,6 +307,9 @@ class BottomBarVisualizer extends ConsumerWidget {
   /// Contrast guard for the bar spectrum: strongest at the bottom, gently
   /// faded under the track details / controls. Paint-only (`dstIn`); no
   /// hit-testing effect. Not applied to the Equalizer preview.
+  ///
+  /// This is the default (`1.0`) gradient; [barSpectrumFadeFor] builds the
+  /// user-adjusted one.
   static const LinearGradient barSpectrumFade = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -315,6 +320,27 @@ class BottomBarVisualizer extends ConsumerWidget {
     ],
     stops: [0.0, 0.45, 1.0],
   );
+
+  /// The spectrum mask for a user fade value (`0..1` in 0.1 steps).
+  ///
+  /// `null`/malformed resolves to [barSpectrumFade]; `0` is a uniform mask
+  /// (no black gradient, like the Equalizer preview); `1` is exactly
+  /// [barSpectrumFade]. Only the mask alphas change — under `dstIn` the
+  /// black itself is irrelevant.
+  static LinearGradient barSpectrumFadeFor(double? fade) {
+    final alphas = scaledVisualizerFadeAlphas(resolveVisualizerFade(fade));
+    if (alphas[0] == 0x33 && alphas[1] == 0x8C && alphas[2] == 0xFF) {
+      return barSpectrumFade;
+    }
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        for (final alpha in alphas) Color.fromARGB(alpha, 0, 0, 0),
+      ],
+      stops: const [0.0, 0.45, 1.0],
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -344,6 +370,11 @@ class BottomBarVisualizer extends ConsumerWidget {
       userOverride: userBrightness,
       themeOpacity: viz.opacity,
     );
+    // User fade strength for the black mask below; null keeps the default
+    // gradient. Bottom-bar only — the Equalizer preview stays unmasked.
+    final userFade = ref.watch(
+      userPreferencesProvider.select((s) => s.playerVisualizerFade),
+    );
     return IgnorePointer(
       child: ClipRect(
         child: Opacity(
@@ -353,7 +384,7 @@ class BottomBarVisualizer extends ConsumerWidget {
           child: RepaintBoundary(
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
-              shaderCallback: barSpectrumFade.createShader,
+              shaderCallback: barSpectrumFadeFor(userFade).createShader,
               child: AudioVisualizer(
                 bands: spectrum.bands,
                 color: accent,

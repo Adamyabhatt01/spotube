@@ -124,11 +124,19 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
   }
 
   Widget _expanded(
+    BuildContext context,
     Map<String, dynamic> props,
     List<Map<String, dynamic>> children, {
     Widget Function(Widget child)? wrapChild,
   }) {
-    final flex = _int(props['flex'], fallback: 1, min: 1, max: 12);
+    // A breakpoint map lets one document give the same flex a different share
+    // per window tier (a search pill that dominates a narrow row but stays
+    // reference-sized on a wide one).
+    final flex = _resolveByBreakpoint(
+      props['flex'],
+      MediaQuery.sizeOf(context).width,
+      fallback: 1,
+    );
     final content = _columnOfWithoutContext(children);
     return Expanded(
       flex: flex,
@@ -281,14 +289,20 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
     return false;
   }
 
-  /// Resolve the `columns` prop to a 1..12 count for [width].
+  /// Resolve a breakpoint-aware integer (a count, a flex) for [width].
   ///
   /// A bare int (or num) is clamped straight through. A map selects the value
   /// for the active breakpoint tier — `compact` (with `xs`/`sm` aliases),
   /// `medium` (`md`) or `expanded` (`lg`/`xl`/`2xl`) — falling back to any
   /// numeric value in the map, then [fallback]. Anything else yields [fallback].
-  int _resolveColumns(Object? raw, double width, {int fallback = 1}) {
-    if (raw is num && raw.isFinite) return raw.toInt().clamp(1, 12);
+  int _resolveByBreakpoint(
+    Object? raw,
+    double width, {
+    required int fallback,
+    int min = 1,
+    int max = 12,
+  }) {
+    if (raw is num && raw.isFinite) return raw.toInt().clamp(min, max);
     if (raw is Map) {
       final tier = themeBreakpointForWidth(width);
       final candidates = <String>[];
@@ -302,14 +316,22 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
       }
       for (final key in candidates) {
         final value = raw[key];
-        if (value is num && value.isFinite) return value.toInt().clamp(1, 12);
+        if (value is num && value.isFinite) {
+          return value.toInt().clamp(min, max);
+        }
       }
       for (final value in raw.values) {
-        if (value is num && value.isFinite) return value.toInt().clamp(1, 12);
+        if (value is num && value.isFinite) {
+          return value.toInt().clamp(min, max);
+        }
       }
     }
     return fallback;
   }
+
+  /// Resolve the `columns` prop to a 1..12 count for [width].
+  int _resolveColumns(Object? raw, double width, {int fallback = 1}) =>
+      _resolveByBreakpoint(raw, width, fallback: fallback);
 
   /// A fixed column count whose cells keep their intrinsic height.
   ///
@@ -441,12 +463,17 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
   }
 
   Widget _spacer(
+    BuildContext context,
     Map<String, dynamic> props, {
     Widget Function(Widget child)? wrapChild,
   }) {
     const content = SizedBox.shrink();
     return Expanded(
-      flex: _int(props['flex'], fallback: 1, min: 1, max: 12),
+      flex: _resolveByBreakpoint(
+        props['flex'],
+        MediaQuery.sizeOf(context).width,
+        fallback: 1,
+      ),
       child: wrapChild == null ? content : wrapChild(content),
     );
   }

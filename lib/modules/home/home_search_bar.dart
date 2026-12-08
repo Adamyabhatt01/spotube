@@ -451,13 +451,29 @@ class HomeSearchBar extends HookConsumerWidget {
                 }
                 final hasFieldChrome = fieldResolution?.hasTemplate ?? false;
 
+                // A narrow field keeps its text readable by giving up its
+                // decoration, never its font size: the leading icon, the side
+                // paddings and the trailing slot could eat more than half of a
+                // squeezed field (the home top bar at half a screen), clipping
+                // the placeholder mid-word. A theme-owned chrome keeps its
+                // template intact.
+                final narrowField = !hasFieldChrome && width < 220;
+                final tinyField = !hasFieldChrome && width < 120;
+                // A field with room to spare reads better centred (the home
+                // top bar at half a window and wider); a squeezed one keeps
+                // the text at the start so it is not clipped on both sides at
+                // once. Same threshold as the leading icon.
+                final centerFieldText = !hasFieldChrome && width >= 220;
+
                 Widget field = TextField(
                   controller: controller,
                   focusNode: focusNode,
                   padding: compact
-                      ? EdgeInsets.symmetric(horizontal: 14 * scale)
+                      ? EdgeInsets.symmetric(
+                          horizontal: (narrowField ? 2 : 14) * scale,
+                        )
                       : EdgeInsets.symmetric(
-                          horizontal: 16 * scale,
+                          horizontal: (narrowField ? 10 : 16) * scale,
                           vertical: 12 * scale,
                         ),
                   borderRadius: compact || hasFieldChrome
@@ -473,30 +489,34 @@ class HomeSearchBar extends HookConsumerWidget {
                         )
                       : null,
                   features: [
-                    InputFeature.leading(
-                      Icon(
-                        SpotubeIcons.search,
-                        size: compact ? 18 : null,
-                        color: compact
-                            ? context.theme.colorScheme.mutedForeground
-                            : null,
-                      ),
-                    ),
-                    InputFeature.trailing(
-                      AnimatedCrossFade(
-                        duration: const Duration(milliseconds: 300),
-                        crossFadeState: controller.text.isNotEmpty
-                            ? CrossFadeState.showFirst
-                            : CrossFadeState.showSecond,
-                        firstChild: IconButton.ghost(
-                          size: ButtonSize.small,
-                          icon: const Icon(SpotubeIcons.close),
-                          onPressed: onCleared,
+                    if (!narrowField)
+                      InputFeature.leading(
+                        Icon(
+                          SpotubeIcons.search,
+                          size: compact ? 18 : null,
+                          color: compact
+                              ? context.theme.colorScheme.mutedForeground
+                              : null,
                         ),
-                        secondChild: const SizedBox.square(dimension: 28),
                       ),
-                    )
+                    if (!tinyField)
+                      InputFeature.trailing(
+                        AnimatedCrossFade(
+                          duration: const Duration(milliseconds: 300),
+                          crossFadeState: controller.text.isNotEmpty
+                              ? CrossFadeState.showFirst
+                              : CrossFadeState.showSecond,
+                          firstChild: IconButton.ghost(
+                            size: ButtonSize.small,
+                            icon: const Icon(SpotubeIcons.close),
+                            onPressed: onCleared,
+                          ),
+                          secondChild: const SizedBox.square(dimension: 28),
+                        ),
+                      ),
                   ],
+                  textAlign:
+                      centerFieldText ? TextAlign.center : TextAlign.start,
                   textInputAction: TextInputAction.search,
                   placeholder: Text(placeholder ?? context.l10n.search),
                   onSubmitted: onSubmitted,
@@ -561,13 +581,18 @@ class HomeSearchBar extends HookConsumerWidget {
               horizontal: horizontalGutter,
               vertical: isNarrow ? 8 : 12,
             ),
-            // Align, not just ConstrainedBox: Expanded hands down a tight
+            // Align, not just a ConstrainedBox: Expanded hands down a tight
             // width and only loosening it lets the field stop at panelWidth.
             child: Align(
               alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: panelWidth),
-                child: buildField(panelWidth),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // The field and its dropdown share one width: the cap, or
+                  // whatever the row actually has left when the window is
+                  // narrower than the cap
+                  final width = min(panelWidth, constraints.maxWidth);
+                  return SizedBox(width: width, child: buildField(width));
+                },
               ),
             ),
           ),

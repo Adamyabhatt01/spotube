@@ -8638,6 +8638,11 @@ mixin _$ThemePlayerLayout {
   bool get showLyrics => throw _privateConstructorUsedError;
   bool get showProgress => throw _privateConstructorUsedError;
   bool get showVideo => throw _privateConstructorUsedError;
+
+  /// Ceiling for the picture height a surface may pick, in px. Null = no
+  /// cap. The user's own quality preference still applies underneath
+  /// (`min` of both), so a theme can only lower quality, never raise it.
+  int? get videoMaxHeight => throw _privateConstructorUsedError;
   ThemePlayerVisualizer get visualizer => throw _privateConstructorUsedError;
 
   /// Serializes this ThemePlayerLayout to a JSON map.
@@ -8664,6 +8669,7 @@ abstract class $ThemePlayerLayoutCopyWith<$Res> {
       bool showLyrics,
       bool showProgress,
       bool showVideo,
+      int? videoMaxHeight,
       ThemePlayerVisualizer visualizer});
 
   $ThemePlayerVisualizerCopyWith<$Res> get visualizer;
@@ -8691,6 +8697,7 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
     Object? showLyrics = null,
     Object? showProgress = null,
     Object? showVideo = null,
+    Object? videoMaxHeight = freezed,
     Object? visualizer = null,
   }) {
     return _then(_value.copyWith(
@@ -8722,6 +8729,10 @@ class _$ThemePlayerLayoutCopyWithImpl<$Res, $Val extends ThemePlayerLayout>
           ? _value.showVideo
           : showVideo // ignore: cast_nullable_to_non_nullable
               as bool,
+      videoMaxHeight: freezed == videoMaxHeight
+          ? _value.videoMaxHeight
+          : videoMaxHeight // ignore: cast_nullable_to_non_nullable
+              as int?,
       visualizer: null == visualizer
           ? _value.visualizer
           : visualizer // ignore: cast_nullable_to_non_nullable
@@ -8756,6 +8767,7 @@ abstract class _$$ThemePlayerLayoutImplCopyWith<$Res>
       bool showLyrics,
       bool showProgress,
       bool showVideo,
+      int? videoMaxHeight,
       ThemePlayerVisualizer visualizer});
 
   @override
@@ -8782,6 +8794,7 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
     Object? showLyrics = null,
     Object? showProgress = null,
     Object? showVideo = null,
+    Object? videoMaxHeight = freezed,
     Object? visualizer = null,
   }) {
     return _then(_$ThemePlayerLayoutImpl(
@@ -8813,6 +8826,10 @@ class __$$ThemePlayerLayoutImplCopyWithImpl<$Res>
           ? _value.showVideo
           : showVideo // ignore: cast_nullable_to_non_nullable
               as bool,
+      videoMaxHeight: freezed == videoMaxHeight
+          ? _value.videoMaxHeight
+          : videoMaxHeight // ignore: cast_nullable_to_non_nullable
+              as int?,
       visualizer: null == visualizer
           ? _value.visualizer
           : visualizer // ignore: cast_nullable_to_non_nullable
@@ -8833,6 +8850,7 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
       this.showLyrics = true,
       this.showProgress = true,
       this.showVideo = true,
+      this.videoMaxHeight,
       this.visualizer = const ThemePlayerVisualizer()});
 
   factory _$ThemePlayerLayoutImpl.fromJson(Map<String, dynamic> json) =>
@@ -8859,13 +8877,19 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
   @override
   @JsonKey()
   final bool showVideo;
+
+  /// Ceiling for the picture height a surface may pick, in px. Null = no
+  /// cap. The user's own quality preference still applies underneath
+  /// (`min` of both), so a theme can only lower quality, never raise it.
+  @override
+  final int? videoMaxHeight;
   @override
   @JsonKey()
   final ThemePlayerVisualizer visualizer;
 
   @override
   String toString() {
-    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress, showVideo: $showVideo, visualizer: $visualizer)';
+    return 'ThemePlayerLayout(dock: $dock, showTrackDetails: $showTrackDetails, showActions: $showActions, showVolume: $showVolume, showLyrics: $showLyrics, showProgress: $showProgress, showVideo: $showVideo, videoMaxHeight: $videoMaxHeight, visualizer: $visualizer)';
   }
 
   @override
@@ -8886,14 +8910,25 @@ class _$ThemePlayerLayoutImpl implements _ThemePlayerLayout {
                 other.showProgress == showProgress) &&
             (identical(other.showVideo, showVideo) ||
                 other.showVideo == showVideo) &&
+            (identical(other.videoMaxHeight, videoMaxHeight) ||
+                other.videoMaxHeight == videoMaxHeight) &&
             (identical(other.visualizer, visualizer) ||
                 other.visualizer == visualizer));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode => Object.hash(runtimeType, dock, showTrackDetails,
-      showActions, showVolume, showLyrics, showProgress, showVideo, visualizer);
+  int get hashCode => Object.hash(
+      runtimeType,
+      dock,
+      showTrackDetails,
+      showActions,
+      showVolume,
+      showLyrics,
+      showProgress,
+      showVideo,
+      videoMaxHeight,
+      visualizer);
 
   /// Create a copy of ThemePlayerLayout
   /// with the given fields replaced by the non-null parameter values.
@@ -8922,6 +8957,7 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
       final bool showLyrics,
       final bool showProgress,
       final bool showVideo,
+      final int? videoMaxHeight,
       final ThemePlayerVisualizer visualizer}) = _$ThemePlayerLayoutImpl;
 
   factory _ThemePlayerLayout.fromJson(Map<String, dynamic> json) =
@@ -8942,6 +8978,12 @@ abstract class _ThemePlayerLayout implements ThemePlayerLayout {
   bool get showProgress;
   @override
   bool get showVideo;
+
+  /// Ceiling for the picture height a surface may pick, in px. Null = no
+  /// cap. The user's own quality preference still applies underneath
+  /// (`min` of both), so a theme can only lower quality, never raise it.
+  @override
+  int? get videoMaxHeight;
   @override
   ThemePlayerVisualizer get visualizer;
 

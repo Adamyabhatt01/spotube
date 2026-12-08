@@ -31,6 +31,10 @@ class VideoSurface extends ConsumerStatefulWidget {
   /// Corner radius of the picture, in logical px.
   final double radius;
 
+  /// Picture-height ceiling for this surface (a theme's
+  /// `layout.player.videoMaxHeight`); null leaves the user's preference.
+  final int? maxHeight;
+
   const VideoSurface({
     super.key,
     required this.videoId,
@@ -39,6 +43,7 @@ class VideoSurface extends ConsumerStatefulWidget {
     this.controls = false,
     this.aspectRatio = 16 / 9,
     this.radius = 0,
+    this.maxHeight,
   });
 
   @override
@@ -74,9 +79,11 @@ class _VideoSurfaceState extends ConsumerState<VideoSurface> {
       // The session owns terminal states and its own resolve deadline; no
       // local timeout here, or a slow-but-successful lookup would flash an
       // error that never clears.
-      await ref
-          .read(videoPlaybackProvider.notifier)
-          .ensureVideo(widget.videoId, force: widget.explicit);
+      await ref.read(videoPlaybackProvider.notifier).ensureVideo(
+            widget.videoId,
+            force: widget.explicit,
+            maxHeight: widget.maxHeight,
+          );
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[video] surface open failed: $error\n$stackTrace');

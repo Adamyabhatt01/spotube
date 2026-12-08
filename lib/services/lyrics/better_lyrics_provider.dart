@@ -71,6 +71,9 @@ List<LyricSlice> parseBetterLyricsTtml(String ttml) {
     slices.add(LyricSlice(time: time, text: text));
   }
 
+  // The highlight binary-searches the timeline, so document order is not
+  // trusted to be chronological.
+  slices.sort((a, b) => a.time.compareTo(b.time));
   return slices;
 }
 

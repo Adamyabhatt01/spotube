@@ -21,21 +21,25 @@ List<double> get _openDrag => [
       for (var i = 0; i <= 30; i++) 50 * (1 - i / 30),
     ];
 
-Future<({int raw, int covers})> _driveDrag(
+Future<({int raw, int covers, int collapsed})> _driveDrag(
   ProviderContainer container,
   List<double> heights,
 ) async {
   var raw = 0;
   var covers = 0;
+  var collapsed = 0;
 
-  // Priming both reads before listening is what makes the counts "notifications
+  // Priming all reads before listening is what makes the counts "notifications
   // delivered during the drag" rather than "the first value each saw".
   container.read(navigationPanelHeight);
   container.read(navigationPanelCoversBar);
+  container.read(playerPanelCollapsed);
 
   final rawSub = container.listen(navigationPanelHeight, (_, __) => raw++);
   final coversSub =
       container.listen(navigationPanelCoversBar, (_, __) => covers++);
+  final collapsedSub =
+      container.listen(playerPanelCollapsed, (_, __) => collapsed++);
 
   for (final height in heights) {
     container.read(navigationPanelHeight.notifier).state = height;
@@ -44,7 +48,8 @@ Future<({int raw, int covers})> _driveDrag(
 
   rawSub.close();
   coversSub.close();
-  return (raw: raw, covers: covers);
+  collapsedSub.close();
+  return (raw: raw, covers: covers, collapsed: collapsed);
 }
 
 void main() {
@@ -53,13 +58,16 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final (:raw, :covers) = await _driveDrag(container, _openDrag);
+      final (:raw, :covers, :collapsed) =
+          await _driveDrag(container, _openDrag);
 
       // Negative control: the value the old watch used really did change on
       // nearly every frame, so `covers` being small is the fix and not a
       // consequence of the drag being too short to see.
       expect(raw, 30);
       expect(covers, 1);
+      // The two player halves share this threshold; they cross it once too.
+      expect(collapsed, 1);
     });
 
     test('closing the sheet brings the bar back exactly once', () async {
@@ -71,6 +79,8 @@ void main() {
 
       expect(opening.covers, 1);
       expect(closing.covers, 1);
+      expect(opening.collapsed, 1);
+      expect(closing.collapsed, 1);
     });
 
     test('the bar covers exactly where the old inline check did', () {
@@ -87,6 +97,28 @@ void main() {
         container.read(navigationPanelHeight.notifier).state = height;
         expect(
           container.read(navigationPanelCoversBar),
+          expected,
+          reason: 'panelHeight $height',
+        );
+      }
+    });
+  });
+
+  group('playerPanelCollapsed', () {
+    test('the player switches exactly where the old inline check did', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      // The sheet used to run `height.ceil() == 50` on every notification.
+      for (final (height, expected) in [
+        (50.0, true),
+        (49.99, true),
+        (49.0, false),
+        (0.0, false),
+      ]) {
+        container.read(navigationPanelHeight.notifier).state = height;
+        expect(
+          container.read(playerPanelCollapsed),
           expected,
           reason: 'panelHeight $height',
         );

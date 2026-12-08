@@ -765,6 +765,12 @@ abstract class AppLocalizations {
   /// **'Queue'**
   String get queue;
 
+  /// No description provided for @watch_video.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch video'**
+  String get watch_video;
+
   /// No description provided for @alternative_track_sources.
   ///
   /// In en, this message translates to:
@@ -2871,6 +2877,36 @@ abstract class AppLocalizations {
   /// **'Use theme default'**
   String get player_visualizer_brightness_reset;
 
+  /// No description provided for @player_visualizer_fade.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom fade'**
+  String get player_visualizer_fade;
+
+  /// No description provided for @player_visualizer_fade_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Black gradient over the spectrum in the bottom bar. Type a value from 0 to 1 in 0.1 steps and press Enter: 0 removes the gradient, 1 is the full default.'**
+  String get player_visualizer_fade_description;
+
+  /// No description provided for @player_visualizer_fade_reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use default fade'**
+  String get player_visualizer_fade_reset;
+
+  /// No description provided for @player_visualizer_fade_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 0 to 1.'**
+  String get player_visualizer_fade_invalid;
+
+  /// No description provided for @player_visualizer_fade_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'0.0 – 1.0'**
+  String get player_visualizer_fade_hint;
+
   /// No description provided for @player_visualizer_style_bars.
   ///
   /// In en, this message translates to:
@@ -2894,12 +2930,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Area'**
   String get player_visualizer_style_area;
-
-  /// No description provided for @player_visualizer_style_line.
-  ///
-  /// In en, this message translates to:
-  /// **'Line'**
-  String get player_visualizer_style_line;
 
   /// No description provided for @player_visualizer_style_capsules.
   ///
@@ -2936,6 +2966,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Glow'**
   String get player_visualizer_style_glow;
+
+  /// No description provided for @player_visualizer_style_ribbon.
+  ///
+  /// In en, this message translates to:
+  /// **'Ribbon'**
+  String get player_visualizer_style_ribbon;
+
+  /// No description provided for @player_visualizer_style_skyline.
+  ///
+  /// In en, this message translates to:
+  /// **'Skyline'**
+  String get player_visualizer_style_skyline;
+
+  /// No description provided for @player_visualizer_style_strings.
+  ///
+  /// In en, this message translates to:
+  /// **'Strings'**
+  String get player_visualizer_style_strings;
+
+  /// No description provided for @player_visualizer_style_aurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get player_visualizer_style_aurora;
+
+  /// No description provided for @player_visualizer_style_spectrogram.
+  ///
+  /// In en, this message translates to:
+  /// **'Spectrogram'**
+  String get player_visualizer_style_spectrogram;
+
+  /// No description provided for @player_visualizer_style_meters.
+  ///
+  /// In en, this message translates to:
+  /// **'Meters'**
+  String get player_visualizer_style_meters;
+
+  /// No description provided for @player_visualizer_style_diamonds.
+  ///
+  /// In en, this message translates to:
+  /// **'Diamonds'**
+  String get player_visualizer_style_diamonds;
 
   /// No description provided for @player_dock_full_width.
   ///

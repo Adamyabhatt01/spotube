@@ -5,6 +5,7 @@ extension _ThemeUiContentNodes on ThemeUiNodeView {
 
   Widget _text(BuildContext context, Map<String, dynamic> props) {
     final bind = props['bind'];
+    if (bind is String) runtime.bindings.debugReportUnknown(bind);
     final value = bind is String
         ? runtime.bindings.display(bind)
         : (props['text'] is String ? props['text'] as String : '');
@@ -136,8 +137,11 @@ extension _ThemeUiContentNodes on ThemeUiNodeView {
     }
     // Page and item scopes add bindings the vocabulary cannot enumerate
     // ahead of time (`collection.artwork`, `item.artwork`, ...).
-    if (raw.contains('.') && runtime.bindings.raw(raw) != null) {
-      return runtime.bindings.display(raw);
+    if (raw.contains('.')) {
+      runtime.bindings.debugReportUnknown(raw);
+      if (runtime.bindings.raw(raw) != null) {
+        return runtime.bindings.display(raw);
+      }
     }
     return raw;
   }
@@ -155,6 +159,22 @@ extension _ThemeUiContentNodes on ThemeUiNodeView {
         width: width,
         height: height,
       );
+    }
+    // Local artwork: `file://` URIs and absolute filesystem paths (a local
+    // track's cover, a downloaded image). Missing files render nothing
+    // rather than a broken image.
+    try {
+      final path = source.startsWith('file://')
+          ? Uri.parse(source).toFilePath()
+          : source.startsWith('/')
+              ? source
+              : null;
+      if (path != null) {
+        final file = File(path);
+        if (file.existsSync()) return FileImage(file);
+      }
+    } catch (_) {
+      // Malformed URI or unreadable path.
     }
     return null;
   }
@@ -221,7 +241,6 @@ extension _ThemeUiContentNodes on ThemeUiNodeView {
     );
     final isLiked = runtime.bindings.isTruthy('player.liked') ||
         runtime.bindings.isTruthy('item.liked');
-    final likedIcon = iconName == 'liked' || (iconName == 'like' && isLiked);
     if (iconName == 'like' && hasLikeAction && isLiked) {
       iconName = 'liked';
     }
@@ -235,144 +254,164 @@ extension _ThemeUiContentNodes on ThemeUiNodeView {
       nodeKit: node['kit'],
       variant: variant,
     );
-    if (kit == ThemeUiKit.material) {
-      return _materialButton(
-        context,
-        label: label,
-        iconName: iconName,
-        actions: actions,
-        disabled: disabled,
-        size: size,
-        variant: variant,
-      );
-    }
-    if (kit == ThemeUiKit.cupertino) {
-      return _cupertinoButton(
-        context,
-        label: label,
-        iconName: iconName,
-        actions: actions,
-        disabled: disabled,
-        size: size,
-        variant: variant,
-      );
-    }
 
-    final style = _buttonStyle(context, props['variant'], nodeKit: node['kit']);
-    final foreground = _color(
-      context,
-      style['foreground'] ?? '@primaryForeground',
-      fallback: Theme.of(context).colorScheme.primaryForeground,
-    );
-    final background = _color(
-      context,
-      style['background'] ?? '@primary',
-      fallback: Theme.of(context).colorScheme.primary,
-    );
-    final border = _color(
-      context,
-      style['borderColor'] ?? background,
-      fallback: background,
-    );
-    final radius = _px(
-      context,
-      style['radius'],
-      fallback: 0,
-    ).clamp(0.0, 999.0).toDouble();
-    final borderWidth = _px(context, style['borderWidth'], fallback: 0)
-        .clamp(0.0, 8.0)
-        .toDouble();
-    final padding = _px(context, style['padding'], fallback: 10) * size;
-    final gap = _px(context, style['gap'], fallback: 8) * size;
-    final fontFamily = _family(style['fontFamily']) ??
-        _family(runtime.theme.typography['family']);
-
-    final explicitColor = props['color'] is String
-        ? _color(context, props['color'], fallback: foreground)
+    // Alternate glyph while the pointer is over the button. A rail whose
+    // library mark turns into the expand arrow on hover is one button, not a
+    // decorative icon plus a separate control.
+    final hoverIcon = props['hoverIcon'] is String &&
+            (props['hoverIcon'] as String).trim().isNotEmpty
+        ? (props['hoverIcon'] as String).trim()
         : null;
-    final iconForeground = explicitColor ??
-        (likedIcon ? Theme.of(context).colorScheme.primary : foreground);
-    final iconSize = _px(
+
+    Widget render(String? iconName) {
+      final likedIcon = iconName == 'liked';
+      if (kit == ThemeUiKit.material) {
+        return _materialButton(
           context,
-          style['iconSize'],
-          fallback: _px(
+          label: label,
+          iconName: iconName,
+          actions: actions,
+          disabled: disabled,
+          size: size,
+          variant: variant,
+        );
+      }
+      if (kit == ThemeUiKit.cupertino) {
+        return _cupertinoButton(
+          context,
+          label: label,
+          iconName: iconName,
+          actions: actions,
+          disabled: disabled,
+          size: size,
+          variant: variant,
+        );
+      }
+
+      final style =
+          _buttonStyle(context, props['variant'], nodeKit: node['kit']);
+      final foreground = _color(
+        context,
+        style['foreground'] ?? '@primaryForeground',
+        fallback: Theme.of(context).colorScheme.primaryForeground,
+      );
+      final background = _color(
+        context,
+        style['background'] ?? '@primary',
+        fallback: Theme.of(context).colorScheme.primary,
+      );
+      final border = _color(
+        context,
+        style['borderColor'] ?? background,
+        fallback: background,
+      );
+      final radius = _px(
+        context,
+        style['radius'],
+        fallback: 0,
+      ).clamp(0.0, 999.0).toDouble();
+      final borderWidth = _px(context, style['borderWidth'], fallback: 0)
+          .clamp(0.0, 8.0)
+          .toDouble();
+      final padding = _px(context, style['padding'], fallback: 10) * size;
+      final gap = _px(context, style['gap'], fallback: 8) * size;
+      final fontFamily = _family(style['fontFamily']) ??
+          _family(runtime.theme.typography['family']);
+
+      final explicitColor = props['color'] is String
+          ? _color(context, props['color'], fallback: foreground)
+          : null;
+      final iconForeground = explicitColor ??
+          (likedIcon ? Theme.of(context).colorScheme.primary : foreground);
+      final iconSize = _px(
             context,
-            _iconOverride(iconName ?? '')?['size'],
-            fallback: 20,
-          ),
-        ) *
-        size;
+            style['iconSize'],
+            fallback: _px(
+              context,
+              _iconOverride(iconName ?? '')?['size'],
+              fallback: 20,
+            ),
+          ) *
+          size;
 
-    final content = <Widget>[];
-    if (iconName != null && iconName.isNotEmpty) {
-      content.add(_buttonIcon(context, iconName, iconSize, iconForeground));
-    }
-    if (iconName != null && label != null && label.isNotEmpty) {
-      content.add(SizedBox(width: gap));
-    }
-    if (label != null && label.isNotEmpty) {
-      content.add(Flexible(
-        child: Text(
-          label.length > 200 ? label.substring(0, 200) : label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: foreground,
-            fontFamily: fontFamily,
-            fontSize: _px(context, style['fontSize'], fallback: 18) * size,
-            fontWeight: _fontWeight(style['fontWeight']),
-            letterSpacing: _clamp(style['letterSpacing'], -2, 8),
+      final content = <Widget>[];
+      if (iconName != null && iconName.isNotEmpty) {
+        content.add(_buttonIcon(context, iconName, iconSize, iconForeground));
+      }
+      if (iconName != null && label != null && label.isNotEmpty) {
+        content.add(SizedBox(width: gap));
+      }
+      if (label != null && label.isNotEmpty) {
+        content.add(Flexible(
+          child: Text(
+            label.length > 200 ? label.substring(0, 200) : label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: foreground,
+              fontFamily: fontFamily,
+              fontSize: _px(context, style['fontSize'], fallback: 18) * size,
+              fontWeight: _fontWeight(style['fontWeight']),
+              letterSpacing: _clamp(style['letterSpacing'], -2, 8),
+            ),
           ),
-        ),
-      ));
-    }
-    if (content.isEmpty) content.addAll(_nodes(context, children));
+        ));
+      }
+      if (content.isEmpty) content.addAll(_nodes(context, children));
 
-    final pixel = style['borderStyle'] == 'pixel' && borderWidth > 0;
-    final decoration = BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(radius),
-      border: borderWidth > 0
-          ? Border.all(color: border, width: borderWidth)
-          : null,
-      boxShadow: pixel
-          ? [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.35),
-                offset: const Offset(2, 2),
-                blurRadius: 0,
+      final pixel = style['borderStyle'] == 'pixel' && borderWidth > 0;
+      final decoration = BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(radius),
+        border: borderWidth > 0
+            ? Border.all(color: border, width: borderWidth)
+            : null,
+        boxShadow: pixel
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  offset: const Offset(2, 2),
+                  blurRadius: 0,
+                ),
+              ]
+            : null,
+      );
+
+      final button = Opacity(
+        opacity: disabled ? 0.45 : 1,
+        child: material.Material(
+          color: Colors.transparent,
+          child: material.InkWell(
+            onTap: disabled
+                ? null
+                : () {
+                    _fire(context, actions);
+                  },
+            borderRadius: BorderRadius.circular(radius),
+            child: Container(
+              decoration: decoration,
+              padding: EdgeInsets.symmetric(
+                horizontal: padding,
+                vertical: padding * 0.7,
               ),
-            ]
-          : null,
-    );
-
-    final button = Opacity(
-      opacity: disabled ? 0.45 : 1,
-      child: material.Material(
-        color: Colors.transparent,
-        child: material.InkWell(
-          onTap: disabled
-              ? null
-              : () {
-                  _fire(context, actions);
-                },
-          borderRadius: BorderRadius.circular(radius),
-          child: Container(
-            decoration: decoration,
-            padding: EdgeInsets.symmetric(
-              horizontal: padding,
-              vertical: padding * 0.7,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: content,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: content,
+              ),
             ),
           ),
         ),
-      ),
+      );
+      return disabled ? IgnorePointer(child: button) : button;
+    }
+
+    if (hoverIcon == null) return render(iconName);
+    return _ThemeUiHoverBuilder(
+      hoverColor: null,
+      trackHover: true,
+      builder: (context, hovered) => render(hovered ? hoverIcon : iconName),
     );
-    return disabled ? IgnorePointer(child: button) : button;
   }
 
   /// A Material button for a theme that chose the Material kit.

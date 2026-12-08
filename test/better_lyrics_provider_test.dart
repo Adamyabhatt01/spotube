@@ -97,5 +97,17 @@ void main() {
       expect(parseBetterLyricsTtml(''), isEmpty);
       expect(parseBetterLyricsTtml('  <tt></tt>  '), isEmpty);
     });
+
+    test('out-of-order lines are sorted for the highlight', () {
+      const ttml = '''
+<tt><body>
+  <p begin="10.000" end="12.000">later</p>
+  <p begin="2.000" end="4.000">earlier</p>
+</body></tt>
+''';
+
+      final lyrics = parseBetterLyricsTtml(ttml);
+      expect(lyrics.map((l) => l.text).toList(), ['earlier', 'later']);
+    });
   });
 }

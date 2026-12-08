@@ -33,6 +33,18 @@ final navigationPanelCoversBar = Provider<bool>(
   (ref) => ref.watch(navigationPanelHeight.select((height) => height < 10)),
 );
 
+/// Whether the player sheet is fully collapsed.
+///
+/// [navigationPanelHeight] is written on every frame of a sheet drag, and the
+/// player/radio sheets used to listen to the raw value and rebuild their whole
+/// subtree per frame just to learn this boolean. They watch this threshold
+/// instead, the same way the bar watches [navigationPanelCoversBar].
+final playerPanelCollapsed = Provider<bool>(
+  (ref) => ref.watch(
+    navigationPanelHeight.select((height) => height.ceil() == 50),
+  ),
+);
+
 /// Whether full-screen backdrop surfaces should skip their blur while moving.
 ///
 /// The writers below change value on a frame where content is moving behind a

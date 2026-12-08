@@ -252,13 +252,86 @@ void main() {
     expect(first.provider, 'ok');
     expect(ok.calls, 1);
 
-    // A fresh container must serve from the database, not the providers.
+    // A plain cache row is a partial hit: a fresh container earns exactly
+    // one upgrade attempt (the provider only has plain to offer, so the
+    // cached row stands), and the attempt memo then suppresses further
+    // ones.
     final second = await _resolve(await pumpContainer(database));
     expect(second.provider, 'ok');
-    expect(ok.calls, 1, reason: 'cache hit must not re-query providers');
+    expect(ok.calls, 2,
+        reason: 'plain cache gets one upgrade attempt, not zero, not many');
+
+    final third = await _resolve(await pumpContainer(database));
+    expect(third.provider, 'ok');
+    expect(ok.calls, 2, reason: 'the completed attempt is memoised');
 
     final rows = await database.select(database.lyricsTable).get();
     expect(rows, hasLength(1));
     expect(rows.single.trackId, _track.id);
+  });
+
+  group('plain-cache upgrade', () {
+    test('a cached plain row is upgraded when a provider turns up synced',
+        () async {
+      await seedRow(database, _hit, 'stale-plain');
+      final synced = _RecordingProvider('fresh-synced', _syncedHit);
+      testProviders.add(synced);
+
+      final state = await _resolve(await pumpContainer(database));
+
+      expect(state.provider, 'fresh-synced');
+      expect(state.lyrics.single.time, const Duration(seconds: 4));
+      expect(synced.calls, 1);
+
+      final rows = await database.select(database.lyricsTable).get();
+      expect(rows, hasLength(1), reason: 'upgrade replaces, never appends');
+      expect(rows.single.data.provider, 'fresh-synced');
+      expect(rows.single.data.isSynced, isTrue);
+    });
+
+    test('a cached plain row survives an upgrade attempt that finds nothing',
+        () async {
+      await seedRow(database, _hit, 'stale-plain');
+      final empty = _RecordingProvider('empty', const []);
+      testProviders.add(empty);
+
+      final state = await _resolve(await pumpContainer(database));
+
+      expect(state.provider, 'stale-plain',
+          reason: 'a failed upgrade must not blank a readable panel');
+      expect(empty.calls, 1);
+
+      // The completed attempt is memoised: the next load serves the plain
+      // row without touching the providers again.
+      final again = await _resolve(await pumpContainer(database));
+      expect(again.provider, 'stale-plain');
+      expect(empty.calls, 1);
+    });
+
+    test('a cached synced row never triggers an upgrade attempt', () async {
+      await seedRow(database, _syncedHit, 'stale-synced');
+      final other = _RecordingProvider('other', _syncedHit);
+      testProviders.add(other);
+
+      final state = await _resolve(await pumpContainer(database));
+
+      expect(state.provider, 'stale-synced');
+      expect(other.calls, 0, reason: 'synced cache is a final answer');
+    });
+
+    test('clearLyricsRetryState re-arms a memoised upgrade attempt', () async {
+      await seedRow(database, _hit, 'stale-plain');
+      final empty = _RecordingProvider('empty', const []);
+      testProviders.add(empty);
+
+      await _resolve(await pumpContainer(database));
+      expect(empty.calls, 1);
+      await _resolve(await pumpContainer(database));
+      expect(empty.calls, 1, reason: 'memoised after the first attempt');
+
+      clearLyricsRetryState(_track.id);
+      await _resolve(await pumpContainer(database));
+      expect(empty.calls, 2, reason: 'explicit retry re-runs the chain');
+    });
   });
 }

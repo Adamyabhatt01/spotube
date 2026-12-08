@@ -279,6 +279,19 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
     );
   }
 
+  /// User strength of the bottom bar's black spectrum fade (0..1 in 0.1
+  /// steps); `null` keeps the default fade. Values are snapped to a step
+  /// here as well as in the settings field, so a stray writer cannot
+  /// persist an off-step value.
+  void setPlayerVisualizerFade(double? fade) {
+    final value = fade == null || !fade.isFinite
+        ? null
+        : ((fade.clamp(0.0, 1.0) * 10).round() / 10).toDouble();
+    setData(
+      PreferencesTableCompanion(playerVisualizerFade: Value(value)),
+    );
+  }
+
   void setTransparentWindow(bool enabled) {
     setData(PreferencesTableCompanion(transparentWindow: Value(enabled)));
   }

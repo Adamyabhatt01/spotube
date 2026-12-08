@@ -23,7 +23,7 @@ class PlayerQueuePage extends HookConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       bindings: {
         'queue.tracks': playlist.tracks,
-        'queue.next': nextTracks,
+        'queue.upcoming': nextTracks,
         'queue.currentIndex': playlist.currentIndex,
         'queue.count': playlist.tracks.length,
       },

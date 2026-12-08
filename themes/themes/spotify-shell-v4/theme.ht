@@ -383,10 +383,16 @@ class SpotifyThemeApi {
         'sidebar': 'theme',
         'sidebarWidth': 280.0,
         'aside': 'theme',
-        'asideWidth': 300.0,
+        // Wider than shadcn's default so the video surface and the lyrics card
+        // have room; Spotify's own right rail is ~280-320.
+        'asideWidth': 340.0,
         'player': {
           'dock': 'full',
           'showTrackDetails': true,
+          // The inline video is rail/bar sized; 480p is plenty and keeps the
+          // decode cost down. The fullscreen page still honors the user's
+          // own quality setting.
+          'videoMaxHeight': 480,
           // The theme draws the trailing row itself so likes, downloads,
           // queue and volume sit on one line instead of the host's stacked
           // actions-over-volume column.
@@ -483,6 +489,10 @@ class SpotifyThemeApi {
                         'gap': 8,
                         'align': 'stretch',
                         'children': [
+                          // The rail's identity mark doubles as its expand
+                          // control: the library glyph turns into a double
+                          // chevron while the pointer is over it, and the
+                          // whole 40px circle is the button's hit area.
                           {
                             'type': 'card',
                             'width': 40,
@@ -490,19 +500,17 @@ class SpotifyThemeApi {
                             'radius': 999,
                             'padding': 0,
                             'background': '@primary',
+                            'hoverBackground': '#1fdf64',
                             'borderWidth': 0,
                             'children': [
                               {
-                                'type': 'align',
-                                'align': 'center',
-                                'children': [
-                                  {
-                                    'type': 'icon',
-                                    'icon': 'music',
-                                    'size': 20,
-                                    'color': '@primaryForeground',
-                                  },
-                                ],
+                                'type': 'button',
+                                'icon': 'library',
+                                'hoverIcon': 'chevronDoubleRight',
+                                'color': '@primaryForeground',
+                                'variant': 'ghost',
+                                'size': 'small',
+                                'action': {'type': 'toggleSidebar'},
                               },
                             ],
                           },
@@ -522,7 +530,12 @@ class SpotifyThemeApi {
                                         'id': 'library.playlists',
                                         'props': {
                                           'compact': true,
-                                          'showSearch': true,
+                                          // The rail is cover-only: a search
+                                          // field at ~60px clips its own
+                                          // placeholder instead of helping.
+                                          // Search lives in the expanded
+                                          // library panel.
+                                          'showSearch': false,
                                           'showCreate': false,
                                           'limit': 40,
                                           'showTitle': false,
@@ -546,7 +559,7 @@ class SpotifyThemeApi {
                           },
                           {
                             'type': 'button',
-                            'icon': 'chevronRight',
+                            'icon': 'chevronDoubleRight',
                             'variant': 'ghost',
                             'size': 'small',
                             'action': {'type': 'toggleSidebar'},
@@ -585,11 +598,18 @@ class SpotifyThemeApi {
                                     'gap': 8,
                                     'align': 'center',
                                     'children': [
+                                      // Same mark, same behavior as the
+                                      // collapsed rail: hovering it shows the
+                                      // collapse arrow, clicking folds the
+                                      // sidebar.
                                       {
-                                        'type': 'icon',
+                                        'type': 'button',
                                         'icon': 'library',
-                                        'size': 20,
+                                        'hoverIcon': 'chevronDoubleLeft',
                                         'color': '@mutedForeground',
+                                        'variant': 'ghost',
+                                        'size': 'small',
+                                        'action': {'type': 'toggleSidebar'},
                                       },
                                       {
                                         'type': 'text',
@@ -880,16 +900,9 @@ class SpotifyThemeApi {
                           },
                         ],
                       },
-                      // Collapse the sidebar into the cover-only
-                      // rail. The host keeps the rail width and the
-                      // divider; the theme draws what fits in it.
-                      {
-                        'type': 'button',
-                        'icon': 'chevronLeft',
-                        'variant': 'ghost',
-                        'size': 'small',
-                        'action': {'type': 'toggleSidebar'},
-                      },
+                      // Collapse lives on the library mark in the header
+                      // (it shows the arrow on hover), so the rail keeps no
+                      // separate bottom control.
                     ],
                   },
                 ],
@@ -1243,45 +1256,48 @@ class SpotifyThemeApi {
                           },
                         ],
                       },
-                      // The reference keeps a short artist panel under the
-                      // queue block. There is no artist-page binding, so this
-                      // card names the act and stays a surface rather than
-                      // pretending to be a link.
+                      // Lyrics under the queue block: the host's own synced
+                      // list, so the aside scrolls through the whole lyric
+                      // exactly like the Lyrics page instead of showing a
+                      // fixed three lines. Hidden for plain lyrics, which
+                      // have no timeline to follow.
                       {
-                        'type': 'conditional',
-                        'bind': 'player.title',
+                        'type': 'expanded',
+                        'flex': 1,
                         'children': [
                           {
-                            'type': 'box',
-                            'background': '@card',
-                            'radius': 8,
-                            'padding': 12,
+                            'type': 'conditional',
+                            'bind': 'lyrics.synced',
                             'children': [
                               {
                                 'type': 'column',
-                                'gap': 4,
+                                'gap': 6,
+                                'align': 'stretch',
                                 'children': [
                                   {
                                     'type': 'text',
-                                    'text': 'About the artist',
+                                    'text': 'Lyrics',
                                     'size': 'xs',
                                     'color': '@mutedForeground',
                                     'uppercase': true,
                                     'letterSpacing': 1.2,
                                   },
                                   {
-                                    'type': 'text',
-                                    'bind': 'player.artist',
-                                    'size': 'lg',
-                                    'weight': 800,
-                                    'maxLines': 2,
-                                    'overflow': 'ellipsis',
-                                  },
-                                  {
-                                    'type': 'text',
-                                    'text': 'Artist',
-                                    'size': 'xs',
-                                    'color': '@mutedForeground',
+                                    'type': 'expanded',
+                                    'flex': 1,
+                                    'children': [
+                                      {
+                                        'type': 'hostWidget',
+                                        'id': 'lyrics.view',
+                                        // The panel is short; a compact
+                                        // offset pill is the one control
+                                        // worth overlaying the list.
+                                        'props': {
+                                          'zoom': 72,
+                                          'controls': 'offset',
+                                        },
+                                      },
+                                    ],
                                   },
                                 ],
                               },
@@ -1542,6 +1558,13 @@ class SpotifyThemeApi {
                   },
                   {
                     'type': 'button',
+                    'icon': 'video',
+                    'variant': 'ghost',
+                    'size': 'small',
+                    'action': {'type': 'openVideo'},
+                  },
+                  {
+                    'type': 'button',
                     'icon': 'queue',
                     'variant': 'ghost',
                     'size': 'small',
@@ -1581,7 +1604,9 @@ class SpotifyThemeApi {
                   'children': [
                     {
                       'type': 'row',
-                      'gap': 8,
+                      // Tighter than the usual 8 so the search pill gets the
+                      // width instead of the gaps around it.
+                      'gap': 2,
                       'align': 'center',
                       'children': [
                         {
@@ -1604,12 +1629,18 @@ class SpotifyThemeApi {
                             'args': {'target': 'radio'},
                           },
                         },
-                        // Keep the search field reference-sized instead of
-                        // letting it eat the whole top bar.
-                        {'type': 'spacer', 'flex': 2},
+                        // Keep the search field reference-sized on a wide
+                        // window instead of letting it eat the whole top bar,
+                        // and let it dominate once the window is half size:
+                        // flexes are resolved per breakpoint tier (2:3:2
+                        // wide, 1:12:1 medium, 1:8:1 compact).
+                        {
+                          'type': 'spacer',
+                          'flex': {'compact': 1, 'medium': 1, 'expanded': 2},
+                        },
                         {
                           'type': 'expanded',
-                          'flex': 3,
+                          'flex': {'compact': 8, 'medium': 12, 'expanded': 3},
                           'children': [
                             {
                               'type': 'card',
@@ -1628,7 +1659,10 @@ class SpotifyThemeApi {
                             },
                           ],
                         },
-                        {'type': 'spacer', 'flex': 2},
+                        {
+                          'type': 'spacer',
+                          'flex': {'compact': 1, 'medium': 1, 'expanded': 2},
+                        },
                         {
                           'type': 'button',
                           'icon': 'settings',
@@ -4092,7 +4126,7 @@ class SpotifyThemeApi {
                 'children': [
                   {
                     'type': 'list',
-                    'bind': 'queue.next',
+                    'bind': 'queue.upcoming',
                     'gap': 0,
                     'limit': 200,
                     'align': 'stretch',

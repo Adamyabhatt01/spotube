@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sliding_up_panel/sliding_up_panel.dart';
@@ -25,15 +24,14 @@ class PlayerOverlayCollapsedSection extends HookConsumerWidget {
 
     final theme = Theme.of(context);
 
-    final shouldShow = useState(true);
-
-    ref.listen(navigationPanelHeight, (_, height) {
-      shouldShow.value = height.ceil() == 50;
-    });
+    // The sheet writes the raw height every drag frame; this rebuilds only
+    // when it crosses the open/closed threshold. See
+    // [playerPanelCollapsed].
+    final shouldShow = ref.watch(playerPanelCollapsed);
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
-      child: canShow && shouldShow.value
+      child: canShow && shouldShow
           ? Padding(
               padding: const EdgeInsets.all(5),
               child: SurfaceCard(

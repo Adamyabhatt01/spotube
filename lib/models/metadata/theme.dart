@@ -193,6 +193,11 @@ class ThemePlayerLayout with _$ThemePlayerLayout {
     @Default(true) bool showLyrics,
     @Default(true) bool showProgress,
     @Default(true) bool showVideo,
+
+    /// Ceiling for the picture height a surface may pick, in px. Null = no
+    /// cap. The user's own quality preference still applies underneath
+    /// (`min` of both), so a theme can only lower quality, never raise it.
+    int? videoMaxHeight,
     @Default(ThemePlayerVisualizer()) ThemePlayerVisualizer visualizer,
   }) = _ThemePlayerLayout;
 

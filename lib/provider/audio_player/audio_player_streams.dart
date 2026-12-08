@@ -73,6 +73,12 @@ class AudioPlayerStreamListeners {
       }
       // A queue may already exist before the service is ready.
       _syncCarQueue(ref.read(audioPlayerProvider));
+    }).catchError((Object e, StackTrace stack) {
+      // No session bus / MPRIS registration failure (Linux), a platform
+      // init failure elsewhere: playback must not die with the media
+      // session. notificationService stays null and playlist events keep
+      // buffering into _pendingNotification instead of crashing.
+      AppLogger.reportError(e, stack, 'AudioServices.create');
     });
 
     _startCarQueueSync();

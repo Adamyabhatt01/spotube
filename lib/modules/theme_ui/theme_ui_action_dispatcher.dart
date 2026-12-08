@@ -33,9 +33,11 @@ import 'package:spotube/provider/metadata_plugin/library/tracks.dart';
 import 'package:spotube/provider/metadata_plugin/core/user.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/metadata_plugin/playlist/playlist.dart';
+import 'package:spotube/provider/lyrics/synced.dart';
 import 'package:spotube/provider/radio/favorites.dart';
 import 'package:spotube/provider/radio/radio_playback.dart';
 import 'package:spotube/provider/radio/stations.dart';
+import 'package:spotube/provider/video_player/video_session.dart';
 import 'package:spotube/provider/player/player_actions_service.dart';
 import 'package:spotube/provider/sleep_timer_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
@@ -75,8 +77,12 @@ Future<void> dispatchThemeUiAction(
         context.navigateTo(const SettingsRoute());
       case 'openLyrics':
         context.navigateTo(const LyricsRoute());
+      case 'prefetchLyrics':
+        await _prefetchLyrics(ref, action.args);
       case 'openQueue':
         context.pushRoute(const PlayerQueueRoute());
+      case 'openVideo':
+        _openVideo(context, ref);
       case 'openDownloads':
         context.navigateTo(const UserDownloadsRoute());
       case 'navigate':
@@ -926,6 +932,54 @@ Future<void> _copy(ProviderContainer ref, Map<String, dynamic> args) async {
       text: text.length > 8192 ? text.substring(0, 8192) : text,
     ),
   );
+}
+
+/// Warms the lyrics cache so a track opens with its lyrics ready.
+///
+/// A row carrying an `item` warms that track (the renderer's `list` item
+/// injection makes this the hover/pre-play verb). Without an item, `scope`
+/// picks from the queue: `current`, `next`, or `upcoming` (the next
+/// `count` tracks, clamped 1..5, default 3); no scope warms the current
+/// and next tracks. All failures are swallowed by the prefetch API — a
+/// theme asking early must never fail loudly for a track with no lyrics.
+/// Opens the video page for the active track (the theme's "watch video"
+/// button). `watchTrack` is decoupled from the audio source; the route key is
+/// `track-<id>`, the same one the inline surface and the fullscreen page use.
+void _openVideo(BuildContext context, ProviderContainer ref) {
+  final track = ref.read(audioPlayerProvider).activeTrack;
+  if (track == null) return;
+  unawaited(ref.read(videoPlaybackProvider.notifier).watchTrack(track));
+  context.navigateTo(VideoRoute(videoId: routeKeyForTrack(track)));
+}
+
+Future<void> _prefetchLyrics(
+  ProviderContainer ref,
+  Map<String, dynamic> args,
+) async {
+  final raw = _typedItem(args['item']);
+  if (raw is SpotubeTrackObject) {
+    await prefetchLyrics(ref.read, raw);
+    return;
+  }
+
+  final queue = ref.read(audioPlayerProvider);
+  switch (args['scope']) {
+    case 'current':
+      await prefetchLyrics(ref.read, queue.activeTrack);
+    case 'next':
+      await prefetchLyrics(ref.read, queue.trackAtOffset(1));
+    case 'upcoming':
+      final rawCount = args['count'];
+      final count = rawCount is num ? rawCount.toInt().clamp(1, 5) : 3;
+      await prefetchLyricsForTracks(ref.read, [
+        for (var i = 1; i <= count; i++) queue.trackAtOffset(i),
+      ]);
+    default:
+      await prefetchLyricsForTracks(ref.read, [
+        queue.activeTrack,
+        queue.trackAtOffset(1),
+      ]);
+  }
 }
 
 /// Re-reads the lists a page owns.

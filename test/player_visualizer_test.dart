@@ -166,12 +166,8 @@ Future<int> _paintedPixels(
     () => image!.toByteData(format: ui.ImageByteFormat.rawRgba),
   );
   final bytes = data!.buffer.asUint8List();
-  // The style's baseline line sits on the bottom edge; count only the cell
-  // field above it (cells never exceed 86% of the height).
-  const rowBytes = 300 * 4;
-  final cellRows = (80 * 0.85).floor() * rowBytes;
   var painted = 0;
-  for (var i = 3; i < cellRows; i += 4) {
+  for (var i = 3; i < bytes.length; i += 4) {
     if (bytes[i] != 0) painted++;
   }
   return painted;
@@ -188,6 +184,13 @@ void _cellStylesPaintOnlyLitCells() {
       VisualizerStyle.blocks,
       VisualizerStyle.dots,
       VisualizerStyle.peakLadder,
+      VisualizerStyle.ribbon,
+      VisualizerStyle.skyline,
+      VisualizerStyle.strings,
+      VisualizerStyle.spectrogram,
+      VisualizerStyle.meters,
+      VisualizerStyle.diamonds,
+      VisualizerStyle.aurora,
     ]) {
       expect(
         await _paintedPixels(tester, style, const []),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -9,6 +10,7 @@ import 'package:spotube/models/equalizer/equalizer.dart';
 import 'package:spotube/models/lyrics.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/models/radio/radio_station.dart';
+import 'package:spotube/modules/lyrics/use_synced_lyrics.dart';
 import 'package:spotube/modules/theme_ui/theme_pins.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_binding_demand.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
@@ -47,7 +49,60 @@ class ThemeUiBindings {
 
   const ThemeUiBindings(this.values);
 
-  Object? raw(String? name) => name == null ? null : values[name];
+  Object? raw(String? name) {
+    if (name == null) return null;
+    if (values.containsKey(name)) return values[name];
+    // Nested field of a published map/list (`queue.next.title`,
+    // `downloads.progress.done`). The registry names top-level bindings only,
+    // so subfields are resolved by walking the published value at the longest
+    // known prefix; anything unknown stays null.
+    for (var separator = name.lastIndexOf('.');
+        separator > 0;
+        separator = name.lastIndexOf('.', separator - 1)) {
+      final prefix = name.substring(0, separator);
+      if (!values.containsKey(prefix)) continue;
+      return _walk(values[prefix], name.substring(separator + 1).split('.'));
+    }
+    return null;
+  }
+
+  /// Follows [path] through maps and (numeric) list indexes.
+  static Object? _walk(Object? value, List<String> path) {
+    var current = value;
+    for (final segment in path) {
+      if (current is Map) {
+        current = current[segment];
+      } else if (current is List) {
+        final index = int.tryParse(segment);
+        if (index == null || index < 0 || index >= current.length) {
+          return null;
+        }
+        current = current[index];
+      } else {
+        return null;
+      }
+      if (current == null) return null;
+    }
+    return current;
+  }
+
+  static final Set<String> _reportedUnknown = <String>{};
+
+  /// Debug-only: logs a dotted binding name the host never published, once per
+  /// name per process. A name whose prefix exists but is momentarily empty
+  /// (`queue.next.title` at the end of the queue) is valid and not reported.
+  void debugReportUnknown(String? name) {
+    if (!kDebugMode || name == null || !name.contains('.')) return;
+    if (values.containsKey(name)) return;
+    for (var separator = name.lastIndexOf('.');
+        separator > 0;
+        separator = name.lastIndexOf('.', separator - 1)) {
+      if (values.containsKey(name.substring(0, separator))) return;
+    }
+    if (_reportedUnknown.add(name)) {
+      debugPrint('[theme-ui] unresolved binding: $name');
+    }
+  }
 
   bool isTruthy(String? name) {
     final value = raw(name);
@@ -159,6 +214,67 @@ final themePlayerPositionProvider = StreamProvider.autoDispose<Duration>(
 final themePlayerDurationProvider = StreamProvider.autoDispose<Duration>(
   (ref) => ref.read(audioPlayerPortProvider).durationStream,
 );
+
+/// The lyric window at the raw playback position, emitted only when the
+/// active line changes.
+///
+/// The `lyrics.*` bindings used the 1 Hz throttled tick, so the sidebar line
+/// lagged the song by up to a second and ignored the user's delay offset. The
+/// Lyrics page listens to the raw stream for exactly this reason
+/// (`use_synced_lyrics.dart`); this provider mirrors it without rebuilding the
+/// whole bindings map on every raw tick.
+typedef ThemeLyricWindow = ({
+  int index,
+  int count,
+  String line,
+  String previous,
+  String next,
+});
+
+ThemeLyricWindow lyricWindowAt(SubtitleSimple lyrics, Duration position) {
+  // Blank LRC lines mark instrumental gaps; they must not blank the panel.
+  final slices = [
+    for (final slice in lyrics.lyrics)
+      if (slice.text.trim().isNotEmpty) slice,
+  ];
+  // Plain lyrics have no timeline (every stamp is zero), so there is no
+  // honest "current" line to highlight.
+  final index = lyrics.isSynced ? _currentLyricIndex(slices, position) : -1;
+  return (
+    index: index,
+    count: slices.length,
+    line: index < 0 ? '' : slices[index].text,
+    previous: index > 0 ? slices[index - 1].text : '',
+    next: index + 1 >= 0 && index + 1 < slices.length
+        ? slices[index + 1].text
+        : '',
+  );
+}
+
+final themeLyricWindowProvider =
+    StreamProvider.autoDispose<ThemeLyricWindow?>((ref) async* {
+  final track = ref.watch(audioPlayerProvider.select((s) => s.activeTrack));
+  if (track is! SpotubeFullTrackObject) {
+    yield null;
+    return;
+  }
+  final lyrics = await ref.watch(syncedLyricsProvider(track).future);
+  final offsetMs = lyricOffsetMs(
+    perTrack: ref.watch(lyricsOffsetsProvider),
+    globalSeconds: ref.watch(syncedLyricsDelayProvider),
+    trackId: track.id,
+  );
+  final port = ref.read(audioPlayerPortProvider);
+
+  var last = lyricWindowAt(lyrics, lyricClock(port.position, offsetMs));
+  yield last;
+  await for (final position in port.positionStream) {
+    final window = lyricWindowAt(lyrics, lyricClock(position, offsetMs));
+    if (window.index == last.index) continue;
+    last = window;
+    yield window;
+  }
+});
 
 /// The live playback rate. media_kit's rate stream replays nothing on listen,
 /// so the current value is seeded first — a theme's speed slider then reads
@@ -529,8 +645,11 @@ ThemeUiBindings buildThemeUiBindings(
   final wantsQueue = wants.wantsNamespace('queue');
   final wantsPalette = wants.wantsNamespace('palette');
   final wantsAudio = wants.wantsNamespace('audio');
+  final wantsLyrics = wants.wantsNamespace('lyrics');
 
-  final player = wantsPlayer || wantsQueue || wantsPalette
+  // Lyrics ride on the player state (active + next track), so a theme that
+  // binds only `lyrics.*` still needs the queue watched.
+  final player = wantsPlayer || wantsQueue || wantsPalette || wantsLyrics
       ? ref.watch(audioPlayerProvider)
       : null;
 
@@ -581,13 +700,25 @@ ThemeUiBindings buildThemeUiBindings(
   // -------------------------------------------------------------- queue
   if (wantsQueue) {
     final tracks = player!.tracks;
-    values['queue.tracks'] = themeQueueTracks(tracks);
+    final currentIndex = player.currentIndex;
+    final nextIndex = currentIndex + 1;
+    Map<String, Object?>? trackAt(int index) =>
+        index >= 0 && index < tracks.length
+            ? themeQueueTrack(tracks[index])
+            : null;
+    values['queue.tracks'] = tracks;
     values['queue.count'] = tracks.length;
-    values['queue.currentIndex'] = player.currentIndex;
-    final nextIndex = player.currentIndex + 1;
-    values['queue.next'] = nextIndex >= 0 && nextIndex < tracks.length
-        ? themeQueueTrack(tracks[nextIndex])
-        : null;
+    values['queue.currentIndex'] = currentIndex;
+    values['queue.nextIndex'] = nextIndex < tracks.length ? nextIndex : -1;
+    values['queue.next'] = trackAt(nextIndex);
+    values['queue.current'] = trackAt(currentIndex);
+    values['queue.previous'] = trackAt(currentIndex - 1);
+    // Raw track objects so a `list` over it gets working `item.*` bindings
+    // (a map item only exposes index/number/playing).
+    values['queue.upcoming'] = [
+      for (var i = nextIndex < 0 ? 0 : nextIndex; i < tracks.length; i++)
+        tracks[i],
+    ];
   }
 
   // ------------------------------------------------------------ palette
@@ -695,19 +826,35 @@ ThemeUiBindings buildThemeUiBindings(
   }
 
   // ------------------------------------------------------------ lyrics
-  if (wants.wantsNamespace('lyrics')) {
+  if (wantsLyrics) {
     final track = player?.activeTrack;
+    final window = ref.watch(themeLyricWindowProvider).asData?.value;
     values['lyrics.available'] = false;
     values['lyrics.synced'] = false;
-    values['lyrics.line'] = '';
+    values['lyrics.line'] = window?.line ?? '';
+    values['lyrics.previous'] = window?.previous ?? '';
+    values['lyrics.nextLine'] = window?.next ?? '';
+    values['lyrics.index'] = window?.index ?? -1;
+    values['lyrics.count'] = window?.count ?? 0;
+    values['lyrics.loading'] = false;
     if (track is SpotubeFullTrackObject) {
-      final lyrics = ref.watch(syncedLyricsProvider(track)).asData?.value;
-      final position = ref.watch(themePlayerPositionProvider).asData?.value ??
-          ref.read(audioPlayerPortProvider).position;
+      final query = ref.watch(syncedLyricsProvider(track));
+      values['lyrics.loading'] = query.isLoading || query.isRefreshing;
+      final lyrics = query.asData?.value;
       if (lyrics != null) {
         values['lyrics.available'] = lyrics.hasContent;
         values['lyrics.synced'] = lyrics.isSynced;
-        values['lyrics.line'] = _currentLyricLine(lyrics, position);
+      }
+      // A theme drawing lyrics for the current track usually draws them
+      // for the next one too: warm it now, while this track is playing, so
+      // the slot is populated the moment the queue flips. Fire-and-forget
+      // and memo-guarded inside the prefetch path (miss/upgrade memos and
+      // single-flight make the per-build calls here cost no network), and
+      // the explicit `prefetchLyrics` action covers themes that want a
+      // different track than the queue's next.
+      final next = player?.trackAtOffset(1);
+      if (next != null && next.id != track.id) {
+        unawaited(prefetchLyrics(ref.read, next));
       }
     }
   }
@@ -974,10 +1121,6 @@ Map<String, Object?> themeQueueTrack(SpotubeTrackObject track) {
   };
 }
 
-List<Map<String, Object?>> themeQueueTracks(List<SpotubeTrackObject> tracks) {
-  return [for (final track in tracks) themeQueueTrack(track)];
-}
-
 /// The track total for a row the host has no count for. Saved playlists and
 /// albums arrive without one, and a literal `0` read as an empty collection.
 const int? _unknownTrackCount = null;
@@ -1197,15 +1340,15 @@ String greetingFor(DateTime now) {
   return 'Good evening';
 }
 
-/// The text of the lyric line active at [position], or '' when none is.
+/// Index of the slice active at [position], or -1 before the first stamp.
 ///
 /// The line is the last slice stamped at or before the position; nothing
 /// matches before the first stamp.
-String _currentLyricLine(SubtitleSimple lyrics, Duration position) {
-  var current = '';
-  for (final slice in lyrics.lyrics) {
-    if (slice.time > position) break;
-    current = slice.text;
+int _currentLyricIndex(List<LyricSlice> slices, Duration position) {
+  var index = -1;
+  for (var i = 0; i < slices.length; i++) {
+    if (slices[i].time > position) break;
+    index = i;
   }
-  return current;
+  return index;
 }

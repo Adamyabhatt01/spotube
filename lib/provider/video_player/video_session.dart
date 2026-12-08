@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -357,6 +358,11 @@ String routeKeyForTrackId(String trackId) => 'track-$trackId';
 
 class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
   static Duration videoIdleDisposeDelay = const Duration(seconds: 30);
+
+  /// How long a freshly opened picture may go without a decoded frame before
+  /// the session assumes its video output attached too late and re-opens once.
+  static Duration videoFirstFrameWatchDelay = const Duration(seconds: 2);
+
   static const _kMaxRefresh = 1;
   static const _kMaxRowSwap = 4;
 
@@ -409,6 +415,9 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
   double _savedMusicVolume = 1;
   double _savedPictureVolume = 1;
   VideoSoundMode _soundMode = VideoSoundMode.separate;
+
+  /// Theme-imposed picture-height ceiling for the current surface, if any.
+  int? _requestedMaxHeight;
   String? _mountedVideoToken;
   String? _mountedAudioToken;
   String? _lastSourceId;
@@ -424,6 +433,11 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
   /// Per-switch timing: search, bundle and mount all log against this.
   final Stopwatch _switchWatch = Stopwatch();
   StreamSubscription<int?>? _frameSubscription;
+
+  /// One-shot first-frame guard for a cold mount. See [_armFirstFrameWatch].
+  Timer? _firstFrameTimer;
+  bool _firstFrameSeen = false;
+  bool _blackPictureReopened = false;
 
   VideoTransport get _host => _hostRef;
   AudioPlayerPort get _music => _musicRef;
@@ -507,7 +521,11 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     String videoId, {
     bool manual = false,
     bool force = false,
+    int? maxHeight,
   }) async {
+    // A theme's `player.video` surface may cap the picture height for its
+    // box; the user's own quality preference still applies underneath.
+    _requestedMaxHeight = maxHeight;
     _cancelIdleDispose();
     final current = _current;
     if (current.videoId == videoId &&
@@ -715,6 +733,8 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     _clearPerSessionMaps();
     _idleTimer?.cancel();
     _idleTimer = null;
+    _firstFrameTimer?.cancel();
+    _firstFrameTimer = null;
     await _releaseAudioOwnership();
     await _host.stop();
     _scheduleIdleDispose();
@@ -968,7 +988,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       final selection = defaultSelection(
         bundle,
         sameSource: sameSource,
-        maxHeight: ref.read(videoQualityProvider),
+        maxHeight: _effectiveMaxHeight,
       );
       if (selection == null || selection.video.isStillCover) {
         lastReason = 'no non-still video';
@@ -1154,9 +1174,17 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     // Failures propagate to `_runMount`, which reports them only after
     // clearing `_mountInFlight`.
     final mountedStart = startAt ?? _startPosition;
+    // A cold player has no video output yet: the `Video` widget (and with it
+    // the `VideoController`) only mounts once this mount publishes a picture.
+    // Arm the first-frame guard for that case only; a warm player already has
+    // an attached output and needs no re-open.
+    final coldPlayer = !_host.isStarted;
     await _frameSubscription?.cancel();
+    _firstFrameSeen = false;
+    _blackPictureReopened = false;
     _frameSubscription = _host.videoHeightStream.listen((height) {
       if (height == null || height <= 0) return;
+      _firstFrameSeen = true;
       AppLogger.logEvent(
         '[video] switch firstFrame=${_switchWatch.elapsedMilliseconds}ms '
         'height=$height',
@@ -1209,6 +1237,44 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       pictureActive: true,
       clearError: true,
     ));
+    if (coldPlayer) {
+      _armFirstFrameWatch(generation, videoProxied, audioProxied);
+    }
+  }
+
+  /// One-shot recovery for a cold first picture.
+  ///
+  /// The mpv video output is created by the `Video` widget, which mounts only
+  /// after a picture exists. A cold mount therefore opens the media while mpv
+  /// still has `vo=null`; the output then attaches, but mpv does not bind the
+  /// already-opened stream to it, so the first picture stays black until the
+  /// next song re-opens the player. Once the surface is up, re-open the same
+  /// source at the current position a single time.
+  void _armFirstFrameWatch(int generation, Uri videoUrl, Uri? audioUrl) {
+    _firstFrameTimer?.cancel();
+    _firstFrameTimer = Timer(videoFirstFrameWatchDelay, () async {
+      if (_disposed || !_isCurrent(generation)) return;
+      if (_firstFrameSeen || _blackPictureReopened) return;
+      _blackPictureReopened = true;
+      final resumeAt = _currentPlayhead;
+      AppLogger.logEvent(
+        '[video] no first frame after '
+        '${videoFirstFrameWatchDelay.inMilliseconds}ms; re-opening at '
+        '${resumeAt.inMilliseconds}ms',
+      );
+      try {
+        await _host.open(
+          videoUrl: videoUrl,
+          audioUrl: audioUrl,
+          startAt: resumeAt,
+        );
+        if (_disposed || !_isCurrent(generation)) return;
+        _applySoundMode();
+        await _resumePicture();
+      } catch (error) {
+        AppLogger.logEvent('[video] first-frame re-open failed: $error');
+      }
+    });
   }
 
   String? _tokenFrom(Uri uri) =>
@@ -1319,7 +1385,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     final next = defaultSelection(
       bundle,
       sameSource: _soundMode == VideoSoundMode.sameSource,
-      maxHeight: height,
+      maxHeight: _capMaxHeight(height),
     );
     if (next == null) return;
     if (next.video.url == current.video.url &&
@@ -1457,7 +1523,7 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
     if (bundle == null || current == null) return null;
     final alternates = bundle.alternateVideoRows(
       current.video,
-      maxHeight: ref.read(videoQualityProvider),
+      maxHeight: _effectiveMaxHeight,
     );
     if (alternates.isEmpty) return null;
     final next = alternates.first;
@@ -1526,6 +1592,18 @@ class VideoSessionNotifier extends AsyncNotifier<VideoSessionState> {
       error: error,
       stage: VideoStage.none,
     ));
+  }
+
+  /// The picture-height ceiling this session may pick: the user's quality
+  /// preference, lowered by the theme's `layout.player.videoMaxHeight` when
+  /// the surface asked for one (0 means "auto").
+  int get _effectiveMaxHeight => _capMaxHeight(ref.read(videoQualityProvider));
+
+  int _capMaxHeight(int requested) {
+    final cap = _requestedMaxHeight;
+    if (cap == null || cap <= 0) return requested;
+    if (requested <= 0) return cap;
+    return math.min(requested, cap);
   }
 
   bool get _surfaceWantsVideo {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show ListTile;
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -14,6 +15,7 @@ import 'package:spotube/models/database/database.dart';
 import 'package:spotube/models/visualizer_style.dart';
 import 'package:spotube/modules/app_layout/app_layout.dart';
 import 'package:spotube/services/audio_visualizer/visualizer_brightness.dart';
+import 'package:spotube/services/audio_visualizer/visualizer_fade.dart';
 import 'package:spotube/modules/settings/playback/edit_connect_port_dialog.dart';
 import 'package:spotube/modules/settings/playback/source_priority_dialog.dart';
 import 'package:spotube/modules/settings/section_card_with_heading.dart';
@@ -46,6 +48,7 @@ class SettingsPlaybackSection extends HookConsumerWidget {
         playerVisualizer: p.playerVisualizer,
         playerVisualizerStyle: p.playerVisualizerStyle,
         playerVisualizerBrightness: p.playerVisualizerBrightness,
+        playerVisualizerFade: p.playerVisualizerFade,
       ),
     ));
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
@@ -154,6 +157,7 @@ class SettingsPlaybackSection extends HookConsumerWidget {
             ],
           ),
           _VisualizerBrightnessTile(themeOpacity: visualizerThemeOpacity),
+          const _VisualizerFadeTile(),
         ],
         if (sourcePresets.presets.isNotEmpty) ...[
           AdaptiveSelectTile(
@@ -454,6 +458,122 @@ class _VisualizerBrightnessTile extends HookConsumerWidget {
   }
 }
 
+/// Typed strength of the bottom bar's black spectrum fade (0–1, 0.1 steps).
+///
+/// Bottom-bar only: the Equalizer preview has no mask to adjust. Null
+/// preference = the default fade (`1.0`); typing a value and pressing Enter
+/// stores it snapped to a step, and anything outside `0..1` is rejected
+/// inline instead of being saved.
+class _VisualizerFadeTile extends HookConsumerWidget {
+  const _VisualizerFadeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final override = ref.watch(
+      userPreferencesProvider.select((p) => p.playerVisualizerFade),
+    );
+    final notifier = ref.watch(userPreferencesProvider.notifier);
+    final controller = useTextEditingController(
+      text: formatVisualizerFade(resolveVisualizerFade(override)),
+    );
+    final invalid = useState(false);
+
+    // Re-sync the field when the stored value changes elsewhere (reset
+    // button, a commit snapping the typed text). Typing alone never
+    // changes the preference, so in-progress text is left alone.
+    useEffect(() {
+      controller.text = formatVisualizerFade(
+        resolveVisualizerFade(override),
+      );
+      return null;
+    }, [override]);
+
+    void commit(String raw) {
+      final parsed = parseVisualizerFade(raw);
+      if (parsed == null) {
+        invalid.value = true;
+        return;
+      }
+      invalid.value = false;
+      notifier.setPlayerVisualizerFade(parsed);
+    }
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: 16 * theme.scaling,
+        vertical: 4 * theme.scaling,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(SpotubeIcons.equalizer, size: 16),
+              const Gap(8),
+              Expanded(
+                child: Text(
+                  context.l10n.player_visualizer_fade,
+                  style: theme.typography.normal,
+                ),
+              ),
+              Text(
+                formatVisualizerFade(resolveVisualizerFade(override)),
+                style: theme.typography.xSmall.copyWith(
+                  color: theme.colorScheme.mutedForeground,
+                ),
+              ),
+              if (override != null)
+                Tooltip(
+                  tooltip: TooltipContainer(
+                    child: Text(context.l10n.player_visualizer_fade_reset),
+                  ).call,
+                  child: IconButton(
+                    variance: ButtonVariance.ghost,
+                    icon: const Icon(Icons.restart_alt, size: 16),
+                    onPressed: () {
+                      invalid.value = false;
+                      notifier.setPlayerVisualizerFade(null);
+                    },
+                  ),
+                ),
+            ],
+          ),
+          Text(
+            context.l10n.player_visualizer_fade_description,
+            style: theme.typography.small.copyWith(
+              color: theme.colorScheme.mutedForeground,
+            ),
+          ),
+          const Gap(8),
+          TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            ],
+            hintText: context.l10n.player_visualizer_fade_hint,
+            onChanged: (_) => invalid.value = false,
+            onSubmitted: commit,
+            onEditingComplete: () => commit(controller.text),
+          ),
+          if (invalid.value) ...[
+            const Gap(4),
+            Text(
+              context.l10n.player_visualizer_fade_invalid,
+              style: theme.typography.small.copyWith(
+                color: theme.colorScheme.destructive,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 String _visualizerStyleLabel(BuildContext context, VisualizerStyle style) {
   final l10n = context.l10n;
   return switch (style) {
@@ -461,12 +581,18 @@ String _visualizerStyleLabel(BuildContext context, VisualizerStyle style) {
     VisualizerStyle.mirrored => l10n.player_visualizer_style_mirrored,
     VisualizerStyle.wave => l10n.player_visualizer_style_wave,
     VisualizerStyle.area => l10n.player_visualizer_style_area,
-    VisualizerStyle.line => l10n.player_visualizer_style_line,
     VisualizerStyle.capsules => l10n.player_visualizer_style_capsules,
     VisualizerStyle.blocks => l10n.player_visualizer_style_blocks,
     VisualizerStyle.dots => l10n.player_visualizer_style_dots,
     VisualizerStyle.peakLadder => l10n.player_visualizer_style_peak_ladder,
     VisualizerStyle.ridgelines => l10n.player_visualizer_style_ridgelines,
     VisualizerStyle.glow => l10n.player_visualizer_style_glow,
+    VisualizerStyle.ribbon => l10n.player_visualizer_style_ribbon,
+    VisualizerStyle.skyline => l10n.player_visualizer_style_skyline,
+    VisualizerStyle.strings => l10n.player_visualizer_style_strings,
+    VisualizerStyle.aurora => l10n.player_visualizer_style_aurora,
+    VisualizerStyle.spectrogram => l10n.player_visualizer_style_spectrogram,
+    VisualizerStyle.meters => l10n.player_visualizer_style_meters,
+    VisualizerStyle.diamonds => l10n.player_visualizer_style_diamonds,
   };
 }

@@ -345,6 +345,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get queue => '播放队列';
 
   @override
+  String get watch_video => 'Watch video';
+
+  @override
   String get alternative_track_sources => '其它音源';
 
   @override
@@ -1465,6 +1468,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get player_visualizer_brightness_reset => 'Use theme default';
 
   @override
+  String get player_visualizer_fade => 'Bottom fade';
+
+  @override
+  String get player_visualizer_fade_description =>
+      'Black gradient over the spectrum in the bottom bar. Type a value from 0 to 1 in 0.1 steps and press Enter: 0 removes the gradient, 1 is the full default.';
+
+  @override
+  String get player_visualizer_fade_reset => 'Use default fade';
+
+  @override
+  String get player_visualizer_fade_invalid => 'Enter a number from 0 to 1.';
+
+  @override
+  String get player_visualizer_fade_hint => '0.0 – 1.0';
+
+  @override
   String get player_visualizer_style_bars => 'Bars';
 
   @override
@@ -1475,9 +1494,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get player_visualizer_style_area => 'Area';
-
-  @override
-  String get player_visualizer_style_line => 'Line';
 
   @override
   String get player_visualizer_style_capsules => 'Capsules';
@@ -1496,6 +1512,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get player_visualizer_style_glow => 'Glow';
+
+  @override
+  String get player_visualizer_style_ribbon => 'Ribbon';
+
+  @override
+  String get player_visualizer_style_skyline => 'Skyline';
+
+  @override
+  String get player_visualizer_style_strings => 'Strings';
+
+  @override
+  String get player_visualizer_style_aurora => 'Aurora';
+
+  @override
+  String get player_visualizer_style_spectrogram => 'Spectrogram';
+
+  @override
+  String get player_visualizer_style_meters => 'Meters';
+
+  @override
+  String get player_visualizer_style_diamonds => 'Diamonds';
 
   @override
   String get player_dock_full_width => 'Full width';

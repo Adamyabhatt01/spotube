@@ -67,6 +67,9 @@ ThemeDefinition sanitizeThemeDefinition(ThemeDefinition definition) {
       sidebarWidth: _optionalPx(definition.layout.sidebarWidth, max: 1000),
       asideWidth: _optionalPx(definition.layout.asideWidth, max: 1000),
       player: definition.layout.player.copyWith(
+        videoMaxHeight: _optionalHeight(
+          definition.layout.player.videoMaxHeight,
+        ),
         visualizer:
             _sanitizePlayerVisualizer(definition.layout.player.visualizer),
       ),
@@ -142,6 +145,13 @@ double _px(double value, {required double max, double fallback = 0}) =>
 double? _optionalPx(double? value, {required double max}) {
   if (value == null || !value.isFinite) return null;
   return value.clamp(0.0, max).toDouble();
+}
+
+/// An optional picture-height cap: null/0 means "no cap", anything else is
+/// clamped to a range mpv can actually decode.
+int? _optionalHeight(int? value) {
+  if (value == null || value <= 0) return null;
+  return value.clamp(144, 2160);
 }
 
 double _between(

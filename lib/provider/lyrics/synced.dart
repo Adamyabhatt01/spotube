@@ -7,6 +7,7 @@ import 'package:spotube/models/lyrics.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/provider/database/database.dart';
 import 'package:spotube/provider/dio/dio_provider.dart';
+import 'package:spotube/services/kv_store/kv_store.dart';
 import 'package:spotube/services/logger/logger.dart';
 import 'package:spotube/services/lyrics/better_lyrics_provider.dart';
 import 'package:spotube/services/lyrics/lrclib_provider.dart';
@@ -66,12 +67,59 @@ void _recordLyricsMiss(String trackId) {
   }
 }
 
-/// Clears the miss and in-flight maps. Test-only: static lyric state would
-/// otherwise leak between cases.
+/// Tracks with a plain (unsynced) cache row whose upgrade to synced lyrics
+/// was already attempted recently, mapped to when the attempt completed.
+///
+/// A plain row is a *partial* hit, not a final answer: the next load is
+/// allowed one upgrade attempt through the provider chain, and this memo
+/// keeps that attempt from re-running on every revisit of a track that
+/// genuinely has no synced version anywhere. Bounded like the miss cache.
+final Map<String, DateTime> _lyricsUpgradeAttempts = {};
+
+/// How long a completed upgrade attempt suppresses the next one.
+const _lyricsUpgradeTtl = Duration(hours: 24);
+
+/// Cap on remembered upgrade attempts.
+const _maxLyricsUpgradeAttempts = 200;
+
+@visibleForTesting
+bool isFreshLyricsUpgradeAttempt(String trackId) {
+  final recordedAt = _lyricsUpgradeAttempts[trackId];
+  if (recordedAt == null) return false;
+  if (DateTime.now().difference(recordedAt) > _lyricsUpgradeTtl) {
+    _lyricsUpgradeAttempts.remove(trackId);
+    return false;
+  }
+  return true;
+}
+
+void _recordLyricsUpgradeAttempt(String trackId) {
+  _lyricsUpgradeAttempts[trackId] = DateTime.now();
+  while (_lyricsUpgradeAttempts.length > _maxLyricsUpgradeAttempts) {
+    _lyricsUpgradeAttempts.remove(_lyricsUpgradeAttempts.keys.first);
+  }
+}
+
+/// Clears the miss and upgrade-attempt memos for one track, so an explicit
+/// retry (the lyrics page's retry button, a theme's `prefetchLyrics`
+/// action) re-runs the whole provider chain instead of serving the memo.
+///
+/// This deliberately does not touch the database cache: a track with
+/// cached synced lyrics still serves those, and a track with cached plain
+/// lyrics gets exactly one new upgrade attempt on the next load.
+void clearLyricsRetryState(String trackId) {
+  _lyricsMisses.remove(trackId);
+  _lyricsUpgradeAttempts.remove(trackId);
+}
+
+/// Clears the miss, upgrade-attempt and in-flight maps. Test-only: static
+/// lyric state would otherwise leak between cases.
 @visibleForTesting
 void clearLyricsFetchState() {
   _lyricsMisses.clear();
+  _lyricsUpgradeAttempts.clear();
   _lyricsInFlight.clear();
+  debugLyricsCascadeBudget = lyricsCascadeBudget;
 }
 
 /// Wall-clock ceiling for the whole provider cascade (all providers
@@ -81,6 +129,12 @@ void clearLyricsFetchState() {
 /// 30 s never fires on a healthy network (each provider answers in ~1 s) and
 /// on timeout the held plain fallback still wins over a miss.
 const lyricsCascadeBudget = Duration(seconds: 30);
+
+/// The budget the cascade actually races. Identical to
+/// [lyricsCascadeBudget] in production; tests shrink it through
+/// [clearLyricsFetchState]'s reset rather than waiting out 30 s.
+@visibleForTesting
+Duration debugLyricsCascadeBudget = lyricsCascadeBudget;
 
 /// Expected "this track has no lyrics" outcome, as opposed to a provider
 /// failure. The UI renders both as the no-lyrics state, but only a real
@@ -158,7 +212,20 @@ class SyncedLyricsNotifier
         throw const LyricsUnavailableException();
       }
 
-      if (lyrics == null && track is SpotubeFullTrackObject) {
+      // A cached plain row is a partial hit, not a final answer. Serving it
+      // without asking the providers again — the old behaviour — stranded
+      // every track whose first fetch happened to land a plain answer (or
+      // whose synced source was briefly down) on plain lyrics forever: the
+      // chain below only ran when the cache was empty, so a synced upgrade
+      // could never arrive. A plain row earns one upgrade attempt per
+      // [_lyricsUpgradeTtl]; a synced row is final and never re-fetched.
+      final hasPlainCache = fromCache != null && !fromCache.isSynced;
+      final upgradeSuppressed =
+          hasPlainCache && isFreshLyricsUpgradeAttempt(track.id);
+      var cascadeTimedOut = false;
+
+      if (track is SpotubeFullTrackObject &&
+          (fromCache == null || (hasPlainCache && !upgradeSuppressed))) {
         // Only online tracks have provider-backed lyrics; local files have
         // none to fetch. Try each provider in priority order, isolating
         // failures so one broken source cannot prevent later providers.
@@ -187,26 +254,50 @@ class SyncedLyricsNotifier
             }
             return null;
           })()
-              .timeout(lyricsCascadeBudget);
+              .timeout(debugLyricsCascadeBudget);
         } on TimeoutException catch (e, stackTrace) {
+          cascadeTimedOut = true;
           AppLogger.reportError(
             e,
             stackTrace,
-            'lyrics cascade budget $lyricsCascadeBudget',
+            'lyrics cascade budget $debugLyricsCascadeBudget',
           );
         }
-        lyrics = syncedWinner ?? plainFallback;
+        if (syncedWinner != null) {
+          lyrics = syncedWinner;
+        } else if (fromCache == null) {
+          lyrics = plainFallback;
+        }
+        // With a plain cache row and no synced winner, `lyrics` still holds
+        // the cached plain answer — a completed upgrade attempt that found
+        // nothing new must not turn a readable panel into an error.
+        if (!cascadeTimedOut && hasPlainCache && syncedWinner == null) {
+          _recordLyricsUpgradeAttempt(track.id);
+        }
       }
 
       if (lyrics == null || !lyrics.hasContent) {
         // Reachable only for a real track (a null track throws above), so
-        // the miss is always attributable to this id.
-        _recordLyricsMiss(track.id);
+        // the miss is always attributable to this id. A cascade that ran
+        // out of budget says nothing about whether lyrics exist — recording
+        // it as a miss would suppress retries for a day after one slow
+        // network — so only a completed cascade records one.
+        if (!cascadeTimedOut) {
+          _recordLyricsMiss(track.id);
+        }
         throw const LyricsUnavailableException();
       }
 
-      final shouldWrite =
-          fromCache == null || (lyrics.hasContent && lyrics.isSynced);
+      // A successful answer (fresh or upgraded) retires any recorded miss;
+      // a synced answer also retires the upgrade memo, since synced cache
+      // rows never trigger an upgrade attempt again.
+      _lyricsMisses.remove(track.id);
+      if (lyrics.isSynced) {
+        _lyricsUpgradeAttempts.remove(track.id);
+      }
+
+      final shouldWrite = fromCache == null ||
+          (lyrics.hasContent && lyrics.isSynced && !fromCache.isSynced);
       if (shouldWrite) {
         // Replace rather than append, so a track never accumulates rows that
         // the read above then has to arbitrate between. One transaction, so a
@@ -258,7 +349,105 @@ class SyncedLyricsNotifier
   }
 }
 
+/// The `read` capability [prefetchLyrics] needs, satisfied by both a
+/// `ProviderContainer` (the theme action dispatcher) and a `WidgetRef`
+/// (theme bindings, the lyrics page) via their `.read` tear-offs.
+typedef LyricsReader = T Function<T>(ProviderListenable<T> provider);
+
+/// Warms the lyrics cache for [track] without any widget subscribing.
+///
+/// Reading the family's future starts (or joins, via the single-flight map)
+/// the same resolution the lyrics page would run — cache first, then the
+/// provider chain — and leaves the result in `lyrics_table`, so the track
+/// opens with lyrics already on screen when it is played. Every failure,
+/// including the expected "this track has no lyrics", resolves to `null`:
+/// prefetching is best-effort by definition and must never surface an error
+/// for a track nobody has opened yet.
+///
+/// This is the host API behind the theme `prefetchLyrics` action and the
+/// next-track warm in the theme bindings: a theme (or the host itself) can
+/// ask for the upcoming track's lyrics while the current one is still
+/// playing. It respects the miss and upgrade-attempt memos, so warming a
+/// track that is known to have no (or no synced) lyrics costs no network.
+/// Forcing a re-check is [clearLyricsRetryState]'s job, not prefetch's.
+Future<SubtitleSimple?> prefetchLyrics(
+  LyricsReader read,
+  SpotubeTrackObject? track,
+) async {
+  if (track == null) return null;
+  try {
+    return await read(syncedLyricsProvider(track).future);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Warms lyrics for several tracks, at most [concurrency] resolutions at a
+/// time, de-duplicated by track id and skipping nulls.
+///
+/// Sequential batches of [concurrency]: each resolution is already
+/// budget-bounded (see [lyricsCascadeBudget]) and single-flighted, so
+/// parallelising further would only multiply concurrent stalls.
+Future<void> prefetchLyricsForTracks(
+  LyricsReader read,
+  Iterable<SpotubeTrackObject?> tracks, {
+  int concurrency = 3,
+}) async {
+  final seen = <String>{};
+  final queue = <SpotubeTrackObject>[];
+  for (final track in tracks) {
+    if (track == null || !seen.add(track.id)) continue;
+    queue.add(track);
+  }
+  final width = concurrency < 1 ? 1 : concurrency;
+  for (var start = 0; start < queue.length; start += width) {
+    final batch = queue.skip(start).take(width);
+    await Future.wait(batch.map((track) => prefetchLyrics(read, track)));
+  }
+}
+
+/// Session-wide default lyric offset in seconds, used for tracks without a
+/// saved per-track offset (see [lyricsOffsetsProvider]).
 final syncedLyricsDelayProvider = StateProvider<int>((ref) => 0);
+
+/// Per-track lyric offsets in milliseconds, persisted across restarts.
+///
+/// Positive means the lyrics are shown later: the line is highlighted when
+/// playback reaches its timestamp plus the offset. That is the correction for
+/// lyrics that run ahead of the audio (the common case when the played source
+/// is a different edit of the song than the one the timeline was authored
+/// for).
+final lyricsOffsetsProvider =
+    NotifierProvider<LyricsOffsets, Map<String, int>>(LyricsOffsets.new);
+
+class LyricsOffsets extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => KVStoreService.lyricsOffsets();
+
+  /// Saves [milliseconds] for [trackId]; zero clears the entry so the track
+  /// falls back to the global default again.
+  void set(String trackId, int milliseconds) {
+    final next = {...state};
+    if (milliseconds == 0) {
+      next.remove(trackId);
+    } else {
+      next[trackId] = milliseconds;
+    }
+    state = next;
+    unawaited(KVStoreService.setLyricsOffset(trackId, milliseconds));
+  }
+}
+
+/// Milliseconds to shift the lyric clock for [trackId]: its saved offset when
+/// one exists, the global default otherwise.
+int lyricOffsetMs({
+  required Map<String, int> perTrack,
+  required int globalSeconds,
+  required String? trackId,
+}) {
+  final saved = trackId == null ? null : perTrack[trackId];
+  return saved ?? globalSeconds * 1000;
+}
 
 final syncedLyricsProvider = AsyncNotifierProviderFamily<SyncedLyricsNotifier,
     SubtitleSimple, SpotubeTrackObject?>(

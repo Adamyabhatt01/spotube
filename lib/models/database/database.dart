@@ -92,7 +92,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 37;
+  int get schemaVersion => 38;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1192,6 +1192,26 @@ WHERE history_table.type = 'track'
               await m.addColumn(
                 schema.preferencesTable,
                 schema.preferencesTable.syncOnStartup,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from37To38: (m, schema) async {
+          try {
+            // User bottom-bar visualizer fade strength. Nullable, so
+            // existing rows keep the default fade without a backfill.
+            final columns = await m.database
+                .customSelect("PRAGMA table_info('preferences_table')")
+                .get();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
+            if (!names.contains('player_visualizer_fade')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.playerVisualizerFade,
               );
             }
           } catch (e, stack) {

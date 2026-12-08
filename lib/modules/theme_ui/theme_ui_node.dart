@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -212,7 +213,8 @@ class ThemeUiNodeView extends StatelessWidget {
       'wrap' => _wrap(context, props, children),
       'padding' => _padding(context, props, children),
       'align' => _align(context, props, children),
-      'expanded' => _expanded(props, children, wrapChild: wrapFlexContent),
+      'expanded' =>
+        _expanded(context, props, children, wrapChild: wrapFlexContent),
       'scroll' => _scroll(context, props, children),
       'box' => _box(context, props, children),
       'grid' => _grid(context, props, children),
@@ -227,7 +229,7 @@ class ThemeUiNodeView extends StatelessWidget {
       'card' => _card(context, props, children),
       'search' => _search(context, props),
       'divider' => _divider(context, props),
-      'spacer' => _spacer(props, wrapChild: wrapFlexContent),
+      'spacer' => _spacer(context, props, wrapChild: wrapFlexContent),
       'gap' => _gap(context, props),
       'conditional' => _conditional(context, props, children),
       'template' => _template(context, props, children),

@@ -1,5 +1,4 @@
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:sliding_up_panel/sliding_up_panel.dart';
@@ -72,16 +71,12 @@ class RadioPlayerCollapsedSection extends HookConsumerWidget {
         ref.watch(radioPlaybackControllerProvider.select((s) => s.isRadio));
     final theme = Theme.of(context);
 
-    final shouldShow = useState(true);
+    final shouldShow = ref.watch(playerPanelCollapsed);
     final blurFrozen = ref.watch(chromeBlurFrozen);
-
-    ref.listen(navigationPanelHeight, (_, height) {
-      shouldShow.value = height.ceil() == 50;
-    });
 
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 250),
-      child: canShow && shouldShow.value
+      child: canShow && shouldShow
           ? Padding(
               padding: const EdgeInsets.all(5),
               child: SurfaceCard(

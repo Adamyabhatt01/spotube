@@ -182,7 +182,7 @@ class TrackOptions extends HookConsumerWidget {
               onTapItem?.call();
             },
             leading: const Icon(SpotubeIcons.play),
-            title: const Text('See video'),
+            title: Text(context.l10n.watch_video),
           ),
         if (isAuthenticated && !isLocalTrack) ...[
           ButtonTile(

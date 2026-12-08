@@ -178,6 +178,12 @@ class PreferencesTable extends Table {
   /// with no default on purpose: existing rows need no data migration.
   RealColumn get playerVisualizerBrightness => real().nullable()();
 
+  /// User strength of the bottom bar's black spectrum fade (0..1, in 0.1
+  /// steps). It scales the `barSpectrumFade` gradient alphas: 1 is the
+  /// historic look, 0 removes the fade. Null means "use the default fade",
+  /// so existing rows need no backfill.
+  RealColumn get playerVisualizerFade => real().nullable()();
+
   /// User's collapse toggle for the sidebar. Binds `app.sidebarCollapsed`;
   /// `toggleSidebar` flips it.
   BoolColumn get sidebarCollapsed =>
@@ -268,6 +274,7 @@ class PreferencesTable extends Table {
       playerVisualizer: false,
       playerVisualizerStyle: VisualizerStyle.bars,
       playerVisualizerBrightness: null,
+      playerVisualizerFade: null,
       sidebarCollapsed: false,
       asideOpen: true,
       lastUpdateCheckMs: 0,

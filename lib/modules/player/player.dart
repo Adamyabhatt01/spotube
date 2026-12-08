@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:auto_route/auto_route.dart';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -23,6 +25,7 @@ import 'package:spotube/modules/root/spotube_navigation_bar.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/metadata_plugin/audio_source/quality_label.dart';
 import 'package:spotube/provider/server/active_track_sources.dart';
+import 'package:spotube/provider/video_player/video_session.dart';
 import 'package:spotube/provider/volume_provider.dart';
 
 class PlayerView extends HookConsumerWidget {
@@ -45,13 +48,15 @@ class PlayerView extends HookConsumerWidget {
     final mediaQuery = MediaQuery.sizeOf(context);
     final qualityLabel = ref.watch(audioSourceQualityLabelProvider);
 
-    final shouldHide = useState(true);
+    final shouldHide = ref.watch(playerPanelCollapsed);
+    // The sheet is a full-screen BackdropFilter: while it moves, the parallax
+    // page behind it moves too, so the filter re-rasterizes every frame. Drop
+    // it for the duration of the drag and restore the theme sigma at rest.
+    final sheetMoving = ref.watch(
+      navigationPanelHeight.select((height) => height > 0),
+    );
 
-    ref.listen(navigationPanelHeight, (_, height) {
-      shouldHide.value = height.ceil() == 50;
-    });
-
-    if (shouldHide.value) {
+    if (shouldHide) {
       return const SizedBox();
     }
 
@@ -91,6 +96,7 @@ class PlayerView extends HookConsumerWidget {
       child: SurfaceCard(
         borderWidth: 0,
         surfaceOpacity: 0.9,
+        surfaceBlur: sheetMoving ? 0 : theme.surfaceBlur,
         padding: EdgeInsets.zero,
         child: Scaffold(
           backgroundColor: Colors.transparent,
@@ -238,6 +244,36 @@ class PlayerView extends HookConsumerWidget {
                       const SizedBox(width: 10),
                     ],
                   ),
+                  // Full-width so a longer locale wraps instead of squeezing
+                  // a third button into the queue/lyrics row.
+                  if (currentActiveTrack != null && !isLocalTrack) ...[
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlineButton(
+                          leading: const Icon(SpotubeIcons.video),
+                          child: Text(context.l10n.watch_video),
+                          onPressed: () {
+                            final track = currentActiveTrack;
+                            // The sheet is a footer over the shell; close it
+                            // so backing out of the video lands on the shell
+                            // rather than on a still-open player.
+                            panelController.close();
+                            unawaited(
+                              ref
+                                  .read(videoPlaybackProvider.notifier)
+                                  .watchTrack(track),
+                            );
+                            context.pushRoute(
+                              VideoRoute(videoId: routeKeyForTrack(track)),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 25),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

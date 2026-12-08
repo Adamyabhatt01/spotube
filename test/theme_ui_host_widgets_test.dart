@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spotube/collections/spotube_icons.dart';
 import 'package:spotube/components/playbutton_view/collection_row_policy.dart';
 import 'package:spotube/l10n/generated/app_localizations.dart';
 import 'package:spotube/models/database/database.dart';
@@ -185,8 +186,8 @@ Future<void> _pump(
 
 void main() {
   group('the catalogue', () {
-    test('is closed, thirteen widgets deep', () {
-      expect(ThemeUiHostWidgets.ids, hasLength(13));
+    test('is closed, fourteen widgets deep', () {
+      expect(ThemeUiHostWidgets.ids, hasLength(14));
       expect(
           ThemeUiHostWidgets.allowedProps.keys.toSet(), ThemeUiHostWidgets.ids);
     });
@@ -725,6 +726,25 @@ void main() {
       );
     });
 
+    test('lyrics.view reads a zoom, a controls mode and nothing else', () {
+      expect(ThemeUiHostWidgets.unknownProps('lyrics.view', {'zoom': 72}),
+          isEmpty);
+      expect(
+        ThemeUiHostWidgets.unknownProps(
+          'lyrics.view',
+          {'zoom': 72, 'controls': 'offset'},
+        ),
+        isEmpty,
+      );
+      expect(
+        ThemeUiHostWidgets.unknownProps(
+          'lyrics.view',
+          {'zoom': 72, 'align': 'center'},
+        ),
+        ['align'],
+      );
+    });
+
     testWidgets('a missing capability hides the widget', (tester) async {
       await _pump(
         tester,
@@ -837,6 +857,67 @@ void main() {
       );
 
       expect(find.byType(HomeSearchBar), findsOneWidget);
+    });
+
+    testWidgets('a squeezed search field keeps its text and drops its icon',
+        (tester) async {
+      tester.view.physicalSize = const Size(160, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        ThemeUiNodeView(
+          node: _hostNode('search.field', {'placeholder': 'Find anything'}),
+          runtime: _runtime(),
+        ),
+        overrides: _baseOverrides(),
+      );
+
+      // Decoration gives way to the text: no leading icon, tighter padding,
+      // placeholder still drawn at its normal size.
+      expect(find.byIcon(SpotubeIcons.search), findsNothing);
+      expect(find.text('Find anything'), findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.padding, const EdgeInsets.symmetric(horizontal: 2));
+      expect(field.textAlign, TextAlign.start);
+    });
+
+    testWidgets('a roomy search field keeps its icon', (tester) async {
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        ThemeUiNodeView(
+          node: _hostNode('search.field', {'placeholder': 'Find anything'}),
+          runtime: _runtime(),
+        ),
+        overrides: _baseOverrides(),
+      );
+
+      expect(find.byIcon(SpotubeIcons.search), findsOneWidget);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.padding, const EdgeInsets.symmetric(horizontal: 14));
+      // A field with room to spare centres its text.
+      expect(field.textAlign, TextAlign.center);
+    });
+
+    testWidgets('a half-window search field centres its text', (tester) async {
+      tester.view.physicalSize = const Size(260, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(
+        tester,
+        ThemeUiNodeView(
+          node: _hostNode('search.field', {'placeholder': 'Find anything'}),
+          runtime: _runtime(),
+        ),
+        overrides: _baseOverrides(),
+      );
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.textAlign, TextAlign.center);
+      expect(find.byIcon(SpotubeIcons.search), findsOneWidget);
     });
 
     testWidgets('a scoped field publishes to its own query binding',

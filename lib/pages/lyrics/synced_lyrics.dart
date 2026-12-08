@@ -16,10 +16,17 @@ import 'package:spotube/provider/audio_player/audio_player_port.dart';
 import 'package:spotube/provider/lyrics/synced.dart';
 import 'package:spotube/services/logger/logger.dart';
 
+/// The overlays [SyncedLyrics] can draw over the list.
+enum LyricsControl { offset, zoom }
+
 class SyncedLyrics extends HookConsumerWidget {
-  final PaletteColor palette;
+  final PaletteColor? palette;
   final bool? isModal;
   final int defaultTextZoom;
+
+  /// Which overlays are drawn. The aside embeds this list as a panel, so it
+  /// asks for the offset control only (or nothing at all).
+  final Set<LyricsControl> controls;
 
   /// Whether an artwork backdrop sits behind the lyrics. Palette text
   /// is only used over real artwork; otherwise theme roles apply so
@@ -27,10 +34,11 @@ class SyncedLyrics extends HookConsumerWidget {
   final bool hasArtwork;
 
   const SyncedLyrics({
-    required this.palette,
+    this.palette,
     required this.hasArtwork,
     this.isModal,
     this.defaultTextZoom = 100,
+    this.controls = const {LyricsControl.offset, LyricsControl.zoom},
     super.key,
   });
 
@@ -44,7 +52,22 @@ class SyncedLyrics extends HookConsumerWidget {
 
     final controller = useAutoScrollController();
 
-    final delay = ref.watch(syncedLyricsDelayProvider);
+    final offsets = ref.watch(lyricsOffsetsProvider);
+    final offsetMs = lyricOffsetMs(
+      perTrack: offsets,
+      globalSeconds: ref.watch(syncedLyricsDelayProvider),
+      trackId: activeTrack?.id,
+    );
+
+    // The user's way out of a memoised miss and of a plain cache row that
+    // already spent its upgrade attempt: clear both memos for this track
+    // and re-resolve. Invalidating alone would just re-serve the memo.
+    void retryLyrics() {
+      final track = activeTrack;
+      if (track == null) return;
+      clearLyricsRetryState(track.id);
+      ref.invalidate(syncedLyricsProvider(track));
+    }
 
     final timedLyricsQuery = ref.watch(syncedLyricsProvider(activeTrack));
 
@@ -56,7 +79,7 @@ class SyncedLyrics extends HookConsumerWidget {
     final currentTime = useSyncedLyrics(
       ref,
       lyricValue?.lyrics ?? const [],
-      delay,
+      offsetMs,
     );
     final textZoomLevel = useState<int>(defaultTextZoom);
 
@@ -70,7 +93,6 @@ class SyncedLyrics extends HookConsumerWidget {
           duration: const Duration(milliseconds: 500),
           curve: Curves.easeInOut,
         );
-        ref.read(syncedLyricsDelayProvider.notifier).state = 0;
       },
     );
 
@@ -78,12 +100,14 @@ class SyncedLyrics extends HookConsumerWidget {
             ? typography.h3
             : typography.h4.copyWith(fontSize: 25))
         .copyWith(
-      color: hasArtwork ? palette.titleTextColor : theme.colorScheme.foreground,
+      color: hasArtwork
+          ? palette?.titleTextColor ?? theme.colorScheme.foreground
+          : theme.colorScheme.foreground,
     );
 
     final bodyTextTheme = typography.large.copyWith(
       color: hasArtwork
-          ? palette.bodyTextColor
+          ? palette?.bodyTextColor ?? theme.colorScheme.mutedForeground
           : theme.colorScheme.mutedForeground,
     );
 
@@ -213,10 +237,10 @@ class SyncedLyrics extends HookConsumerWidget {
                                   cursor: SystemMouseCursors.click,
                                   child: GestureDetector(
                                     onTap: () async {
-                                      final time = Duration(
-                                        seconds:
-                                            lyricSlice.time.inSeconds - delay,
-                                      );
+                                      // The inverse of [lyricClock]: seek to
+                                      // when the tapped line is actually sung.
+                                      final time = lyricSlice.time +
+                                          Duration(milliseconds: offsetMs);
                                       if (time >
                                               ref
                                                   .read(audioPlayerPortProvider)
@@ -256,69 +280,112 @@ class SyncedLyrics extends HookConsumerWidget {
               const SliverToBoxAdapter(
                 child: Icon(SpotubeIcons.noLyrics, size: 60),
               ),
+              const SliverGap(16),
+              SliverToBoxAdapter(
+                child: Center(
+                  child: Button.text(
+                    leading: const Icon(SpotubeIcons.refresh),
+                    onPressed: retryLyrics,
+                    child: Text(context.l10n.retry),
+                  ),
+                ),
+              ),
             ] else if (isStaticLyrics == true)
               SliverFillRemaining(
                 child: Center(
-                  child: RichText(
-                    textAlign: TextAlign.center,
-                    text: TextSpan(
-                      style: bodyTextTheme,
-                      children: [
-                        TextSpan(
-                          text: context.l10n.synced_lyrics_not_available,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      RichText(
+                        textAlign: TextAlign.center,
+                        text: TextSpan(
+                          style: bodyTextTheme,
+                          children: [
+                            TextSpan(
+                              text: context.l10n.synced_lyrics_not_available,
+                            ),
+                            TextSpan(
+                              text: " ${context.l10n.plain_lyrics} ",
+                              style: typography.large.copyWith(
+                                color: hasArtwork
+                                    ? palette?.bodyTextColor ??
+                                        theme.colorScheme.primary
+                                    : theme.colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            TextSpan(text: context.l10n.tab_instead),
+                          ],
                         ),
-                        TextSpan(
-                          text: " ${context.l10n.plain_lyrics} ",
-                          style: typography.large.copyWith(
-                            color: hasArtwork
-                                ? palette.bodyTextColor
-                                : theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        TextSpan(text: context.l10n.tab_instead),
-                      ],
-                    ),
+                      ),
+                      const Gap(16),
+                      // The plain row may simply never have had its upgrade
+                      // attempt yet succeeded — retry is the upgrade.
+                      Button.text(
+                        leading: const Icon(SpotubeIcons.refresh),
+                        onPressed: retryLyrics,
+                        child: Text(context.l10n.retry),
+                      ),
+                    ],
                   ),
                 ),
               ),
           ],
         ),
-        Align(
-          alignment: Alignment.bottomRight,
-          child: Builder(builder: (context) {
-            final actions = [
-              ZoomControls(
-                value: delay,
-                onChanged: (value) =>
-                    ref.read(syncedLyricsDelayProvider.notifier).state = value,
-                interval: 1,
-                unit: "s",
-                increaseIcon: const Icon(SpotubeIcons.add),
-                decreaseIcon: const Icon(SpotubeIcons.remove),
-                direction: isModal == true ? Axis.horizontal : Axis.vertical,
-              ),
-              ZoomControls(
-                value: textZoomLevel.value,
-                onChanged: (value) => textZoomLevel.value = value,
-                min: 50,
-                max: 200,
-              ),
-            ];
+        if (controls.isNotEmpty)
+          Align(
+            alignment: Alignment.bottomRight,
+            child: Builder(builder: (context) {
+              final actions = [
+                if (controls.contains(LyricsControl.offset))
+                  ZoomControls(
+                    value: offsetMs,
+                    onChanged: (value) {
+                      final trackId =
+                          ref.read(audioPlayerProvider).activeTrack?.id;
+                      if (trackId != null) {
+                        ref.read(lyricsOffsetsProvider.notifier).set(
+                              trackId,
+                              value,
+                            );
+                      } else {
+                        ref.read(syncedLyricsDelayProvider.notifier).state =
+                            (value / 1000).round();
+                      }
+                    },
+                    min: -10000,
+                    max: 10000,
+                    interval: 100,
+                    unit: "ms",
+                    format: (value) =>
+                        '${value > 0 ? "+" : ""}${(value / 1000).toStringAsFixed(1)}s',
+                    increaseIcon: const Icon(SpotubeIcons.add),
+                    decreaseIcon: const Icon(SpotubeIcons.remove),
+                    direction:
+                        isModal == true ? Axis.horizontal : Axis.vertical,
+                  ),
+                if (controls.contains(LyricsControl.zoom))
+                  ZoomControls(
+                    value: textZoomLevel.value,
+                    onChanged: (value) => textZoomLevel.value = value,
+                    min: 50,
+                    max: 200,
+                  ),
+              ];
 
-            return isModal == true
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: actions,
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: actions,
-                  );
-          }),
-        ),
+              return isModal == true
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: actions,
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: actions,
+                    );
+            }),
+          ),
       ],
     );
   }

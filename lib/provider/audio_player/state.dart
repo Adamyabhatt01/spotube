@@ -55,6 +55,21 @@ class AudioPlayerState with _$AudioPlayerState {
     return tracks[currentIndex];
   }
 
+  /// The track [offset] places after the active one in queue order
+  /// (`1` is next), or null when there is none. With loop-all the queue
+  /// wraps; loop-one never advances. Shuffle playback order is owned by
+  /// the player backend, so under shuffle this is the linear successor —
+  /// a best-effort answer for prefetch-style consumers, never for transport.
+  SpotubeTrackObject? trackAtOffset(int offset) {
+    if (currentIndex < 0 || currentIndex >= tracks.length) return null;
+    final index = currentIndex + offset;
+    if (index >= 0 && index < tracks.length) return tracks[index];
+    if (loopMode == PlaylistMode.loop) {
+      return tracks[index % tracks.length];
+    }
+    return null;
+  }
+
   /// Pure list predicates so UI can `select` a field (e.g. `tracks`) and
   /// still reuse the exact queue-membership semantics below without
   /// watching the whole state.

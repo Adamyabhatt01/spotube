@@ -308,11 +308,12 @@ class _AudioVisualizerPainter extends CustomPainter {
   }
 
   void _trackLine(Canvas canvas, Size size, double y) {
+    if (track.a == 0) return;
     canvas.drawLine(
       Offset(0, y),
       Offset(size.width, y),
       Paint()
-        ..color = track.withValues(alpha: 0.4)
+        ..color = track.withValues(alpha: track.a * 0.4)
         ..strokeWidth = 1,
     );
   }
@@ -341,10 +342,22 @@ class _AudioVisualizerPainter extends CustomPainter {
         _paintWave(canvas, size);
       case VisualizerStyle.area:
         _paintArea(canvas, size);
-      case VisualizerStyle.line:
-        _paintLine(canvas, size);
       case VisualizerStyle.ridgelines:
         _paintRidgelines(canvas, size);
+      case VisualizerStyle.ribbon:
+        _paintRibbon(canvas, size);
+      case VisualizerStyle.skyline:
+        _paintSkyline(canvas, size);
+      case VisualizerStyle.strings:
+        _paintStrings(canvas, size);
+      case VisualizerStyle.aurora:
+        _paintAurora(canvas, size);
+      case VisualizerStyle.spectrogram:
+        _paintSpectrogram(canvas, size);
+      case VisualizerStyle.meters:
+        _paintMeters(canvas, size);
+      case VisualizerStyle.diamonds:
+        _paintDiamonds(canvas, size);
     }
   }
 
@@ -931,35 +944,6 @@ class _AudioVisualizerPainter extends CustomPainter {
     _trackLine(canvas, size, size.height - 1);
   }
 
-  // ---- line ---------------------------------------------------------------
-
-  void _paintLine(Canvas canvas, Size size) {
-    final count = _gridColumns(size, 16, max: 320);
-    final baseY = size.height;
-    final maxHeight = size.height * 0.78;
-    final accent = _vivid(color);
-    final path = _spectrumPath(_smooth(_values(count)), size, baseY, maxHeight);
-    if (glow) {
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = accent.withValues(alpha: 0.5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
-      );
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.25
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
   // ---- ridgelines (linear waterfall; real history) -----------------------
 
   void _paintRidgelines(Canvas canvas, Size size) {
@@ -1008,6 +992,318 @@ class _AudioVisualizerPainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round,
       );
     }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- ribbon (layered spectrum ridge) ------------------------------------
+  //
+  // Three filled spectrum sheets stacked back to front, each shorter and
+  // more transparent than the one behind it, so the silhouette reads like a
+  // mountain ridge. Shape comes only from the real bands.
+
+  void _paintRibbon(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    final count = _gridColumns(size, 16, max: 160);
+    final values = _smooth(_values(count));
+    final baseY = size.height;
+
+    for (var layer = 2; layer >= 0; layer--) {
+      final scale = 0.9 - layer * 0.22;
+      final maxHeight = size.height * 0.82 * scale;
+      final path = _spectrumPath(values, size, baseY, maxHeight)
+        ..lineTo(size.width, baseY)
+        ..lineTo(0, baseY)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = _levelColor(accent, 1 - layer / 3)
+              .withValues(alpha: 0.35 + layer * 0.15),
+      );
+    }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- skyline (wide blocks with lit windows) -----------------------------
+  //
+  // One wide block per frequency region: a translucent body, a bright roof
+  // line and window rows that follow the level. Width-aware column count.
+
+  void _paintSkyline(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    final baseline = size.height;
+    final maxHeight = size.height * 0.8;
+    final columns = _gridColumns(size, 28, max: 40);
+    final cell = size.width / columns;
+    final values = _smooth(_values(columns));
+    final window = math.max(2.0, cell * 0.1);
+
+    for (var i = 0; i < columns; i++) {
+      final v = values[i].clamp(0.0, 1.0).toDouble();
+      final height = v * maxHeight;
+      final left = i * cell + 2;
+      final width = math.max(1.0, cell - 4);
+      final tone = _levelColor(accent, i / math.max(1, columns - 1));
+
+      canvas.drawRect(
+        Rect.fromLTRB(left, baseline - height, left + width, baseline),
+        Paint()..color = tone.withValues(alpha: 0.28),
+      );
+      canvas.drawRect(
+        Rect.fromLTRB(
+            left, baseline - height, left + width, baseline - height + 2),
+        Paint()..color = tone,
+      );
+
+      // Windows: two per row, every third row, while the block is tall enough.
+      final rows = (height / (window * 3)).floor();
+      for (var r = 0; r < rows; r += 2) {
+        final y = baseline - height + window * 2 + r * window * 3;
+        if (y + window > baseline) break;
+        canvas.drawRect(
+          Rect.fromLTWH(left + width * 0.22, y, window, window),
+          Paint()..color = tone.withValues(alpha: 0.5),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(left + width * 0.6, y, window, window),
+          Paint()..color = tone.withValues(alpha: 0.5),
+        );
+      }
+    }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- strings (vertical plucked strings) --------------------------------
+  //
+  // One string per column, bowed sideways by its band: a sine-shaped
+  // displacement peaking mid-height, alternating direction per string. No
+  // waveform source is needed (the app exposes spectrum bands only).
+
+  void _paintStrings(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    final columns = _gridColumns(size, 11, max: 48);
+    final values = _values(columns);
+    final cell = size.width / columns;
+    const steps = 24;
+
+    for (var i = 0; i < columns; i++) {
+      final v = values[i].clamp(0.0, 1.0).toDouble();
+      final x = (i + 0.5) * cell;
+      final bow = cell * 1.8 * v * (i.isEven ? 1 : -1);
+      final path = Path();
+      for (var s = 0; s <= steps; s++) {
+        final l = s / steps;
+        final envelope = math.sin(l * math.pi);
+        final dx = x + bow * envelope * math.sin(l * math.pi * 2);
+        final y = l * size.height;
+        if (s == 0) {
+          path.moveTo(dx, y);
+        } else {
+          path.lineTo(dx, y);
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = _levelColor(accent, i / math.max(1, columns - 1))
+              .withValues(alpha: 0.55 + 0.45 * v)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.0, cell * 0.16)
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+
+  // ---- aurora (translucent curtains) -------------------------------------
+  //
+  // Five curtains, each a filled band whose fold phase and amplitude come
+  // from the mids and the band under it. Static per frame: the shape changes
+  // only when the music does.
+
+  void _paintAurora(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    final count = _gridColumns(size, 8, max: 120);
+    final values = _smooth(_values(count));
+    final mid = _bandValue(bands, bands.length ~/ 2, bands.length);
+
+    for (var layer = 0; layer < 5; layer++) {
+      final t = layer / 4;
+      final baseY = size.height * (0.35 + t * 0.35);
+      final amp = size.height * (0.06 + mid * 0.22) * (1 - t * 0.4);
+      final path = Path()..moveTo(0, size.height);
+      for (var i = 0; i < count; i++) {
+        final x = i * size.width / math.max(1, count - 1);
+        final v = values[i].clamp(0.0, 1.0).toDouble();
+        final y = baseY +
+            math.sin(i / count * math.pi * 5 + layer * 1.7) * amp +
+            math.sin(i / count * math.pi * 13 - layer) * amp * 0.35 -
+            v * size.height * 0.12;
+        path.lineTo(x, y);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = _levelColor(accent, 0.25 + t * 0.6)
+              .withValues(alpha: 0.10 + mid * 0.12),
+      );
+    }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- spectrogram (scrolling heatmap) ------------------------------------
+  //
+  // One horizontal strip per real frame in `history`, frequency across,
+  // newest at the bottom. Intensity is bucketed into a few alpha steps per
+  // row so a frame is a handful of batched paths, not thousands of rects.
+
+  void _paintSpectrogram(Canvas canvas, Size size) {
+    if (bands.isEmpty || history.isEmpty) return;
+    final accent = _vivid(color);
+    final columns = _gridColumns(size, 6, max: 160);
+    final rowHeight = math.max(2.0, size.height / kVisualizerHistoryCap);
+    final rows = math.min(
+      history.length,
+      math.max(1, (size.height / rowHeight).floor()),
+    );
+    const buckets = 5;
+
+    for (var r = 0; r < rows; r++) {
+      final frame = history[history.length - rows + r];
+      final y = size.height - (rows - r) * rowHeight;
+      final paths = List<Path>.generate(buckets, (_) => Path());
+      for (var i = 0; i < columns; i++) {
+        final v = _bandValue(frame, i, columns).clamp(0.0, 1.0).toDouble();
+        if (v <= 0.02) continue;
+        final bucket = (v * buckets).ceil().clamp(1, buckets) - 1;
+        final x = i * size.width / columns;
+        paths[bucket].addRect(
+          Rect.fromLTWH(x, y, size.width / columns + 0.5, rowHeight),
+        );
+      }
+      for (var b = 0; b < buckets; b++) {
+        final level = (b + 1) / buckets;
+        canvas.drawPath(
+          paths[b],
+          Paint()
+            ..color = _levelColor(accent, level)
+                .withValues(alpha: 0.12 + level * 0.78),
+        );
+      }
+    }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- meters (three horizontal energy meters) ---------------------------
+  //
+  // Bass, vocal-range and treble energy as stacked horizontal meters, each
+  // filled from its real spectrum slice (the group is a frequency region,
+  // not a source separation).
+
+  void _paintMeters(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    const groups = [
+      FrequencyGroup.bass,
+      FrequencyGroup.vocal,
+      FrequencyGroup.treble,
+    ];
+    final rowHeight = size.height * 0.8 / groups.length;
+    final barHeight = rowHeight * 0.55;
+
+    for (var g = 0; g < groups.length; g++) {
+      final slice = groupBands(bands, groups[g], bandCount: bands.length);
+      final level = slice.isEmpty
+          ? 0.0
+          : (slice.reduce((a, b) => a + b) / slice.length)
+              .clamp(0.0, 1.0)
+              .toDouble();
+      final top =
+          size.height - (g + 1) * rowHeight + (rowHeight - barHeight) / 2;
+      final radius = Radius.circular(barHeight / 2);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(0, top, size.width, top + barHeight),
+          radius,
+        ),
+        Paint()..color = track.withValues(alpha: 0.18),
+      );
+      if (level <= 0) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTRB(0, top, size.width * level, top + barHeight),
+          radius,
+        ),
+        Paint()..color = _levelColor(accent, g / 2).withValues(alpha: 0.92),
+      );
+    }
+    _trackLine(canvas, size, size.height - 1);
+  }
+
+  // ---- diamonds (diamond-cell matrix) ------------------------------------
+  //
+  // Width-aware columns of diamond cells lit from the baseline with the
+  // shared level ramp; the leading diamond is bright.
+
+  void _paintDiamonds(Canvas canvas, Size size) {
+    if (bands.isEmpty) return;
+    final accent = _vivid(color);
+    final baseline = size.height;
+    final maxHeight = size.height * 0.86;
+    final columns = _gridColumns(size, 12, max: 160);
+    final cell = size.width / columns;
+    final rows = (maxHeight / cell).floor().clamp(3, 14);
+    final radius = cell * 0.32;
+    final values = _values(columns);
+
+    final litPaths = List<Path>.generate(rows, (_) => Path());
+    final capPath = Path();
+
+    void addDiamond(Path path, double cx, double cy) {
+      path
+        ..moveTo(cx, cy - radius)
+        ..lineTo(cx + radius, cy)
+        ..lineTo(cx, cy + radius)
+        ..lineTo(cx - radius, cy)
+        ..close();
+    }
+
+    for (var i = 0; i < columns; i++) {
+      final cx = (i + 0.5) * cell;
+      final level = _cellLevel(values[i], rows);
+      for (var r = 0; r < level.full; r++) {
+        addDiamond(litPaths[r], cx, baseline - (r + 0.5) * cell);
+      }
+      final hasPartial = level.fraction > 0.02 && level.full < rows;
+      if (hasPartial) {
+        addDiamond(
+          capPath,
+          cx,
+          baseline - (level.full + level.fraction) * cell,
+        );
+      } else if (level.full > 0) {
+        addDiamond(capPath, cx, baseline - (level.full - 0.5) * cell);
+      }
+    }
+
+    final paint = Paint()..style = PaintingStyle.fill;
+    for (var r = 0; r < rows; r++) {
+      paint.color = _levelColor(accent, rows <= 1 ? 0 : r / (rows - 1))
+          .withValues(alpha: 0.9);
+      canvas.drawPath(litPaths[r], paint);
+    }
+    canvas.drawPath(
+      capPath,
+      Paint()
+        ..color = Color.lerp(_levelColor(accent, 1), Colors.white, 0.3)!
+            .withValues(alpha: 0.95),
+    );
     _trackLine(canvas, size, size.height - 1);
   }
 

@@ -117,4 +117,39 @@ void main() {
     expect(v.style, VisualizerStyle.bars);
     // no extra fields exposed
   });
+
+  test('videoMaxHeight parses and is clamped by the sanitizer', () {
+    final parsed = ThemePlayerLayout.fromJson({'videoMaxHeight': 480});
+    expect(parsed.videoMaxHeight, 480);
+    expect(const ThemePlayerLayout().videoMaxHeight, isNull);
+
+    expect(
+      sanitizeThemeDefinition(_theme({'videoMaxHeight': 480}))
+          .layout
+          .player
+          .videoMaxHeight,
+      480,
+    );
+    expect(
+      sanitizeThemeDefinition(_theme({'videoMaxHeight': 50}))
+          .layout
+          .player
+          .videoMaxHeight,
+      144,
+    );
+    expect(
+      sanitizeThemeDefinition(_theme({'videoMaxHeight': 99999}))
+          .layout
+          .player
+          .videoMaxHeight,
+      2160,
+    );
+    expect(
+      sanitizeThemeDefinition(_theme({'videoMaxHeight': 0}))
+          .layout
+          .player
+          .videoMaxHeight,
+      isNull,
+    );
+  });
 }

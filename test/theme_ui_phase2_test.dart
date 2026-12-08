@@ -842,6 +842,74 @@ void main() {
     });
   });
 
+  group('button hover icon', () {
+    testWidgets('swaps to hoverIcon while hovered and back on exit',
+        (tester) async {
+      await tester.pumpWidget(_app(_node(
+        _runtime(),
+        {
+          'type': 'button',
+          'icon': 'library',
+          'hoverIcon': 'chevronDoubleRight',
+          'action': _action('dismiss'),
+        },
+      )));
+
+      expect(find.byIcon(SpotubeIcons.library), findsOneWidget);
+      expect(find.byIcon(SpotubeIcons.doubleChevronRight), findsNothing);
+
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(find.byIcon(SpotubeIcons.library)));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(SpotubeIcons.doubleChevronRight), findsOneWidget);
+
+      // Away from the button (which sits at the top-left corner).
+      await gesture.moveTo(const Offset(600, 400));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(SpotubeIcons.library), findsOneWidget);
+    });
+  });
+
+  group('responsive flex', () {
+    testWidgets('a breakpoint map resolves flex against the viewport',
+        (tester) async {
+      await tester.pumpWidget(_app(_node(
+        _runtime(),
+        const {
+          'type': 'row',
+          'children': [
+            {
+              'type': 'spacer',
+              'flex': {'compact': 1, 'expanded': 3},
+            },
+            {
+              'type': 'expanded',
+              'flex': 1,
+              'children': [
+                {'type': 'text', 'text': 'right'},
+              ],
+            },
+          ],
+        },
+      )));
+
+      // 800 wide is the compact tier: one share each, so the text starts
+      // halfway across.
+      expect(tester.getTopLeft(find.text('right')).dx, 400);
+
+      // 1200 wide is the expanded tier: the spacer takes three shares, so
+      // the text starts at three quarters.
+      tester.view.physicalSize = const Size(1200, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('right')).dx, 900);
+    });
+  });
+
   group('dismiss outside an overlay', () {
     testWidgets('falls through to the host dispatcher', (tester) async {
       final fired = <ThemeUiAction>[];

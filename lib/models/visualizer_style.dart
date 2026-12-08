@@ -25,9 +25,6 @@ enum VisualizerStyle {
   /// Filled spectrum area + edge line.
   area,
 
-  /// Thin spectrum line, no fill, no baseline; cleanest.
-  line,
-
   /// Rounded capsule bars, shrinking toward dots when quiet.
   capsules,
 
@@ -50,4 +47,29 @@ enum VisualizerStyle {
 
   /// Bars with a soft glow/blur; linear, not a ring.
   glow,
+
+  /// Layered filled spectrum curves, drawn like a mountain ridge: three
+  /// translucent sheets stacked back to front.
+  ribbon,
+
+  /// Wide frequency blocks stacked like a night skyline, with lit windows.
+  skyline,
+
+  /// Vertical strings, each bowed by the band it listens to.
+  strings,
+
+  /// Translucent curtains of light whose folds and height follow the bands.
+  aurora,
+
+  /// Scrolling spectrogram heatmap built from real frame history, newest at
+  /// the bottom (intensity-bucketed cells, batched per row).
+  spectrogram,
+
+  /// Three stacked horizontal meters: bass, vocal-range and treble energy,
+  /// each filled from the real spectrum slice.
+  meters,
+
+  /// Diamond-cell matrix: one rotated cell per grid cell, lit from the
+  /// baseline by the shared level ramp.
+  diamonds,
 }

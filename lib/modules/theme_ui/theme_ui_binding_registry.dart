@@ -139,6 +139,14 @@ class ThemeUiBindingRegistry {
     ThemeUiBindingDefinition(
         'queue.next', ThemeUiBindingKind.map, 'audioPlayer'),
     ThemeUiBindingDefinition(
+        'queue.current', ThemeUiBindingKind.map, 'audioPlayer'),
+    ThemeUiBindingDefinition(
+        'queue.previous', ThemeUiBindingKind.map, 'audioPlayer'),
+    ThemeUiBindingDefinition(
+        'queue.upcoming', ThemeUiBindingKind.list, 'audioPlayer'),
+    ThemeUiBindingDefinition(
+        'queue.nextIndex', ThemeUiBindingKind.integer, 'audioPlayer'),
+    ThemeUiBindingDefinition(
         'queue.count', ThemeUiBindingKind.integer, 'audioPlayer'),
     ThemeUiBindingDefinition(
         'palette.dominant', ThemeUiBindingKind.color, 'palette'),
@@ -209,6 +217,21 @@ class ThemeUiBindingRegistry {
         'lyrics.synced', ThemeUiBindingKind.boolean, 'lyrics',
         phase: 'system'),
     ThemeUiBindingDefinition('lyrics.line', ThemeUiBindingKind.string, 'lyrics',
+        phase: 'system'),
+    ThemeUiBindingDefinition(
+        'lyrics.previous', ThemeUiBindingKind.string, 'lyrics',
+        phase: 'system'),
+    ThemeUiBindingDefinition(
+        'lyrics.nextLine', ThemeUiBindingKind.string, 'lyrics',
+        phase: 'system'),
+    ThemeUiBindingDefinition(
+        'lyrics.index', ThemeUiBindingKind.integer, 'lyrics',
+        phase: 'system'),
+    ThemeUiBindingDefinition(
+        'lyrics.count', ThemeUiBindingKind.integer, 'lyrics',
+        phase: 'system'),
+    ThemeUiBindingDefinition(
+        'lyrics.loading', ThemeUiBindingKind.boolean, 'lyrics',
         phase: 'system'),
     ThemeUiBindingDefinition(
         'radio.active', ThemeUiBindingKind.boolean, 'radio',

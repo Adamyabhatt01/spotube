@@ -12,6 +12,7 @@ const itemActionTypes = <String>{
   'openItem',
   'likeItem',
   'downloadItem',
+  'prefetchLyrics',
   'playStation',
   'toggleStationFavorite',
 };

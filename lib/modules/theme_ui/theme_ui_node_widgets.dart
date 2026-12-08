@@ -478,10 +478,16 @@ class _ThemeUiProgressPainter extends CustomPainter {
 /// to replace that fill instead of painting a translucent layer over it.
 class _ThemeUiHoverBuilder extends StatefulWidget {
   final Color? hoverColor;
+
+  /// Whether hover is tracked even without a [hoverColor]. A node that swaps
+  /// something else on hover (a button's icon) sets this.
+  final bool trackHover;
+
   final Widget Function(BuildContext context, bool hovered) builder;
 
   const _ThemeUiHoverBuilder({
     required this.hoverColor,
+    this.trackHover = false,
     required this.builder,
   });
 
@@ -494,7 +500,9 @@ class _ThemeUiHoverBuilderState extends State<_ThemeUiHoverBuilder> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.hoverColor == null) return widget.builder(context, false);
+    if (widget.hoverColor == null && !widget.trackHover) {
+      return widget.builder(context, false);
+    }
     return MouseRegion(
       onEnter: (_) {
         if (!_hovered) setState(() => _hovered = true);

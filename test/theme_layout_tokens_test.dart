@@ -330,6 +330,7 @@ void main() {
           'showLyrics': true,
           'showProgress': true,
           'showVideo': true,
+          'videoMaxHeight': null,
           'visualizer': {
             'style': 'bars',
             'color': null,

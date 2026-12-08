@@ -436,6 +436,7 @@ extension _ThemeUiNodeHelpers on ThemeUiNodeView {
         'liked' => SpotubeIcons.heartFilled,
         'like' => SpotubeIcons.heart,
         'lyrics' => SpotubeIcons.lyrics,
+        'video' => SpotubeIcons.monitor,
         'queue' => SpotubeIcons.queue,
         'volume' => SpotubeIcons.volumeHigh,
         'settings' => SpotubeIcons.settings,
@@ -453,6 +454,8 @@ extension _ThemeUiNodeHelpers on ThemeUiNodeView {
         'stats' => SpotubeIcons.chart,
         'chevronLeft' => SpotubeIcons.angleLeft,
         'chevronRight' => SpotubeIcons.angleRight,
+        'chevronDoubleLeft' => SpotubeIcons.doubleChevronLeft,
+        'chevronDoubleRight' => SpotubeIcons.doubleChevronRight,
         _ => Icons.circle_outlined,
       };
 }

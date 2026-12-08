@@ -4,7 +4,9 @@ import 'package:media_kit/media_kit.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:spotube/models/metadata/metadata.dart';
+import 'package:spotube/models/lyrics.dart';
 import 'package:spotube/models/radio/radio_station.dart';
+import 'package:spotube/modules/lyrics/use_synced_lyrics.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_assets.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_binding_demand.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_binding_registry.dart';
@@ -13,6 +15,7 @@ import 'package:spotube/modules/theme_ui/theme_ui_fonts.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_host.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_player/state.dart';
+import 'package:spotube/provider/lyrics/synced.dart';
 import 'package:spotube/provider/metadata_plugin/library/playlists.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/services/theme_definition_cache.dart';
@@ -314,11 +317,11 @@ void main() {
     });
 
     test('queue rows expose a duration and artwork', () {
-      final rows = themeQueueTracks([_track('one')]);
-      expect(rows.single['id'], 'one');
-      expect(rows.single['duration'], const Duration(milliseconds: 213000));
-      expect(rows.single['artist'], 'Artist');
-      expect(rows.single['type'], 'track');
+      final row = themeQueueTrack(_track('one'));
+      expect(row['id'], 'one');
+      expect(row['duration'], const Duration(milliseconds: 213000));
+      expect(row['artist'], 'Artist');
+      expect(row['type'], 'track');
     });
 
     test('folders are named from their path', () {
@@ -539,6 +542,152 @@ void main() {
       );
       expect(rows.first['isFavorite'], isFalse);
       expect(rows.first['isPlaying'], isFalse);
+    });
+  });
+
+  group('nested binding resolution', () {
+    const bindings = ThemeUiBindings({
+      'queue.next': {
+        'title': 'Song',
+        'artist': 'Band',
+        'artwork': 'https://example.com/a.jpg',
+        'tags': ['a', 'b'],
+      },
+      'queue.nextEmpty': null,
+      'player.title': 'Flat',
+    });
+
+    test('a map field resolves under its published prefix', () {
+      expect(bindings.raw('queue.next.title'), 'Song');
+      expect(bindings.raw('queue.next.artwork'), 'https://example.com/a.jpg');
+      expect(bindings.raw('queue.next.tags.1'), 'b');
+    });
+
+    test('an exact key still wins', () {
+      expect(bindings.raw('player.title'), 'Flat');
+    });
+
+    test('missing fields and prefixes stay null', () {
+      expect(bindings.raw('queue.next.nope'), isNull);
+      expect(bindings.raw('queue.previous.title'), isNull);
+      expect(bindings.raw('queue.next.tags.5'), isNull);
+      expect(bindings.raw('queue.next.title.deeper'), isNull);
+    });
+
+    test('a published-but-null prefix is not an unknown name', () {
+      expect(bindings.raw('queue.nextEmpty.title'), isNull);
+      // It resolves through the known prefix, so the debug report stays quiet.
+      bindings.debugReportUnknown('queue.nextEmpty.title');
+    });
+  });
+
+  group('lyric window', () {
+    final lyrics = SubtitleSimple(
+      uri: Uri.parse('https://example.test/lrc'),
+      name: 'Song',
+      rating: 0,
+      provider: 'test',
+      lyrics: [
+        LyricSlice(time: const Duration(seconds: 5), text: 'one'),
+        LyricSlice(time: const Duration(seconds: 10), text: 'two'),
+        LyricSlice(time: const Duration(seconds: 20), text: 'three'),
+      ],
+    );
+
+    test('before the first stamp nothing is active', () {
+      final window = lyricWindowAt(lyrics, const Duration(seconds: 1));
+      expect(window.index, -1);
+      expect(window.line, '');
+      expect(window.next, 'one');
+      expect(window.previous, '');
+      expect(window.count, 3);
+    });
+
+    test('the active line and its neighbours follow the position', () {
+      final window = lyricWindowAt(lyrics, const Duration(seconds: 12));
+      expect(window.index, 1);
+      expect(window.line, 'two');
+      expect(window.previous, 'one');
+      expect(window.next, 'three');
+    });
+
+    test('the last line has no next', () {
+      final window = lyricWindowAt(lyrics, const Duration(minutes: 1));
+      expect(window.index, 2);
+      expect(window.line, 'three');
+      expect(window.next, '');
+    });
+
+    test('blank slices do not blank the panel', () {
+      final withGap = SubtitleSimple(
+        uri: Uri.parse('https://example.test/lrc'),
+        name: 'Song',
+        rating: 0,
+        provider: 'test',
+        lyrics: [
+          LyricSlice(time: const Duration(seconds: 5), text: 'one'),
+          LyricSlice(time: const Duration(seconds: 8), text: ''),
+          LyricSlice(time: const Duration(seconds: 12), text: 'two'),
+        ],
+      );
+      final window = lyricWindowAt(withGap, const Duration(seconds: 9));
+      expect(window.index, 0);
+      expect(window.line, 'one');
+      expect(window.next, 'two');
+    });
+
+    test('plain lyrics have no current line', () {
+      final plain = SubtitleSimple(
+        uri: Uri.parse('https://example.test/plain'),
+        name: 'Song',
+        rating: 0,
+        provider: 'test',
+        lyrics: [
+          LyricSlice(time: Duration.zero, text: 'a'),
+          LyricSlice(time: Duration.zero, text: 'b'),
+        ],
+      );
+      final window = lyricWindowAt(plain, const Duration(seconds: 30));
+      expect(window.index, -1);
+      expect(window.line, '');
+      expect(window.count, 2);
+    });
+  });
+
+  group('lyric offset', () {
+    test('a saved track offset wins over the global default', () {
+      expect(
+        lyricOffsetMs(
+          perTrack: {'track-1': 350},
+          globalSeconds: 2,
+          trackId: 'track-1',
+        ),
+        350,
+      );
+    });
+
+    test('the global default is used when the track has none', () {
+      expect(
+        lyricOffsetMs(perTrack: const {}, globalSeconds: 2, trackId: 'x'),
+        2000,
+      );
+      expect(
+        lyricOffsetMs(perTrack: const {}, globalSeconds: 2, trackId: null),
+        2000,
+      );
+    });
+
+    test('a positive offset samples the timeline behind the position', () {
+      // Lyrics late by 500 ms: at 10 s the audio is really at 9.5 s of lyrics.
+      expect(
+        lyricClock(const Duration(seconds: 10), 500),
+        const Duration(milliseconds: 9500),
+      );
+      // And a negative offset samples ahead (lyrics early).
+      expect(
+        lyricClock(const Duration(seconds: 10), -500),
+        const Duration(milliseconds: 10500),
+      );
     });
   });
 }

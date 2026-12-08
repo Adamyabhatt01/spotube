@@ -121,6 +121,19 @@ class PlainLyrics extends HookConsumerWidget {
                                 ),
                                 const Gap(26),
                                 const Icon(SpotubeIcons.noLyrics, size: 60),
+                                const Gap(16),
+                                Button.text(
+                                  leading: const Icon(SpotubeIcons.refresh),
+                                  onPressed: () {
+                                    final track = activeTrack;
+                                    if (track == null) return;
+                                    clearLyricsRetryState(track.id);
+                                    ref.invalidate(
+                                      syncedLyricsProvider(track),
+                                    );
+                                  },
+                                  child: Text(context.l10n.retry),
+                                ),
                               ],
                             ),
                           );

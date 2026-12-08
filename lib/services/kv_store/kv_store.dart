@@ -114,6 +114,37 @@ abstract class KVStoreService {
     }
   }
 
+  static const _lyricsOffsetPrefix = 'lyrics.offset.';
+
+  /// Every saved per-track lyric offset, in milliseconds, keyed by track id.
+  ///
+  /// Lyrics are matched to a track, but the audio actually played is a
+  /// matched source (a YouTube upload) whose edit can differ from the one
+  /// the timestamps were authored for. A per-track correction is the only
+  /// thing that can fix that from the user side, so it has to survive
+  /// restarts. One KV key per track keeps it out of the Drift schema.
+  static Map<String, int> lyricsOffsets() {
+    if (!isInitialized) return const {};
+    final result = <String, int>{};
+    for (final key in sharedPreferences.getKeys()) {
+      if (!key.startsWith(_lyricsOffsetPrefix)) continue;
+      final value = sharedPreferences.getInt(key);
+      if (value == null || value == 0) continue;
+      result[key.substring(_lyricsOffsetPrefix.length)] = value;
+    }
+    return result;
+  }
+
+  static Future<void> setLyricsOffset(String trackId, int milliseconds) async {
+    if (!isInitialized) return;
+    final key = '$_lyricsOffsetPrefix$trackId';
+    if (milliseconds == 0) {
+      await sharedPreferences.remove(key);
+    } else {
+      await sharedPreferences.setInt(key, milliseconds);
+    }
+  }
+
   static Future<void> initialize() async {
     _sharedPreferences = await SharedPreferences.getInstance();
   }

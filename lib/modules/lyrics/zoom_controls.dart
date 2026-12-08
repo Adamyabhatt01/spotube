@@ -17,6 +17,10 @@ class ZoomControls extends HookWidget {
   final Axis direction;
   final String unit;
 
+  /// Overrides the `value + unit` label, e.g. to render milliseconds as
+  /// seconds with one decimal.
+  final String Function(int value)? format;
+
   const ZoomControls({
     super.key,
     required this.value,
@@ -28,6 +32,7 @@ class ZoomControls extends HookWidget {
     this.decreaseIcon = const Icon(SpotubeIcons.zoomOut),
     this.direction = Axis.horizontal,
     this.unit = "%",
+    this.format,
   });
 
   @override
@@ -40,7 +45,7 @@ class ZoomControls extends HookWidget {
           onChanged(value - interval);
         },
       ),
-      Text("$value$unit"),
+      Text(format?.call(value) ?? "$value$unit"),
       IconButton.ghost(
         icon: increaseIcon,
         onPressed: () {

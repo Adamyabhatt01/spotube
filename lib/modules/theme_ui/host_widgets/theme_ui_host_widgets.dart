@@ -26,6 +26,7 @@ import 'package:spotube/modules/player/volume_slider.dart';
 import 'package:spotube/modules/playlist/playlist_card.dart';
 import 'package:spotube/modules/playlist/playlist_create_dialog.dart';
 import 'package:spotube/modules/theme_ui/host_widgets/theme_ui_settings_body.dart';
+import 'package:spotube/pages/lyrics/synced_lyrics.dart';
 import 'package:spotube/modules/playlist/liked_playlist_synthetic.dart';
 import 'package:spotube/modules/theme_ui/host_item_context_menu.dart';
 import 'package:spotube/modules/theme_ui/theme_pins.dart';
@@ -74,6 +75,7 @@ class ThemeUiHostWidgets {
     'audio.sleepTimer',
     'queue.list',
     'search.field',
+    'lyrics.view',
     'theme.settings',
   };
 
@@ -155,6 +157,7 @@ class ThemeUiHostWidgets {
     'audio.sleepTimer': {},
     'queue.list': {'compact'},
     'search.field': {'placeholder', 'scope'},
+    'lyrics.view': {'zoom', 'controls'},
     'theme.settings': {},
   };
 
@@ -248,6 +251,7 @@ class ThemeUiHostWidgets {
       'audio.sleepTimer' => const _ThemeUiSleepTimer(),
       'queue.list' => _ThemeUiQueue(clean),
       'search.field' => _ThemeUiSearchField(clean, runtime),
+      'lyrics.view' => _ThemeUiLyrics(clean),
       'theme.settings' => const _ThemeUiSettings(),
       _ => const SizedBox.shrink(),
     };
@@ -1134,6 +1138,44 @@ class _ThemeUiScopedSearchState extends ConsumerState<_ThemeUiScopedSearch> {
 /// Rendering the settings document here rather than opening a dialog is what
 /// lets a theme put its controls inside its own layout. It cannot nest: a
 /// `theme.settings` inside a settings document would re-render itself.
+/// The host's own synced lyrics list, without the page chrome.
+///
+/// The aside embeds the real Lyrics view rather than a hand-rolled stack of
+/// previous/current/next lines: it carries the same clock (raw position plus
+/// the user's delay offset), the same auto-scroll and the same click-to-seek,
+/// so a lyric change can never land in one place and drift in the other. The
+/// panel shows as many lines as its height allows and scrolls through the
+/// rest; `zoom` is the text size in percent.
+class _ThemeUiLyrics extends StatelessWidget {
+  final Map<String, dynamic> props;
+
+  const _ThemeUiLyrics(this.props);
+
+  @override
+  Widget build(BuildContext context) {
+    // `controls` picks which overlays the panel draws: `none` (default),
+    // `offset`, `zoom` or `all`. An unknown value falls back to `none`
+    // rather than surprising a theme that never asked for chrome.
+    final controls = switch (props['controls']) {
+      'offset' => const {LyricsControl.offset},
+      'zoom' => const {LyricsControl.zoom},
+      'all' => const {LyricsControl.offset, LyricsControl.zoom},
+      _ => const <LyricsControl>{},
+    };
+    return SyncedLyrics(
+      hasArtwork: false,
+      isModal: true,
+      controls: controls,
+      defaultTextZoom: ThemeUiHostWidgets.intProp(
+        props['zoom'],
+        min: 50,
+        max: 200,
+        fallback: 72,
+      ),
+    );
+  }
+}
+
 class _ThemeUiSettings extends ConsumerWidget {
   const _ThemeUiSettings();
 
@@ -1213,6 +1255,7 @@ class _ThemeUiVideo extends ConsumerWidget {
     );
     return VideoSurface(
       videoId: routeKeyForTrack(activeTrack),
+      maxHeight: context.videoMaxHeight,
       fit: switch (fit) {
         'cover' => BoxFit.cover,
         'fill' => BoxFit.fill,

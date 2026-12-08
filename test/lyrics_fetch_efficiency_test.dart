@@ -81,6 +81,24 @@ Future<SubtitleSimple> _resolve(
   }
 }
 
+/// Like [_resolve] but polls on a real clock, for resolutions whose
+/// providers answer slowly enough that zero-delay spins would give up
+/// before the answer (or the cascade timeout) lands.
+Future<SubtitleSimple> _resolveSettled(
+  ProviderContainer container,
+  SpotubeFullTrackObject track,
+) async {
+  final sub = container.listen(syncedLyricsProvider(track), (_, __) {});
+  try {
+    for (var i = 0; i < 600 && sub.read().isLoading; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    return sub.read().requireValue;
+  } finally {
+    sub.close();
+  }
+}
+
 late List<LyricsProvider> testProviders;
 
 void main() {
@@ -217,6 +235,53 @@ void main() {
       expect(parsed?.map((s) => s.text).toList(), ['hello', 'world']);
     });
 
+    test('a malformed line does not cost the whole document', () async {
+      // The strict parser throws on the whole file for this; the lenient
+      // salvage keeps the readable lines instead of falling back to plain.
+      const raw = '[00:01.00] hello\n[xx:yy] broken\n[00:05.250] world\n';
+      final parsed = await parseLrcDocument(raw);
+      expect(parsed?.map((s) => s.text).toList(), ['hello', 'world']);
+      expect(parsed?.last.time, const Duration(seconds: 5, milliseconds: 250));
+    });
+
+    test('a single-line document still parses as synced', () async {
+      final parsed = await parseLrcDocument('[00:02.00] only line');
+      expect(parsed, hasLength(1));
+      expect(parsed!.single.text, 'only line');
+      expect(parsed.single.time, const Duration(seconds: 2));
+    });
+
+    test('the [offset:] tag shifts the timeline', () async {
+      const raw = '[offset:500]\n[00:01.00] hello\n[00:05.00] world\n';
+      final parsed = await parseLrcDocument(raw);
+      expect(parsed, hasLength(2));
+      expect(parsed![0].time, const Duration(milliseconds: 1500));
+      expect(parsed[1].time, const Duration(milliseconds: 5500));
+    });
+
+    test('a negative offset is clamped at zero', () async {
+      const raw = '[offset:-2000]\n[00:01.00] hello\n[00:05.00] world\n';
+      final parsed = await parseLrcDocument(raw);
+      expect(parsed![0].time, Duration.zero);
+      expect(parsed[1].time, const Duration(seconds: 3));
+    });
+
+    test('the lenient salvage path honors [offset:] too', () async {
+      const raw = '[offset:1000]\n[00:01.00] hello\n[xx:yy] broken\n'
+          '[00:05.25] world\n';
+      final parsed = await parseLrcDocument(raw);
+      expect(parsed?.map((s) => s.text).toList(), ['hello', 'world']);
+      expect(parsed![0].time, const Duration(seconds: 2));
+      expect(parsed[1].time, const Duration(seconds: 6, milliseconds: 250));
+    });
+
+    test('out-of-order documents are sorted for the highlight', () async {
+      const raw = '[00:10.00] later\n[00:02.00] earlier\n';
+      final parsed = await parseLrcDocument(raw);
+      expect(parsed?.map((s) => s.text).toList(), ['earlier', 'later']);
+      expect(parsed![0].time, const Duration(seconds: 2));
+    });
+
     test('large TTML document parses identically off the main isolate',
         () async {
       const line =
@@ -227,6 +292,85 @@ void main() {
       final parsed = await parseTtmlDocument(raw);
       expect(parsed.length, repeats);
       expect(parsed.first.text, 'hello world, this is a lyric line');
+    });
+  });
+
+  group('cascade timeout', () {
+    test('a timed-out cascade is not recorded as a miss', () async {
+      final slow = _CountingProvider(
+        'slow',
+        [LyricSlice(text: 'hello', time: const Duration(seconds: 4))],
+        const Duration(milliseconds: 200),
+      );
+      testProviders.add(slow);
+      final track = _track('timeout-1');
+      debugLyricsCascadeBudget = const Duration(milliseconds: 50);
+
+      await expectLater(
+        _resolveSettled(newContainer(), track),
+        throwsException,
+      );
+      expect(slow.calls, 1);
+      expect(isFreshLyricsMiss(track.id), isFalse,
+          reason: 'one slow network must not suppress retries for a day');
+
+      // With the real budget restored the very next load succeeds.
+      debugLyricsCascadeBudget = lyricsCascadeBudget;
+      final state = await _resolveSettled(newContainer(), track);
+      expect(state.provider, 'slow');
+      expect(slow.calls, 2);
+    });
+  });
+
+  group('prefetch', () {
+    test('prefetchLyrics warms the cache without a subscriber', () async {
+      final ok = _CountingProvider(
+        'ok',
+        [LyricSlice(text: 'hello', time: const Duration(seconds: 4))],
+      );
+      testProviders.add(ok);
+      final track = _track('prefetch-1');
+      final container = newContainer();
+
+      final warmed = await prefetchLyrics(container.read, track);
+      expect(warmed?.provider, 'ok');
+      expect(ok.calls, 1);
+
+      // The warm result is the cached result: a later subscriber pays no
+      // further provider call.
+      final state = await _resolve(newContainer(), track);
+      expect(state.provider, 'ok');
+      expect(ok.calls, 1);
+    });
+
+    test('prefetchLyricsForTracks de-duplicates and skips nulls', () async {
+      final ok = _CountingProvider(
+        'ok',
+        [LyricSlice(text: 'hello', time: Duration.zero)],
+      );
+      testProviders.add(ok);
+      final track = _track('prefetch-2');
+
+      await prefetchLyricsForTracks(newContainer().read, [track, null, track]);
+
+      expect(ok.calls, 1, reason: 'the same track is warmed once');
+    });
+
+    test('prefetching a lyric-less track resolves null, never throws',
+        () async {
+      final empty = _CountingProvider('empty', const []);
+      testProviders.add(empty);
+      final track = _track('prefetch-3');
+
+      expect(await prefetchLyrics(newContainer().read, track), isNull);
+      expect(empty.calls, 1);
+
+      // The completed miss is memoised, so a second prefetch is free.
+      expect(await prefetchLyrics(newContainer().read, track), isNull);
+      expect(empty.calls, 1);
+
+      expect(await prefetchLyrics(newContainer().read, null), isNull);
+      expect(empty.calls, 1);
     });
   });
 }

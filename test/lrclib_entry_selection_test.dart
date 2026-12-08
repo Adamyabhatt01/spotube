@@ -86,6 +86,31 @@ void main() {
     expect(chosen?['id'], 2, reason: 'a 15-minute entry is not this song');
   });
 
+  test('a far-length entry is a last resort, not a hard drop', () {
+    final chosen = selectLrclibEntry(
+      [_entry(id: 3, duration: 900)],
+      albumName: '',
+      durationMs: 153000,
+    );
+
+    expect(chosen?['id'], 3,
+        reason: 'wrong duration metadata must not cost the only synced entry');
+  });
+
+  test('a near plain entry still beats a far timed one', () {
+    final chosen = selectLrclibEntry(
+      [
+        _entry(id: 1, duration: 900),
+        _entry(id: 2, synced: null, duration: 153),
+      ],
+      albumName: '',
+      durationMs: 153000,
+    );
+
+    expect(chosen?['id'], 2,
+        reason: 'the far entry is the wrong recording until proven otherwise');
+  });
+
   test('a missing duration does not disqualify an entry', () {
     final chosen = selectLrclibEntry(
       [_entry(id: 1, duration: null)],

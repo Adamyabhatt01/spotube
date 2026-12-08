@@ -3,9 +3,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:spotube/models/lyrics.dart';
 import 'package:spotube/provider/audio_player/audio_player_port.dart';
 
+/// The playback position the lyric timeline is evaluated at.
+///
+/// A positive [offsetMs] means the lyrics are late relative to the audio, so
+/// the timeline is sampled *behind* the playback clock (the line at `t` stays
+/// highlighted until the audio reaches `t + offset`). Every consumer of the
+/// offset must use this function instead of doing its own arithmetic: the
+/// sign was once inverted in the UI, which made the "delay" control advance
+/// the lyrics instead of delaying them.
+Duration lyricClock(Duration position, int offsetMs) =>
+    position - Duration(milliseconds: offsetMs);
+
 /// Returns the index of the active lyric line at the current playback
 /// position, i.e. the most recent line whose timestamp is at or before
-/// `position + delay`, or -1 before the first line starts.
+/// `position - offset`, or -1 before the first line starts.
 ///
 /// The previous implementation only advanced when the playback second landed
 /// exactly on a lyric's integer-second key (`lyricsMap.containsKey(...)`),
@@ -15,12 +26,12 @@ import 'package:spotube/provider/audio_player/audio_player_port.dart';
 int useSyncedLyrics(
   WidgetRef ref,
   List<LyricSlice> lyrics,
-  int delay,
+  int offsetMs,
 ) {
   final activeIndex = useState(-1);
 
   void evaluate(Duration position) {
-    final next = _activeLineIndex(lyrics, position + Duration(seconds: delay));
+    final next = _activeLineIndex(lyrics, lyricClock(position, offsetMs));
     if (next != activeIndex.value) {
       activeIndex.value = next;
     }
@@ -34,7 +45,7 @@ int useSyncedLyrics(
     final player = ref.read(audioPlayerPortProvider);
     evaluate(player.position);
     return player.positionStream.listen(evaluate).cancel;
-  }, [lyrics, delay]);
+  }, [lyrics, offsetMs]);
 
   return activeIndex.value;
 }

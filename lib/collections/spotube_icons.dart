@@ -8,6 +8,7 @@ abstract class SpotubeIcons {
   static const search = FeatherIcons.search;
   static const library = FluentIcons.library_16_regular;
   static const music = FeatherIcons.music;
+  static const video = FeatherIcons.video;
   static const play = FluentIcons.play_12_regular;
   static const pause = FeatherIcons.pause;
   static const skipForward = FeatherIcons.skipForward;
@@ -53,6 +54,10 @@ abstract class SpotubeIcons {
   static const angleRight = FeatherIcons.chevronRight;
   static const angleLeft = FeatherIcons.chevronLeft;
   static const angleDown = FeatherIcons.chevronDown;
+  // "Open/close the rail" reads better as a double arrow than as a single
+  // chevron at icon sizes.
+  static const doubleChevronRight = Icons.keyboard_double_arrow_right_rounded;
+  static const doubleChevronLeft = Icons.keyboard_double_arrow_left_rounded;
   static const shoppingBag = FeatherIcons.shoppingBag;
   static const folder = FeatherIcons.folder;
   static const update = FeatherIcons.refreshCcw;

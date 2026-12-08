@@ -344,6 +344,10 @@ extension AppLayoutX on BuildContext {
   /// The aside's width in logical pixels at the current scaling.
   double get asideWidth => (_layout.asideWidth ?? _defaultAsideWidth) * _scale;
 
+  /// Ceiling for the picture height a video surface may pick, in px, or null
+  /// when the theme sets none. Already resolved for the current breakpoint.
+  int? get videoMaxHeight => _layout.player.videoMaxHeight;
+
   /// Gap an [insetChrome] panel leaves to the window edge.
   double get chromeInsetGap => 8 * _scale;
 

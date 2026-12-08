@@ -841,6 +841,7 @@ _$ThemePlayerLayoutImpl _$$ThemePlayerLayoutImplFromJson(Map json) =>
       showLyrics: json['showLyrics'] as bool? ?? true,
       showProgress: json['showProgress'] as bool? ?? true,
       showVideo: json['showVideo'] as bool? ?? true,
+      videoMaxHeight: (json['videoMaxHeight'] as num?)?.toInt(),
       visualizer: json['visualizer'] == null
           ? const ThemePlayerVisualizer()
           : ThemePlayerVisualizer.fromJson(
@@ -857,6 +858,7 @@ Map<String, dynamic> _$$ThemePlayerLayoutImplToJson(
       'showLyrics': instance.showLyrics,
       'showProgress': instance.showProgress,
       'showVideo': instance.showVideo,
+      'videoMaxHeight': instance.videoMaxHeight,
       'visualizer': instance.visualizer.toJson(),
     };
 
@@ -896,13 +898,19 @@ const _$VisualizerStyleEnumMap = {
   VisualizerStyle.mirrored: 'mirrored',
   VisualizerStyle.wave: 'wave',
   VisualizerStyle.area: 'area',
-  VisualizerStyle.line: 'line',
   VisualizerStyle.capsules: 'capsules',
   VisualizerStyle.blocks: 'blocks',
   VisualizerStyle.dots: 'dots',
   VisualizerStyle.peakLadder: 'peakLadder',
   VisualizerStyle.ridgelines: 'ridgelines',
   VisualizerStyle.glow: 'glow',
+  VisualizerStyle.ribbon: 'ribbon',
+  VisualizerStyle.skyline: 'skyline',
+  VisualizerStyle.strings: 'strings',
+  VisualizerStyle.aurora: 'aurora',
+  VisualizerStyle.spectrogram: 'spectrogram',
+  VisualizerStyle.meters: 'meters',
+  VisualizerStyle.diamonds: 'diamonds',
 };
 
 _$ThemeTokensImpl _$$ThemeTokensImplFromJson(Map json) => _$ThemeTokensImpl(
