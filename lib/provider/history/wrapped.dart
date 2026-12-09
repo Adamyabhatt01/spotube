@@ -144,10 +144,7 @@ final wrappedSummaryProvider =
       MIN(created_at) AS first_listen,
       MAX(created_at) AS last_listen
     FROM listen_event_table
-    WHERE ''' +
-          _kindTrack +
-          ' AND ' +
-          w,
+    WHERE $_kindTrack AND $w''',
       readsFrom: {db.listenEventTable}).get();
 
   final r = rows.isEmpty ? const <String, dynamic>{} : rows.first.data;
@@ -156,10 +153,7 @@ final wrappedSummaryProvider =
   final artistRows = await db.customSelect(
     'SELECT COUNT(DISTINCT artist_id.value) AS n '
             'FROM listen_event_table, json_each(listen_event_table.artist_ids) AS artist_id '
-            'WHERE ' +
-        _kindTrack +
-        ' AND ' +
-        w +
+            'WHERE $_kindTrack AND $w'
         " AND listen_event_table.artist_ids IS NOT NULL AND artist_id.value <> ''",
     readsFrom: {db.listenEventTable},
   ).get();
@@ -246,11 +240,8 @@ final wrappedTopArtistsProvider =
             'COUNT(*) AS plays, '
             'COALESCE(SUM(COALESCE(listen_event_table.listened_ms, listen_event_table.track_duration_ms, 0)), 0) AS listened_ms '
             'FROM listen_event_table, json_each(listen_event_table.artist_ids) AS artist_id '
-            'WHERE ' +
-        _kindTrack +
-        ' AND ' +
-        w +
-        " AND listen_event_table.artist_ids IS NOT NULL AND artist_id.value <> '' " +
+            'WHERE $_kindTrack AND $w'
+        " AND listen_event_table.artist_ids IS NOT NULL AND artist_id.value <> '' "
         'GROUP BY artist_id.value ORDER BY listened_ms DESC, plays DESC LIMIT 100',
     readsFrom: {db.listenEventTable},
   ).get();

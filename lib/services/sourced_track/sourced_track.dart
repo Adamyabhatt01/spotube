@@ -772,8 +772,9 @@ class SourcedTrack extends BasicSourcedTrack {
       sourceCandidateKey: sourceCandidateKey,
     );
 
-    if (kDebugMode)
+    if (kDebugMode) {
       AppLogger.log.i("Refreshing ${query.name}: ${sourcedTrack.url}");
+    }
 
     return sourcedTrack;
   }

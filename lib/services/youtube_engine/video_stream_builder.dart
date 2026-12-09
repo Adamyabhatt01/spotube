@@ -4,8 +4,9 @@ String containerFromName(String? name) {
   if (name == null || name.isEmpty) return 'unknown';
   final lower = name.toLowerCase();
   if (lower.contains('mp4') || lower == 'm4a' || lower == 'aac') return 'mp4';
-  if (lower.contains('webm') || lower == 'weba' || lower == 'opus')
+  if (lower.contains('webm') || lower == 'weba' || lower == 'opus') {
     return 'webm';
+  }
   if (lower == 'm3u8' || lower.contains('hls')) return 'm3u8';
   if (lower.contains('dash')) return 'mpd';
   return lower;
