@@ -116,6 +116,33 @@ void main() {
     );
   });
 
+  testWidgets('a frozen frost with nothing painted behind it keeps its filter',
+      (tester) async {
+    final node = {
+      'type': 'column',
+      'children': [
+        for (var i = 0; i < 3; i++)
+          {
+            'type': 'box',
+            'height': 40,
+            // No background and no blurTint: the blur is the only surface.
+            'blur': 12,
+            'children': [
+              {'type': 'text', 'text': 'bare $i'},
+            ],
+          },
+      ],
+    };
+
+    await _pump(tester, node, frozen: true);
+
+    expect(
+      find.byType(BackdropFilter),
+      findsNWidgets(3),
+      reason: 'removing the only surface would make the panel invisible',
+    );
+  });
+
   testWidgets('host-side cost of the frost, printed not asserted',
       (tester) async {
     for (final n in const [10, 40, 120]) {

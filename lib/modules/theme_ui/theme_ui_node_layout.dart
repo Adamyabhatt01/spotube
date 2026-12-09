@@ -231,11 +231,16 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
 
     if (blur > 0) {
       final tintRaw = props['blurTint'];
+      final tint = tintRaw == null
+          ? null
+          : _color(context, tintRaw, fallback: Colors.transparent);
       box = _frost(
         sigma: blur,
-        tint: tintRaw == null
-            ? null
-            : _color(context, tintRaw, fallback: Colors.transparent),
+        tint: tint,
+        // Dropping the filter while frozen only makes sense when the node
+        // still paints something: its tint, or its own background. A frost
+        // with neither would vanish completely mid-scroll.
+        canDropFilter: (tint?.a ?? 0) > 0 || background.a > 0,
         radius: radius,
         child: box,
       );
@@ -1191,13 +1196,14 @@ Widget _frost({
   Color? tint,
   required double radius,
   required Widget child,
+  bool canDropFilter = true,
 }) {
   final tinted = (tint == null || tint.a == 0)
       ? child
       : ColoredBox(color: tint, child: child);
   return Consumer(
     builder: (context, ref, _) {
-      final surface = ref.watch(chromeBlurFrozen)
+      final surface = ref.watch(chromeBlurFrozen) && canDropFilter
           ? tinted
           : BackdropFilter(
               filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),

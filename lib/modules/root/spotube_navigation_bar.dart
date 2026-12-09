@@ -51,6 +51,11 @@ final playerPanelCollapsed = Provider<bool>(
 /// boolean changes when the sheet starts moving and when it returns to rest.
 /// The mini player uses it to drop its `BackdropFilter` while the sheet moves
 /// it and fades it out, which is where the frost ghosts on Impeller.
+///
+/// Deliberately any off-rest height, not [playerPanelCollapsed]: the card is
+/// mounted until the height rounds to 50, but from the first frame off rest the
+/// sheet is moving it and its backdrop, and a live filter in that layer
+/// re-samples the sliding content every frame.
 final playerSheetInFlight = Provider<bool>(
   (ref) => ref.watch(navigationPanelHeight.select((height) => height != 50)),
 );
