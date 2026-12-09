@@ -360,12 +360,22 @@ void main() {
         );
       }
 
+      // The fetch is deferred to a post-frame callback, and a post-frame
+      // callback does not schedule a frame - while `pump()` only runs one when
+      // it is scheduled. In the app the interaction always produces a frame;
+      // here we have to ask for it explicitly.
+      Future<void> pumpFrame() async {
+        tester.binding.scheduleFrame();
+        await tester.pump();
+      }
+
       await pumpWith(pagination(onFetchMore: () => calls++));
       await dispatchThemeUiAction(
         ctx,
         container,
         const ThemeUiAction('loadMore'),
       );
+      await pumpFrame();
       expect(calls, 1);
 
       await pumpWith(
@@ -376,6 +386,7 @@ void main() {
         container,
         const ThemeUiAction('loadMore'),
       );
+      await pumpFrame();
       expect(calls, 1, reason: 'no next page');
 
       await pumpWith(pagination(isLoading: true, onFetchMore: () => calls++));
@@ -384,6 +395,7 @@ void main() {
         container,
         const ThemeUiAction('loadMore'),
       );
+      await pumpFrame();
       expect(calls, 1, reason: 'already fetching');
 
       // Outside a collection page there is no scope: the verb is a no-op.
@@ -393,6 +405,7 @@ void main() {
         container,
         const ThemeUiAction('loadMore'),
       );
+      await pumpFrame();
       expect(calls, 1);
     });
   });
