@@ -195,13 +195,45 @@ abstract class KVStoreService {
   /// Null means the user never chose, and callers keep their responsive
   /// default. Guarded by [isInitialized] because widget tests mount the lists
   /// without booting shared preferences.
-  static bool? get playbuttonGrid => isInitialized
-      ? sharedPreferences.getBool(_playbuttonGridKey)
-      : null;
+  static bool? get playbuttonGrid =>
+      isInitialized ? sharedPreferences.getBool(_playbuttonGridKey) : null;
 
   static Future<void> setPlaybuttonGrid(bool value) async {
     if (!isInitialized) return;
     await sharedPreferences.setBool(_playbuttonGridKey, value);
+  }
+
+  static const _clearThemeShortcutKey = 'shortcuts.clearTheme';
+
+  /// Key ids of the user's "unselect theme" shortcut, or null when it was
+  /// never changed. Stored in the KV store like the other small UI choices:
+  /// one preference does not deserve a Drift migration.
+  static List<int>? get clearThemeShortcut {
+    if (!isInitialized) return null;
+    final raw = sharedPreferences.getString(_clearThemeShortcutKey);
+    if (raw == null) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return [
+        for (final value in decoded)
+          if (value is int) value,
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> setClearThemeShortcut(List<int> keyIds) async {
+    if (!isInitialized) return;
+    if (keyIds.isEmpty) {
+      await sharedPreferences.remove(_clearThemeShortcutKey);
+      return;
+    }
+    await sharedPreferences.setString(
+      _clearThemeShortcutKey,
+      jsonEncode(keyIds),
+    );
   }
 
   static String get encryptionKey {

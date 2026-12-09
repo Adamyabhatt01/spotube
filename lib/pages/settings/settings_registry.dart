@@ -10,6 +10,7 @@ import 'package:spotube/pages/settings/sections/developers.dart';
 import 'package:spotube/pages/settings/sections/downloads.dart';
 import 'package:spotube/pages/settings/sections/language_region.dart';
 import 'package:spotube/pages/settings/sections/playback.dart';
+import 'package:spotube/pages/settings/sections/plugins.dart';
 import 'package:spotube/pages/settings/sections/sidebar.dart';
 import 'package:spotube/utils/platform.dart';
 
@@ -65,14 +66,32 @@ final List<SettingsSectionDef> settingsSections = <SettingsSectionDef>[
       'account',
       'login',
       'logout',
-      'plugins',
-      'spotify',
       'last.fm',
       'lastfm',
       'scrobble',
       'scrobbling',
     ],
     builder: () => const SettingsAccountSection(showHeading: false),
+  ),
+  SettingsSectionDef(
+    id: 'plugins',
+    icon: SpotubeIcons.extensions,
+    title: (l10n) => l10n.plugins,
+    keywords: const [
+      'plugins',
+      'plugin system',
+      'extensions',
+      'metadata',
+      'provider',
+      'audio source',
+      'theme',
+      'radio',
+      'spotify',
+      'install',
+      'update',
+      'uninstall',
+    ],
+    builder: () => const SettingsPluginsSection(showHeading: false),
   ),
   SettingsSectionDef(
     id: 'language_region',
@@ -221,9 +240,9 @@ class SettingsSearchEntry {
 /// The flat index the hub searches. Labels are localized at match time;
 /// [keywords] stay English so search keeps working in every locale.
 final List<SettingsSearchEntry> settingsSearchEntries = <SettingsSearchEntry>[
-  // Account
+  // Plugins
   SettingsSearchEntry(
-    sectionId: 'accounts',
+    sectionId: 'plugins',
     label: (l10n) => l10n.plugins,
     keywords: const [
       'plugins',
@@ -236,6 +255,7 @@ final List<SettingsSearchEntry> settingsSearchEntries = <SettingsSearchEntry>[
     destination: SettingsDestination.metadataProvider,
     icon: SpotubeIcons.extensions,
   ),
+  // Account
   SettingsSearchEntry(
     sectionId: 'accounts',
     label: (l10n) => l10n.audio_scrobblers,
@@ -482,6 +502,19 @@ final List<SettingsSearchEntry> settingsSearchEntries = <SettingsSearchEntry>[
     sectionId: 'desktop',
     label: (l10n) => l10n.discord_rich_presence,
     keywords: const ['discord', 'presence', 'rich presence', 'status'],
+  ),
+  SettingsSearchEntry(
+    sectionId: 'desktop',
+    label: (l10n) => l10n.shortcut_clear_theme,
+    keywords: const [
+      'shortcut',
+      'keyboard',
+      'key',
+      'ctrl',
+      'theme',
+      'clear',
+      'unselect',
+    ],
   ),
   // Developers
   SettingsSearchEntry(

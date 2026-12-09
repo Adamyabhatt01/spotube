@@ -43,6 +43,7 @@ class ThemeUiAction {
     'clearLocal',
     'copy',
     'refresh',
+    'loadMore',
     'toggleSidebar',
     'toggleAside',
     'toggleRegion',

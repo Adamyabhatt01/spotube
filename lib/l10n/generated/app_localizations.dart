@@ -4052,6 +4052,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value} seconds'**
   String audio_seconds(Object value);
+
+  /// No description provided for @shortcut_clear_theme.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear theme shortcut'**
+  String get shortcut_clear_theme;
+
+  /// No description provided for @shortcut_clear_theme_description.
+  ///
+  /// In en, this message translates to:
+  /// **'Unselects the active theme and returns to the built-in shell. The theme stays installed.'**
+  String get shortcut_clear_theme_description;
+
+  /// No description provided for @shortcut_press_keys.
+  ///
+  /// In en, this message translates to:
+  /// **'Press keys…'**
+  String get shortcut_press_keys;
+
+  /// No description provided for @shortcut_hold_modifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold Ctrl, Shift, Alt or Super and press a key'**
+  String get shortcut_hold_modifier;
 }
 
 class _AppLocalizationsDelegate

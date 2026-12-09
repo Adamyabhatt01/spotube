@@ -9,6 +9,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/components/dialogs/prompt_dialog.dart';
+import 'package:spotube/components/track_presentation/presentation_props.dart';
 import 'package:spotube/extensions/context.dart';
 import 'package:spotube/models/equalizer/equalizer.dart';
 import 'package:spotube/models/metadata/metadata.dart';
@@ -127,6 +128,8 @@ Future<void> dispatchThemeUiAction(
         await _copy(ref, action.args);
       case 'refresh':
         await _refresh(ref, action.args);
+      case 'loadMore':
+        _loadMore(context);
       case 'toggleSidebar':
         _toggleSidebar(ref);
       case 'toggleAside':
@@ -999,4 +1002,22 @@ Future<void> _refresh(ProviderContainer ref, Map<String, dynamic> args) async {
       ref.invalidate(themeDefinitionProvider);
       ref.invalidate(themeUiProvider);
   }
+}
+
+/// Asks the collection page for its next page of tracks.
+///
+/// The host's own track list paginates as it scrolls; a theme that fills
+/// `collection.content` renders `collection.tracks` itself, and
+/// `onEndReached: {type: loadMore}` is its only way to grow that list. The
+/// gates mirror the host list: no next page or a fetch already in flight is a
+/// no-op. Outside a collection page there is no scope, so the verb does
+/// nothing rather than fail.
+void _loadMore(BuildContext context) {
+  final pagination = TrackPresentationOptions.maybeOf(context)?.pagination;
+  if (pagination == null) return;
+  if (!pagination.hasNextPage || pagination.isLoading) return;
+  // The end latch fires while a row is building, and fetching more mutates the
+  // tracks provider. Do it after the frame: a state write during build is
+  // rejected in debug and would leave the list stuck at its first page.
+  WidgetsBinding.instance.addPostFrameCallback((_) => pagination.onFetchMore());
 }

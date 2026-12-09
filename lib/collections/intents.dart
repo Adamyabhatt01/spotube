@@ -9,6 +9,7 @@ import 'package:spotube/modules/player/player_controls.dart';
 import 'package:spotube/modules/search/search_term.dart';
 import 'package:spotube/provider/audio_player/audio_player_port.dart';
 import 'package:spotube/provider/audio_player/querying_track_info.dart';
+import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 import 'package:spotube/utils/platform.dart';
 
@@ -165,6 +166,24 @@ class ToggleAsideAction extends Action<ToggleAsideIntent> {
     final open = intent.ref.read(userPreferencesProvider).asideOpen;
     notifier.setAsideOpen(!open);
     return null;
+  }
+}
+
+class ClearThemeIntent extends Intent {
+  final WidgetRef ref;
+  const ClearThemeIntent(this.ref);
+}
+
+/// Unselects the active theme plugin and falls back to the built-in shell.
+///
+/// The shortcut only deselects: the plugin row and its files stay installed,
+/// so picking the theme again in Settings is all it takes to restore it.
+class ClearThemeAction extends Action<ClearThemeIntent> {
+  @override
+  Future<void> invoke(ClearThemeIntent intent) async {
+    await intent.ref
+        .read(metadataPluginsProvider.notifier)
+        .clearDefaultThemePlugin();
   }
 }
 

@@ -74,6 +74,7 @@ test/image_decode_size_test.dart
 test/is_saved_batch_test.dart
 test/is_user_playlist_provider_test.dart
 test/isolated_youtube_explode_test.dart
+test/key_shortcut_test.dart
 test/library_cover_refresh_test.dart
 test/library_snapshot_test.dart
 test/liked_tracks_synthetic_test.dart
@@ -111,6 +112,7 @@ test/playlist_auto_download_test.dart
 test/playlist_mirror_decode_cache_test.dart
 test/playlist_order_test.dart
 test/playlist_reconcile_test.dart
+test/playlist_pagination_test.dart
 test/plugin_extraction_test.dart
 test/plugin_http_timeout_test.dart
 test/plugin_index_cache_test.dart
@@ -153,6 +155,7 @@ test/theme_ui_assets_test.dart
 test/theme_ui_data_test.dart
 test/theme_ui_node_resizable_test.dart
 test/theme_ui_pages_test.dart
+test/theme_ui_paging_test.dart
 test/theme_ui_phase2_test.dart
 test/theme_ui_phase7_audio_test.dart
 test/theme_ui_prefetch_lyrics_test.dart

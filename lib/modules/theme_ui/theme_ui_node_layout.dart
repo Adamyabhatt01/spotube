@@ -650,7 +650,7 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
       return const SizedBox.shrink();
     }
 
-    final limit = _int(props['limit'], fallback: 200, min: 1, max: 500);
+    final limit = _int(props['limit'], fallback: 200, min: 1, max: 1000);
     final gap = _gapSize(context, props['gap']);
     final crossAxisAlignment = _cross(props['align']);
     // A shelf is a list that scrolls sideways. The repeated entry is the same
@@ -789,7 +789,7 @@ extension _ThemeUiLayoutNodes on ThemeUiNodeView {
         : null;
     if (source is! List || source.isEmpty || children.isEmpty) return null;
 
-    final limit = _int(props['limit'], fallback: 200, min: 1, max: 500);
+    final limit = _int(props['limit'], fallback: 200, min: 1, max: 1000);
 
     final filter = _listFilter(props);
     final all = source.cast<Object?>().toList();

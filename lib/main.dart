@@ -57,6 +57,7 @@ import 'package:spotube/provider/metadata_plugin/album/releases.dart';
 import 'package:spotube/provider/metadata_plugin/browse/sections.dart';
 import 'package:spotube/provider/metadata_plugin/library/playlists.dart';
 import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
+import 'package:spotube/provider/shortcuts/shortcuts.dart';
 import 'package:spotube/provider/server/bonsoir.dart';
 import 'package:spotube/provider/server/server.dart';
 import 'package:spotube/provider/tray_manager/tray_manager.dart';
@@ -965,6 +966,8 @@ class Spotube extends HookConsumerWidget {
       );
     }
 
+    final clearThemeShortcut = ref.watch(clearThemeShortcutProvider);
+
     return ShadcnApp.router(
       supportedLocales: L10n.all,
       locale: locale.languageCode == "system" ? null : locale,
@@ -1075,6 +1078,9 @@ class Spotube extends HookConsumerWidget {
           LogicalKeyboardKey.meta,
           LogicalKeyboardKey.shift,
         ): ToggleAsideIntent(ref),
+        // Unselects the theme plugin (it stays installed) and returns to the
+        // built-in shell. The combo is user-configurable in Settings -> Desktop.
+        clearThemeShortcut.keySet: ClearThemeIntent(ref),
         LogicalKeySet(
           LogicalKeyboardKey.digit1,
           LogicalKeyboardKey.control,
@@ -1128,6 +1134,7 @@ class Spotube extends HookConsumerWidget {
         HomeTabIntent: HomeTabAction(),
         ToggleSidebarIntent: ToggleSidebarAction(),
         ToggleAsideIntent: ToggleAsideAction(),
+        ClearThemeIntent: ClearThemeAction(),
         CloseAppIntent: CloseAppAction(),
       },
     );

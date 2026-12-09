@@ -1,7 +1,9 @@
+import 'package:auto_route/auto_route.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
+import 'package:spotube/collections/routes.gr.dart';
 import 'package:spotube/components/titlebar/titlebar.dart';
 import 'package:spotube/components/button/back_button.dart';
 import 'package:spotube/components/track_presentation/presentation_list.dart';
@@ -48,33 +50,7 @@ class TrackPresentation extends HookConsumerWidget {
       };
     }, [focusNode, scrollController, scale]);
 
-    final collection = options.collection;
-    final releaseYear = collection is SpotubeSimpleAlbumObject
-        ? (collection.releaseDate ?? '').split('-').first
-        : '';
-    final totalDuration = Duration(
-      milliseconds: options.tracks.fold<int>(
-        0,
-        (total, track) => total + track.durationMs,
-      ),
-    );
-
-    final pageBindings = <String, Object?>{
-      'collection.id': options.collectionId,
-      'collection.kind': options.kind,
-      'collection.title': options.title,
-      'collection.description': (options.description ?? '').strippedHtml(),
-      'collection.owner': options.owner ?? '',
-      'collection.ownerImage': options.ownerImage ?? '',
-      'collection.artwork': options.image,
-      'collection.route': options.routePath,
-      'collection.share': options.shareUrl ?? '',
-      'collection.liked': options.isLiked,
-      'collection.tracks': options.tracks,
-      'collection.trackCount': options.tracks.length,
-      'collection.year': releaseYear,
-      'collection.duration': _formatCollectionDuration(totalDuration),
-    };
+    final pageBindings = collectionPageBindings(options);
     final hasHeader = themeUiSlotExists(ref, 'collection.header');
     final hasBeforeTracks = themeUiSlotExists(ref, 'collection.before_tracks');
     final hasAfterTracks = themeUiSlotExists(ref, 'collection.after_tracks');
@@ -85,11 +61,15 @@ class TrackPresentation extends HookConsumerWidget {
         bottom: false,
         child: Scaffold(
           // All three call sites (album, playlist, liked-tracks) are
-          // pushed routes, never tab roots — back always has somewhere
-          // to go. Matches ArtistPage's TitleBar precedent.
-          headers: const [
+          // pushed routes, never tab roots. Their back button returns to
+          // Home rather than unwinding to whatever tab opened them.
+          headers: [
             TitleBar(
-              leading: [BackButton()],
+              leading: [
+                BackButton(
+                  onPressed: () => context.navigateTo(const HomeRoute()),
+                ),
+              ],
             )
           ],
           child: ThemePageContent(
@@ -152,6 +132,45 @@ class TrackPresentation extends HookConsumerWidget {
       ),
     );
   }
+}
+
+/// The page scope a theme reads through `collection.*` bindings.
+///
+/// Extracted from [TrackPresentation] so the published surface is testable
+/// without pumping the page. `hasMore`/`loadingMore` are the gates a
+/// theme-owned track list needs before it can ask for the next page with the
+/// `loadMore` action: the host list paginates itself, a theme list does not.
+@visibleForTesting
+Map<String, Object?> collectionPageBindings(TrackPresentationOptions options) {
+  final collection = options.collection;
+  final releaseYear = collection is SpotubeSimpleAlbumObject
+      ? (collection.releaseDate ?? '').split('-').first
+      : '';
+  final totalDuration = Duration(
+    milliseconds: options.tracks.fold<int>(
+      0,
+      (total, track) => total + track.durationMs,
+    ),
+  );
+
+  return {
+    'collection.id': options.collectionId,
+    'collection.kind': options.kind,
+    'collection.title': options.title,
+    'collection.description': (options.description ?? '').strippedHtml(),
+    'collection.owner': options.owner ?? '',
+    'collection.ownerImage': options.ownerImage ?? '',
+    'collection.artwork': options.image,
+    'collection.route': options.routePath,
+    'collection.share': options.shareUrl ?? '',
+    'collection.liked': options.isLiked,
+    'collection.tracks': options.tracks,
+    'collection.trackCount': options.tracks.length,
+    'collection.hasMore': options.pagination.hasNextPage,
+    'collection.loadingMore': options.pagination.isLoading,
+    'collection.year': releaseYear,
+    'collection.duration': _formatCollectionDuration(totalDuration),
+  };
 }
 
 /// Human-readable total for a collection header.

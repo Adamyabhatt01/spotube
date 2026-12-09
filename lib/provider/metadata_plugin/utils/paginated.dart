@@ -128,26 +128,33 @@ mixin PaginatedAsyncNotifierMixin<K>
     }
 
     final oldState = state.value;
+    final offset = oldState?.nextOffset;
+    if (oldState == null || offset == null) return;
     _isFetching = true;
     try {
-      state = AsyncLoadingNext(state.asData!.value);
+      state = AsyncLoadingNext(oldState);
 
-      final newState = await fetch(
-        state.value!.nextOffset!,
-        state.value!.limit,
-      );
+      final newState = await fetch(offset, oldState.limit);
 
-      final oldItems =
-          state.value!.items.isEmpty ? <K>[] : state.value!.items.cast<K>();
-      final items = newState.items.isEmpty ? <K>[] : newState.items.cast<K>();
+      final oldItems = oldState.items.cast<K>();
+      final items = newState.items.cast<K>();
+      final merged = _mergeDeduped(oldItems, items);
+      // A page that adds nothing means the source is repeating itself (or
+      // ignoring the offset). Keeping hasMore would make the infinite list
+      // ask for the same page forever.
+      final grew = merged.length > oldItems.length;
 
       state = AsyncData(
-        newState.copyWith(items: _mergeDeduped(oldItems, items)),
+        newState.copyWith(
+          items: merged,
+          hasMore: grew ? newState.hasMore : false,
+          nextOffset: grew ? newState.nextOffset : null,
+        ),
       );
       scheduleSnapshotPersist();
     } catch (e, stack) {
       AppLogger.reportError(e, stack);
-      state = AsyncData(oldState!);
+      state = AsyncData(oldState);
     } finally {
       _isFetching = false;
     }
@@ -511,7 +518,11 @@ mixin SavedListCacheMixin<K>
 
       final page = SpotubePaginationResponseObject<K>(
         limit: probe.limit,
-        nextOffset: complete ? null : probe.nextOffset,
+        // The probe only covers the head; the tail the list already held is
+        // part of [items] too. Pointing at the probe's own next offset would
+        // re-fetch rows the list already has: the dedupe then sees no growth
+        // and closes the list at its current length.
+        nextOffset: complete ? null : items.length,
         total: probe.total,
         hasMore: !complete,
         items: items,

@@ -95,6 +95,15 @@ class TrackPresentationOptions {
     return Data.of<TrackPresentationOptions>(context);
   }
 
+  /// Like [of], but null when no collection page scope is inherited.
+  ///
+  /// A theme action can fire from any page (a `loadMore` verb outside a
+  /// collection is a no-op, not an error), so the dispatcher reads the scope
+  /// without asserting.
+  static TrackPresentationOptions? maybeOf(BuildContext context) {
+    return Data.maybeOf<TrackPresentationOptions>(context);
+  }
+
   @override
   operator ==(Object other) {
     return other is TrackPresentationOptions &&

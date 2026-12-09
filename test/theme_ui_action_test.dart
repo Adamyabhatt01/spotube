@@ -13,6 +13,7 @@ void main() {
       'openLyrics',
       'toggleAside',
       'playPause',
+      'loadMore',
     ]) {
       final action = ThemeUiAction.tryParse({'type': type});
       expect(action, isNotNull, reason: type);

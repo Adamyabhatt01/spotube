@@ -662,5 +662,9 @@
   "audio_bass": "Bass",
   "audio_crossfade": "Crossfade",
   "audio_gain_db": "{value} dB",
-  "audio_seconds": "{value} seconds"
+  "audio_seconds": "{value} seconds",
+  "shortcut_clear_theme": "Clear theme shortcut",
+  "shortcut_clear_theme_description": "Unselects the active theme and returns to the built-in shell. The theme stays installed.",
+  "shortcut_press_keys": "Press keys…",
+  "shortcut_hold_modifier": "Hold Ctrl, Shift, Alt or Super and press a key"
 }

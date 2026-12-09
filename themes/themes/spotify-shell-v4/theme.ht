@@ -2880,8 +2880,16 @@ class SpotifyThemeApi {
                     'type': 'list',
                     'bind': 'collection.tracks',
                     'gap': 0,
-                    'limit': 300,
+                    // The host's list cap; the page pages in 20 at a time,
+                    // so a smaller limit silently hides loaded rows.
+                    'limit': 1000,
                     'align': 'stretch',
+                    // The page publishes only its first page (20 rows); ask
+                    // for the next one when the list nears its end.
+                    'onEndReached': {'type': 'loadMore'},
+                    'hasMoreBind': 'collection.hasMore',
+                    'loadingBind': 'collection.loadingMore',
+                    'endThreshold': 8,
                     'children': [
                       {
                         // The host owns the track menu: the row gets

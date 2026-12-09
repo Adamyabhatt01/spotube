@@ -110,6 +110,7 @@ abstract class SpotubeIcons {
   static const connect = FeatherIcons.link;
   static const speaker = FeatherIcons.speaker;
   static const monitor = FeatherIcons.monitor;
+  static const keyboard = Icons.keyboard_rounded;
   static const power = FeatherIcons.power;
   static const chart = FeatherIcons.barChart2;
   static const folderAdd = FeatherIcons.folderPlus;

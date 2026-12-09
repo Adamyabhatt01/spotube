@@ -2161,4 +2161,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String audio_seconds(Object value) {
     return '$value seconds';
   }
+
+  @override
+  String get shortcut_clear_theme => 'Clear theme shortcut';
+
+  @override
+  String get shortcut_clear_theme_description =>
+      'Unselects the active theme and returns to the built-in shell. The theme stays installed.';
+
+  @override
+  String get shortcut_press_keys => 'Press keys…';
+
+  @override
+  String get shortcut_hold_modifier =>
+      'Hold Ctrl, Shift, Alt or Super and press a key';
 }

@@ -10,6 +10,9 @@ import 'package:flutter/material.dart' as material;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
+import 'package:spotube/collections/fake.dart';
+import 'package:spotube/components/track_presentation/presentation_props.dart';
+import 'package:spotube/components/track_presentation/track_presentation.dart';
 import 'package:spotube/models/metadata/metadata.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_action.dart';
 import 'package:spotube/modules/theme_ui/theme_ui_action_dispatcher.dart';
@@ -298,6 +301,99 @@ void main() {
         fired.map((action) => action.args['value']),
         contains(30),
       );
+    });
+  });
+
+  group('collection loadMore', () {
+    PaginationProps pagination({
+      bool hasNextPage = true,
+      bool isLoading = false,
+      void Function()? onFetchMore,
+    }) {
+      return PaginationProps(
+        hasNextPage: hasNextPage,
+        isLoading: isLoading,
+        onFetchMore: onFetchMore ?? () {},
+        onRefresh: () async {},
+        onFetchAll: () async => const [],
+      );
+    }
+
+    TrackPresentationOptions options(PaginationProps pagination) {
+      return TrackPresentationOptions(
+        collection: FakeData.playlistSimple,
+        kind: 'playlist',
+        title: 'A good playlist',
+        image: '',
+        tracks: [FakeData.track],
+        pagination: pagination,
+        routePath: '/playlist/1',
+      );
+    }
+
+    test('page bindings publish the pagination gates', () {
+      final bindings = collectionPageBindings(
+        options(pagination(hasNextPage: true, isLoading: true)),
+      );
+
+      expect(bindings['collection.hasMore'], isTrue);
+      expect(bindings['collection.loadingMore'], isTrue);
+      expect(bindings['collection.tracks'], [FakeData.track]);
+    });
+
+    testWidgets('loadMore fetches the next page and respects the gates',
+        (tester) async {
+      var calls = 0;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      late BuildContext ctx;
+      Future<void> pumpWith(PaginationProps pagination) async {
+        await tester.pumpWidget(
+          Data<TrackPresentationOptions>.inherit(
+            data: options(pagination),
+            child: Builder(builder: (context) {
+              ctx = context;
+              return const SizedBox();
+            }),
+          ),
+        );
+      }
+
+      await pumpWith(pagination(onFetchMore: () => calls++));
+      await dispatchThemeUiAction(
+        ctx,
+        container,
+        const ThemeUiAction('loadMore'),
+      );
+      expect(calls, 1);
+
+      await pumpWith(
+        pagination(hasNextPage: false, onFetchMore: () => calls++),
+      );
+      await dispatchThemeUiAction(
+        ctx,
+        container,
+        const ThemeUiAction('loadMore'),
+      );
+      expect(calls, 1, reason: 'no next page');
+
+      await pumpWith(pagination(isLoading: true, onFetchMore: () => calls++));
+      await dispatchThemeUiAction(
+        ctx,
+        container,
+        const ThemeUiAction('loadMore'),
+      );
+      expect(calls, 1, reason: 'already fetching');
+
+      // Outside a collection page there is no scope: the verb is a no-op.
+      await tester.pumpWidget(const SizedBox());
+      await dispatchThemeUiAction(
+        tester.element(find.byType(SizedBox)),
+        container,
+        const ThemeUiAction('loadMore'),
+      );
+      expect(calls, 1);
     });
   });
 

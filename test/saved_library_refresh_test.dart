@@ -76,9 +76,13 @@ class _FakeAccount {
 class _FakeSavedPlaylists
     extends PaginatedAsyncNotifier<SpotubeSimplePlaylistObject>
     with SavedListCacheMixin<SpotubeSimplePlaylistObject> {
-  _FakeSavedPlaylists(this.account);
+  _FakeSavedPlaylists(this.account, {this.allPages = true});
 
   final _FakeAccount account;
+
+  /// Whether a re-read walks every page (playlists) or only probes page one
+  /// and keeps the tail the list already holds (liked tracks).
+  final bool allPages;
 
   @override
   String? get snapshotKey => librarySnapshotKeySavedPlaylists;
@@ -88,7 +92,7 @@ class _FakeSavedPlaylists
       get snapshotDecoder => SpotubeSimplePlaylistObject.fromJson;
 
   @override
-  bool get refreshAllPages => true;
+  bool get refreshAllPages => allPages;
 
   @override
   Future<SpotubePaginationResponseObject<SpotubeSimplePlaylistObject>> fetch(
@@ -303,6 +307,55 @@ void main() {
         reason: 'the page-one probe already says whether the library moved; '
             'reading the rest of the pages for nothing is the request budget '
             'going to waste',
+      );
+    });
+
+    // Regression: a probe-only re-read used to publish the probe's own next
+    // offset (page one) over a list that already held several pages. The next
+    // fetch re-read rows the list had, the dedupe saw no growth, and the list
+    // closed at its current length - Liked Songs froze at 60 of 473.
+    test('a probe-only refresh points next past the rows already held',
+        () async {
+      final db = newMemoryDatabase();
+      addTearDown(db.close);
+
+      final account = _FakeAccount([
+        for (var i = 1; i <= 8; i++) _playlist('p$i'),
+      ]);
+      final container = ProviderContainer(
+        overrides: [
+          databaseProvider.overrideWithValue(db),
+          _playlistsProvider.overrideWith(
+            () => _FakeSavedPlaylists(account, allPages: false),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(_playlistsProvider.notifier);
+      await container.read(_playlistsProvider.future);
+      await notifier.fetchMore();
+      await notifier.fetchMore();
+
+      expect(container.read(_playlistsProvider).value?.items, hasLength(6));
+      expect(container.read(_playlistsProvider).value?.hasMore, isTrue);
+
+      await notifier.refresh();
+
+      expect(
+        container.read(_playlistsProvider).value?.nextOffset,
+        6,
+        reason: 'the probe only covers the head, so next has to point past '
+            'the tail the list already holds',
+      );
+
+      await notifier.fetchMore();
+
+      expect(
+        container.read(_playlistsProvider).value?.items,
+        hasLength(8),
+        reason: 'a fetch at the real end adds rows instead of re-reading '
+            'the head and closing the list',
       );
     });
 

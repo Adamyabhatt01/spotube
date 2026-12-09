@@ -4,20 +4,38 @@ import 'package:spotube/provider/metadata_plugin/metadata_plugin_provider.dart';
 import 'package:spotube/provider/metadata_plugin/utils/family_paginated.dart';
 import 'package:spotube/provider/metadata_plugin/utils/common.dart';
 
+/// Keeps a capped plugin page going.
+///
+/// Some plugins trim a page to [limit] but still answer `hasMore: false` for a
+/// playlist that continues. A full page is the only evidence left that there
+/// is another one; the generic `fetchMore` stops as soon as a page adds
+/// nothing, so a plugin that ignores `offset` cannot loop on this.
+SpotubePaginationResponseObject<T> continueFullPage<T>(
+  SpotubePaginationResponseObject<T> page, {
+  required int offset,
+  required int limit,
+}) {
+  if (page.hasMore || limit <= 0 || page.items.length < limit) return page;
+  return page.copyWith(
+    hasMore: true,
+    nextOffset: offset + page.items.length,
+  );
+}
+
 class MetadataPluginPlaylistTracksNotifier
     extends AutoDisposeFamilyPaginatedAsyncNotifier<SpotubeFullTrackObject,
         String> {
   MetadataPluginPlaylistTracksNotifier() : super();
 
   @override
-  fetch(offset, limit) async {
+  fetch(int offset, int limit) async {
     final tracks = await (await metadataPlugin).playlist.tracks(
           arg,
           offset: offset,
           limit: limit,
         );
 
-    return tracks;
+    return continueFullPage(tracks, offset: offset, limit: limit);
   }
 
   @override

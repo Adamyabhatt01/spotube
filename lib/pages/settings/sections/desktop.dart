@@ -4,8 +4,10 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:spotube/collections/spotube_icons.dart';
 import 'package:spotube/models/database/database.dart';
 import 'package:spotube/modules/settings/section_card_with_heading.dart';
+import 'package:spotube/modules/settings/shortcut_recorder.dart';
 import 'package:spotube/components/adaptive/adaptive_select_tile.dart';
 import 'package:spotube/extensions/context.dart';
+import 'package:spotube/provider/shortcuts/shortcuts.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 
 class SettingsDesktopSection extends HookConsumerWidget {
@@ -99,6 +101,26 @@ class SettingsDesktopSection extends HookConsumerWidget {
           trailing: Switch(
             value: preferences.discordPresence,
             onChanged: preferencesNotifier.setDiscordPresence,
+          ),
+        ),
+        ListTile(
+          leading: const Icon(SpotubeIcons.keyboard),
+          title: Text(context.l10n.shortcut_clear_theme),
+          subtitle: Text(context.l10n.shortcut_clear_theme_description),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ShortcutRecorder(
+                shortcut: ref.watch(clearThemeShortcutProvider),
+                onChanged: ref.read(clearThemeShortcutProvider.notifier).set,
+              ),
+              const Gap(4),
+              IconButton(
+                variance: ButtonVariance.ghost,
+                icon: const Icon(Icons.restart_alt, size: 16),
+                onPressed: ref.read(clearThemeShortcutProvider.notifier).reset,
+              ),
+            ],
           ),
         ),
       ],
