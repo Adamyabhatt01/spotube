@@ -14,7 +14,10 @@ import 'package:spotube/provider/user_preferences/user_preferences_provider.dart
 import 'package:url_launcher/url_launcher_string.dart';
 
 class SettingsAboutSection extends HookConsumerWidget {
-  const SettingsAboutSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsAboutSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context, ref) {
@@ -26,7 +29,7 @@ class SettingsAboutSection extends HookConsumerWidget {
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
 
     return SectionCardWithHeading(
-      heading: context.l10n.about,
+      heading: showHeading ? context.l10n.about : null,
       children: [
         if (!Env.hideDonations)
           AdaptiveListTile(

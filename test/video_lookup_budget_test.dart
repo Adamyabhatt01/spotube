@@ -141,7 +141,7 @@ void main() {
     expect(candidates.map((c) => c.videoId), contains('kffacxfA7G4'));
   });
 
-  test('a strong first hit stops extra queries', () async {
+  test('a strong first-engine hit stops the next engine', () async {
     final engine = _Engine(<YouTubeSearchResult>[
       const YouTubeSearchResult(
         id: 'kffacxfA7G4',
@@ -150,15 +150,17 @@ void main() {
         duration: Duration(seconds: 220),
       ),
     ]);
+    final second = _Engine(const <YouTubeSearchResult>[]);
 
     final resolver = VideoSourceResolver();
     final candidates =
-        await resolver.resolve(_track(), <YouTubeEngine>[engine]);
+        await resolver.resolve(_track(), <YouTubeEngine>[engine, second]);
 
     expect(candidates.first.videoId, 'kffacxfA7G4');
-    // The first query already named song + artist and produced the official
-    // music video; no further network calls.
-    expect(engine.queries.length, 1, reason: 'queries=${engine.queries}');
+    // Queries of one engine are batched for latency (maxQueries = 2), so both
+    // run; the strong hit then stops the engine cascade.
+    expect(engine.queries, hasLength(2), reason: 'queries=${engine.queries}');
+    expect(second.queries, isEmpty);
   });
 
   test('queries are bounded', () {

@@ -9,7 +9,10 @@ import 'package:spotube/extensions/context.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 
 class SettingsDesktopSection extends HookConsumerWidget {
-  const SettingsDesktopSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsDesktopSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context, ref) {
@@ -27,7 +30,7 @@ class SettingsDesktopSection extends HookConsumerWidget {
     final preferencesNotifier = ref.watch(userPreferencesProvider.notifier);
 
     return SectionCardWithHeading(
-      heading: context.l10n.desktop,
+      heading: showHeading ? context.l10n.desktop : null,
       children: [
         const Gap(10),
         AdaptiveSelectTile<CloseBehavior>(

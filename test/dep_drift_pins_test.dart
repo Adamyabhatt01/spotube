@@ -42,7 +42,7 @@ void main() {
     expect(
       mediaKit.expand((pin) => pin.packages).toSet(),
       containsAll(
-          ['media_kit', 'media_kit_libs_audio', 'media_kit_libs_linux']),
+          ['media_kit', 'media_kit_libs_video', 'media_kit_libs_linux']),
     );
     expect(
       pins.where((pin) => pin.packages.contains('media_kit')).length,

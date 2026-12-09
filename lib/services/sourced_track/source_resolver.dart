@@ -10,10 +10,8 @@ import 'package:spotube/services/metadata/metadata.dart';
 import 'package:spotube/services/sourced_track/exceptions.dart';
 import 'package:spotube/services/sourced_track/source_dependencies.dart';
 import 'package:spotube/services/sourced_track/sourced_track.dart';
-import 'package:spotube/services/youtube_engine/newpipe_engine.dart';
+import 'package:spotube/services/youtube_engine/engine_factory.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
-import 'package:spotube/services/youtube_engine/youtube_explode_engine.dart';
-import 'package:spotube/services/youtube_engine/yt_dlp_engine.dart';
 import 'package:spotube/utils/perf_counters.dart';
 
 /// A single source candidate: one audio-source plugin paired with one
@@ -142,13 +140,8 @@ class SourceResolver {
   String get engineOrderSignature =>
       _orderedEngineModes().map((mode) => mode.label).join('>');
 
-  YouTubeEngine _buildEngine(YoutubeClientEngine mode) {
-    return switch (mode) {
-      YoutubeClientEngine.newPipe => NewPipeEngine(),
-      YoutubeClientEngine.ytDlp => YtDlpEngine(),
-      YoutubeClientEngine.youtubeExplode => YouTubeExplodeEngine(),
-    };
-  }
+  YouTubeEngine _buildEngine(YoutubeClientEngine mode) =>
+      buildYouTubeEngine(mode);
 
   /// The candidate the normal path uses: default audio-source plugin on the
   /// user's configured engine.

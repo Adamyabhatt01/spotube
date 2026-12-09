@@ -571,13 +571,18 @@ class ShellLayoutHost extends ConsumerWidget {
         node.resizable != null && storageKey != null && !collapsed;
     final canCollapse = node.collapsible && storageKey != null;
     if (hasHandle || canCollapse) {
+      // Capture the decorated child now: the builder below runs during layout,
+      // long after `result` is reassigned to this very LayoutBuilder. Closing
+      // over `result` directly would make the Stack a child of itself and
+      // recurse forever.
+      final decorated = result;
       result = LayoutBuilder(
         builder: (context, constraints) => Stack(
           fit: constraints.hasBoundedWidth && constraints.hasBoundedHeight
               ? StackFit.expand
               : StackFit.loose,
           children: [
-            result,
+            decorated,
             if (hasHandle)
               Positioned(
                 // The strip rides the trailing main-axis edge and fills the

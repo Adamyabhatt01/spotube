@@ -3,7 +3,9 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' hide Theme, ThemeData;
 import 'package:shadcn_flutter/shadcn_flutter_extension.dart';
 
 class SectionCardWithHeading extends StatelessWidget {
-  final String heading;
+  /// The heading above the card. Null renders the card alone (a section page
+  /// already carries its name in the titlebar).
+  final String? heading;
   final List<Widget> children;
   const SectionCardWithHeading({
     super.key,
@@ -31,15 +33,16 @@ class SectionCardWithHeading extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-            child: Text(
-              heading,
-              style: context.theme.typography.large.copyWith(
-                color: context.theme.colorScheme.foreground,
+          if (heading != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              child: Text(
+                heading!,
+                style: context.theme.typography.large.copyWith(
+                  color: context.theme.colorScheme.foreground,
+                ),
               ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Column(

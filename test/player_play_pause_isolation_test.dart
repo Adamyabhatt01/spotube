@@ -32,6 +32,7 @@ import 'package:spotube/modules/player/player_controls.dart';
 import 'package:spotube/modules/player/player_overlay_collapsed.dart';
 import 'package:spotube/modules/player/player_play_pause_button.dart';
 import 'package:spotube/modules/player/player_progress.dart';
+import 'package:spotube/modules/root/spotube_navigation_bar.dart';
 import 'package:spotube/provider/audio_player/audio_player.dart';
 import 'package:spotube/provider/audio_player/querying_track_info.dart';
 import 'package:spotube/provider/audio_player/state.dart';
@@ -408,5 +409,49 @@ void main() {
     final card = tester.widget<SurfaceCard>(_cardFinder());
     expect(card.surfaceBlur, isNot(0),
         reason: 'scrolling must not strip the frosted tint from the bar');
+  });
+
+  testWidgets('the collapsed card drops its frost while the sheet moves',
+      (tester) async {
+    final track = _testTrack('a');
+    final player = _FakeAudioPlayerNotifier(
+      _playerState(tracks: [track], playing: true),
+    );
+
+    await _pump(
+      tester,
+      player,
+      PlayerOverlayCollapsedSection(panelController: PanelController()),
+    );
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(PlayerOverlayCollapsedSection)),
+      listen: false,
+    );
+    SurfaceCard card() => tester.widget<SurfaceCard>(_cardFinder());
+
+    expect(card().surfaceBlur, isNot(0), reason: 'at rest the frost is live');
+
+    // Just off rest the card is still mounted (the switcher threshold is
+    // `ceil() == 50`), but the sheet is moving it and its backdrop with it.
+    // A BackdropFilter in that layer re-samples the sliding content every
+    // frame and ghosts on Impeller.
+    container.read(navigationPanelHeight.notifier).state = 49.5;
+    await tester.pump();
+    expect(card().surfaceBlur, 0,
+        reason: 'a filter in a moving layer must be dropped');
+
+    // Past the threshold the switcher starts fading the card out; nothing
+    // that remains may keep a live filter.
+    container.read(navigationPanelHeight.notifier).state = 25;
+    await tester.pump();
+    for (final fading in tester.widgetList<SurfaceCard>(_cardFinder())) {
+      expect(fading.surfaceBlur, 0);
+    }
+
+    // A canceled drag puts the sheet back at rest and the frost returns.
+    container.read(navigationPanelHeight.notifier).state = 50;
+    await tester.pump();
+    expect(card().surfaceBlur, isNot(0));
   });
 }

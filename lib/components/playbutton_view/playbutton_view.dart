@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_undraw/flutter_undraw.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart';
@@ -10,6 +12,7 @@ import 'package:spotube/components/waypoint.dart';
 import 'package:spotube/extensions/constrains.dart';
 import 'package:spotube/extensions/context.dart';
 import 'package:spotube/modules/app_layout/app_layout.dart';
+import 'package:spotube/services/kv_store/kv_store.dart';
 import 'package:very_good_infinite_list/very_good_infinite_list.dart';
 
 const _dummyPlaybuttonCard = PlaybuttonCard(
@@ -75,11 +78,14 @@ class PlaybuttonView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverLayoutBuilder(
       builder: (context, constrains) => HookBuilder(builder: (context) {
-        final isGrid = useState(constrains.mdAndUp);
+        // A stored choice outlives the page; without one the layout still
+        // follows the breakpoint (list on a phone, grid on desktop).
+        final storedLayout = useMemoized(() => KVStoreService.playbuttonGrid);
+        final isGrid = useState(storedLayout ?? constrains.mdAndUp);
         final hasUserInteracted = useRef(false);
 
         useEffect(() {
-          if (hasUserInteracted.value) return null;
+          if (hasUserInteracted.value || storedLayout != null) return null;
           if (isGrid.value != constrains.mdAndUp) {
             isGrid.value = constrains.mdAndUp;
           }
@@ -101,6 +107,7 @@ class PlaybuttonView extends StatelessWidget {
                       onChanged: (value) {
                         isGrid.value = value;
                         hasUserInteracted.value = true;
+                        unawaited(KVStoreService.setPlaybuttonGrid(value));
                       },
                       child: const Icon(SpotubeIcons.grid),
                     ),
@@ -112,6 +119,7 @@ class PlaybuttonView extends StatelessWidget {
                       onChanged: (value) {
                         isGrid.value = !value;
                         hasUserInteracted.value = true;
+                        unawaited(KVStoreService.setPlaybuttonGrid(!value));
                       },
                       child: const Icon(SpotubeIcons.list),
                     ),

@@ -11,6 +11,9 @@
 class FontFamily {
   FontFamily._();
 
+  /// Font family: Archivo Black
+  static const String archivoBlack = 'Archivo Black';
+
   /// Font family: BootstrapIcons
   static const String bootstrapIcons = 'BootstrapIcons';
 

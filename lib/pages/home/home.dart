@@ -41,6 +41,9 @@ class HomePage extends HookConsumerWidget {
     final mediaQuery = MediaQuery.of(context);
     final layoutMode =
         ref.watch(userPreferencesProvider.select((s) => s.layoutMode));
+    final showFeaturedCarousel = ref.watch(
+      userPreferencesProvider.select((s) => s.homeFeaturedCarousel),
+    );
     // Non-blank term replaces the Browse sections inline with search
     // results; clearing it restores Browse. No navigation involved.
     // On mobile the Search tab owns search: the inline row (and its inline
@@ -169,21 +172,24 @@ class HomePage extends HookConsumerWidget {
                     ),
                   if (isStage) const SliverToBoxAdapter(child: ThemeUiStage()),
                   for (final section in homeSections)
-                    switch (section) {
-                      'recent' => const SliverToBoxAdapter(
-                          child: HomeRecentlyPlayedSection(),
-                        ),
-                      'featured' => const SliverToBoxAdapter(
-                          child: HomeFeaturedSection(),
-                        ),
-                      'new_releases' => const SliverToBoxAdapter(
-                          child: HomeNewReleasesSection(),
-                        ),
-                      'browse' => const SliverSafeArea(
-                          sliver: HomePageBrowseSection(),
-                        ),
-                      _ => const SliverToBoxAdapter(child: SizedBox.shrink()),
-                    },
+                    if (section != 'featured' || showFeaturedCarousel)
+                      switch (section) {
+                        'recent' => const SliverToBoxAdapter(
+                            child: HomeRecentlyPlayedSection(),
+                          ),
+                        'featured' => const SliverToBoxAdapter(
+                            child: HomeFeaturedSection(),
+                          ),
+                        'new_releases' => const SliverToBoxAdapter(
+                            child: HomeNewReleasesSection(),
+                          ),
+                        'browse' => const SliverSafeArea(
+                            sliver: HomePageBrowseSection(),
+                          ),
+                        _ => const SliverToBoxAdapter(
+                            child: SizedBox.shrink(),
+                          ),
+                      },
                   if (hasHomeAfter)
                     const SliverToBoxAdapter(
                       child: Padding(

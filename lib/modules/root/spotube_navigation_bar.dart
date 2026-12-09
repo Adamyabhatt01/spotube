@@ -45,20 +45,31 @@ final playerPanelCollapsed = Provider<bool>(
   ),
 );
 
+/// Whether the player sheet is off its resting height.
+///
+/// One notification per drag: [navigationPanelHeight] changes every frame, this
+/// boolean changes when the sheet starts moving and when it returns to rest.
+/// The mini player uses it to drop its `BackdropFilter` while the sheet moves
+/// it and fades it out, which is where the frost ghosts on Impeller.
+final playerSheetInFlight = Provider<bool>(
+  (ref) => ref.watch(navigationPanelHeight.select((height) => height != 50)),
+);
+
 /// Whether full-screen backdrop surfaces should skip their blur while moving.
 ///
 /// The writers below change value on a frame where content is moving behind a
-/// `BackdropFilter`: a scroll anywhere in the app, and the player sheet, whose
-/// [navigationPanelHeight] is rewritten on every frame of a drag. Used by the
-/// theme wallpaper and the track header, where the filter covers a large area.
+/// `BackdropFilter`: a scroll anywhere in the app, and the player sheet. Used by
+/// the theme wallpaper and the track header, where the filter covers a large
+/// area.
 ///
 /// The pinned bottom chrome deliberately does **not** consume this anymore.
 /// Dropping sigma to zero there was not a measured CPU win, and with a
 /// translucent theme it removed the bar's only visible tint mid-scroll — the
-/// exact "frost disappears while scrolling" regression.
+/// exact "frost disappears while scrolling" regression. The mini player is the
+/// exception for sheet motion only (not scroll): there the card is moving and
+/// fading, and a live filter in that layer ghosts.
 final chromeBlurFrozen = Provider<bool>((ref) {
-  return ref.watch(scrollInFlightProvider) ||
-      ref.watch(navigationPanelHeight.select((height) => height != 50));
+  return ref.watch(scrollInFlightProvider) || ref.watch(playerSheetInFlight);
 });
 
 class SpotubeNavigationBar extends HookConsumerWidget {

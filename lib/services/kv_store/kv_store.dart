@@ -188,6 +188,22 @@ abstract class KVStoreService {
         ),
       );
 
+  static const _playbuttonGridKey = 'ui.playbuttonGrid';
+
+  /// Whether collection lists were last shown as a grid.
+  ///
+  /// Null means the user never chose, and callers keep their responsive
+  /// default. Guarded by [isInitialized] because widget tests mount the lists
+  /// without booting shared preferences.
+  static bool? get playbuttonGrid => isInitialized
+      ? sharedPreferences.getBool(_playbuttonGridKey)
+      : null;
+
+  static Future<void> setPlaybuttonGrid(bool value) async {
+    if (!isInitialized) return;
+    await sharedPreferences.setBool(_playbuttonGridKey, value);
+  }
+
   static String get encryptionKey {
     final value = sharedPreferences.getString('encryption');
 

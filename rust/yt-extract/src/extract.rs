@@ -269,9 +269,14 @@ pub fn video_extension_for(mime: &str) -> &'static str {
 /// Stream tiering, most significant first:
 /// 1. default language track beats dubs (audioTrack.audioIsDefault); when no
 ///    manifest carries track info every stream ties and this is inert.
-/// 2. Opus/WebM beats AAC — better quality per bit, and the container our
+/// 2. non-throttled beats throttled (`n=` in the URL): this crate has no JS
+///    interpreter to solve the n challenge, so a throttled URL may buffer
+///    long before it plays.
+/// 3. non-DRC beats DRC: dynamic range compression is a lossy pre-process,
+///    not an extra quality level.
+/// 4. Opus/WebM beats AAC — better quality per bit, and the container our
 ///    players decode without extra negotiation.
-/// 3. bitrate.
+/// 5. bitrate.
 pub fn best_audio(result: &PlayerResult) -> Option<&AudioStream> {
     result
         .streams
@@ -283,12 +288,20 @@ pub fn best_audio(result: &PlayerResult) -> Option<&AudioStream> {
                 None => 1,
                 Some(false) => 0,
             };
+            let unthrottled_tier = u8::from(!s.throttled_n);
+            let non_drc_tier = u8::from(!s.is_drc);
             let codec_tier = if s.mime.contains("opus") || s.mime.contains("webm") {
                 1
             } else {
                 0
             };
-            (default_tier, codec_tier, s.bitrate)
+            (
+                default_tier,
+                unthrottled_tier,
+                non_drc_tier,
+                codec_tier,
+                s.bitrate,
+            )
         })
 }
 
@@ -454,5 +467,43 @@ mod tests {
             fmt_json(140, 128_000, json!({})),
         ]));
         assert_eq!(best_audio(&p).unwrap().itag, 140);
+    }
+
+    #[test]
+    fn best_audio_prefers_unthrottled_over_higher_bitrate() {
+        // The n param throttles the CDN response and nothing here can solve
+        // the challenge: a slower URL is worth less than its bitrate.
+        let mut throttled = fmt_json(251, 256_000, json!({}));
+        throttled["url"] = json!("https://gv/251?n=challenge");
+        let p = parse_player(&player(vec![throttled, fmt_json(140, 128_000, json!({}))]));
+        assert_eq!(best_audio(&p).unwrap().itag, 140);
+    }
+
+    #[test]
+    fn best_audio_prefers_non_drc_at_equal_track() {
+        let p = parse_player(&player(vec![
+            fmt_json(251, 256_000, json!({"isDrc": true})),
+            fmt_json(251, 128_000, json!({})),
+        ]));
+        // Same itag but distinct identity (DRC is part of dedup), so the DRC
+        // row is still a candidate and only the tiering rejects it.
+        assert!(!best_audio(&p).unwrap().is_drc);
+    }
+
+    #[test]
+    fn best_audio_default_track_outranks_every_quality_tier() {
+        let p = parse_player(&player(vec![
+            fmt_json(
+                251,
+                256_000,
+                json!({"audioTrack": {"id": "dub", "audioIsDefault": false}}),
+            ),
+            fmt_json(
+                140,
+                64_000,
+                json!({"audioTrack": {"id": "orig", "audioIsDefault": true}}),
+            ),
+        ]));
+        assert_eq!(best_audio(&p).unwrap().audio_track_id.as_deref(), Some("orig"));
     }
 }

@@ -129,6 +129,10 @@ class AppRouter extends RootStackRouter {
               page: SettingsRoute.page,
             ),
             AutoRoute(
+              path: "settings/sections/:sectionId",
+              page: SettingsSectionRoute.page,
+            ),
+            AutoRoute(
               path: "settings/metadata-provider",
               page: SettingsMetadataProviderRoute.page,
             ),

@@ -1,5 +1,80 @@
 # Changelog
 
+## [6.0.0](https://github.com/Adamyabhatt01/spotube/releases/tag/v6.0.0) - 2026-12-09
+
+Fork release. App version `6.0.0+4508`. Android artifacts are signed with the fork's test key
+and built from this tag.
+
+### Added
+
+- **A theme platform.** Themes now describe the whole shell, not just colours: a layout
+  descriptor for regions, responsive trees, pin targets and slot content, plus a UI-document
+  vocabulary with conditions, guards, bindings, paging, semantics, ephemeral state and host
+  widgets (context menus, inputs, anchors, routed pages). Themes can be installed, updated and
+  uninstalled from inside the app, their downloaded bytes are verified before extraction, and
+  audio effects and playlist writes are gated behind declared capabilities. Ships the Spotify
+  Shell v4 reference, a Material 3 theme, the neon catalogue and the Obsidian preview.
+- **A settings hub.** Settings is one page per section (`/settings/sections/:sectionId`) with a
+  pinned search over every section and ~55 notable settings and destinations, so the
+  equalizer, plugins, scrobbling, blacklist, logs, cache, VPN or Discord are one search away.
+- **A featured cover fan on Home.** A looping coverflow carousel over featured albums and
+  playlists, with a switch in Appearance to hide it.
+- **Music video playback.** A full video session and source stack: inline and fullscreen video,
+  transport controls with seek and quality selection, per-video audio-source switching, a
+  persisted video quality, and a proxy that serves bounded ranges of the stream. Video lookup
+  got official-video ranking, spelling-variant matching, parallel search, hedged manifests and
+  warm caches.
+- **`yt-extract` runs in-process.** The Rust extractor is linked through flutter_rust_bridge
+  and Cargokit instead of spawning a CLI, with a CLI fallback and a kill switch.
+- **Android Auto**: a browse tree, voice search and queue sync.
+- **A real-time visualizer** in the bottom player: density-aware styles, continuous dots,
+  ridgelines, a brightness slider and fade, all editable from the theme and Settings.
+- **Saved equalizer sets** and an equalizer settings page.
+- **Synced-lyrics upgrades**: offset tags, ordered lines, per-track correction and prefetch.
+- **A Wrapped recap redesign** with printed-mixtape chapters.
+
+### Changed
+
+- Flutter is pinned to 3.38.10 stable; Impeller is back on Android.
+- The visualizer controls moved from Playback to Appearance (they change how the player looks,
+  not how it sounds), and Playback's equalizer row now opens its own page.
+- Collection lists remember whether you last used the grid or the list.
+- The window restores its top-left corner along with its size, clamped to the primary display.
+- Services were split and dependencies inverted (an `AudioPlayerPort`, a container-scoped
+  HTTP client, split downloads/plugins/search), and the playback server and local file serving
+  have explicit owners.
+
+### Fixed
+
+- The queue has one owner again: playing, shuffling and reordering follow the backend by URI
+  instead of drifting from it, and tapping a track starts that track.
+- The negative source-match cache is scoped to the engine order that produced it, so changing
+  engines no longer reuses a stale "no source".
+- Video playback: lookup timeouts, an in-flight self-deadlock, the wrong search tier, still
+  covers being rejected, remount loops, signed-URL range caps and dead CDN edges.
+- A shell layout could recurse forever when a region was collapsible or resizable: the Stack
+  closed over the variable it was assigned to and became its own child. Found while checking
+  this release; `test/shell_layout_host_test.dart` now covers it end to end.
+- The playback server rejects non-loopback requests.
+- Plugin downloads are verified before extraction, and plugin HTTP calls get default timeouts.
+- The Linux desktop webview is vendored with its close crash fixed, and close interception is
+  installed before the window is shown.
+- Android: the dead yt-dlp engine and oversized launch bitmap are gone, and media-kit is
+  1.2.6 (the libmpv callback-after-dispose abort).
+- The seek bar keeps its thumb while the playhead ticks, and the wavy progress style is
+  honoured.
+- Home browse snapshots no longer poison each other, theme payloads no longer go stale across
+  switches, and nested theme lists scope their actions to the nearest row.
+- The mini-player's frost no longer ghosts while the player sheet is dragged.
+
+### Build
+
+- `version` bumped to `6.0.0+4508`; the published artifacts were built with
+  `RELEASE_CHANNEL=stable`.
+- CI runs a curated host-test subset (243 files), plus the l10n, drift-migration and
+  formatting gates; the full local suite stays local.
+- Rust tests for `yt-extract`, and deb packaging that does not need dpkg on the host.
+
 ## [5.1.2-fork.7](https://github.com/Adamyabhatt01/spotube/releases/tag/v5.1.2-fork.7) - 2026-10-22
 
 Fork release. App version `5.1.2+4507`, Android artifacts signed with the fork's test key and

@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:http_parser/http_parser.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:spotube/services/video_player/playback_bundle.dart';
 import 'package:spotube/services/youtube_engine/bridge/api.dart' as bridge;
@@ -105,33 +104,16 @@ class YtExtractNativeEngine implements YouTubeEngine, VideoFootageSearch {
   @override
   Future<PlaybackBundle> getPlaybackManifest(String videoId) async {
     final json = await _manifestJson(videoId);
-    return YtExtractEngine.parseManifest(json, videoId: videoId, engine: engineName);
+    return YtExtractEngine.parseManifest(json,
+        videoId: videoId, engine: engineName);
   }
 
   @override
-  Future<StreamManifest> getStreamManifest(String videoId) async {
-    final bundle = await getPlaybackManifest(videoId);
-    final rows = <PlaybackStream>[
-      ...bundle.audioOnly,
-      ...bundle.muxed.where((m) => m.hasAudio),
-    ];
-    final audio = rows
-        .map((s) => AudioOnlyStreamInfo(
-              VideoId(videoId),
-              s.itag,
-              s.url,
-              StreamContainer.parse(s.container),
-              FileSize.unknown,
-              Bitrate(s.bitrate ?? 0),
-              s.audioCodec ?? '',
-              'medium',
-              const [],
-              MediaType.parse('audio/${s.container}'),
-              null,
-            ))
-        .toList();
-    return StreamManifest(audio);
-  }
+  Future<StreamManifest> getStreamManifest(String videoId) async =>
+      YtExtractEngine.audioManifestFromBundle(
+        await getPlaybackManifest(videoId),
+        videoId,
+      );
 
   @override
   Future<Video> getVideo(String videoId) async {
@@ -154,27 +136,28 @@ class YtExtractNativeEngine implements YouTubeEngine, VideoFootageSearch {
   }
 
   @override
-  Future<List<YouTubeSearchResult>> searchVideos(String query) => _search(query);
+  Future<List<YouTubeSearchResult>> searchVideos(String query) =>
+      _search(query);
 
   @override
   Future<List<YouTubeSearchResult>> searchVideoFootage(String query) =>
       _search(query);
 
   Future<List<YouTubeSearchResult>> _search(String query) async {
-    try {
-      final decoded = await _searchJson(query);
-      return decoded.whereType<Map<String, dynamic>>().map((row) {
-        final dur = (row['duration'] ?? '').toString();
-        return YouTubeSearchResult(
-          id: (row['id'] ?? '').toString(),
-          title: (row['title'] ?? '').toString(),
-          author: (row['author'] ?? '').toString(),
-          duration: _parseDuration(dur),
-        );
-      }).where((r) => r.id.isNotEmpty).toList();
-    } on Object {
-      return const [];
-    }
+    final decoded = await _searchJson(query);
+    return decoded
+        .whereType<Map<String, dynamic>>()
+        .map((row) {
+          final dur = (row['duration'] ?? '').toString();
+          return YouTubeSearchResult(
+            id: (row['id'] ?? '').toString(),
+            title: (row['title'] ?? '').toString(),
+            author: (row['author'] ?? '').toString(),
+            duration: _parseDuration(dur),
+          );
+        })
+        .where((r) => r.id.isNotEmpty)
+        .toList();
   }
 
   static Duration? _parseDuration(String value) {
@@ -186,8 +169,7 @@ class YtExtractNativeEngine implements YouTubeEngine, VideoFootageSearch {
         parts[0] != null &&
         parts[1] != null &&
         parts[2] != null) {
-      return Duration(
-          hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
+      return Duration(hours: parts[0]!, minutes: parts[1]!, seconds: parts[2]!);
     }
     final secs = int.tryParse(value.trim());
     return secs != null ? Duration(seconds: secs) : null;

@@ -120,6 +120,7 @@ class YtExtractEngine implements YouTubeEngine, VideoFootageSearch {
           height: asInt(s['height']),
           fps: asInt(s['fps']),
           itag: asInt(s['itag']) ?? 0,
+          contentLength: asInt(s['contentLength']),
           engine: engine,
         ).copyWith(isStillCover: still));
       } else {
@@ -133,6 +134,7 @@ class YtExtractEngine implements YouTubeEngine, VideoFootageSearch {
           height: asInt(s['height']),
           fps: asInt(s['fps']),
           itag: asInt(s['itag']) ?? 0,
+          contentLength: asInt(s['contentLength']),
           engine: engine,
         ).copyWith(isStillCover: still));
       }
@@ -149,6 +151,7 @@ class YtExtractEngine implements YouTubeEngine, VideoFootageSearch {
         audioCodec: s['audioCodec'] as String?,
         bitrate: asInt(s['bitrate']),
         itag: asInt(s['itag']) ?? 0,
+        contentLength: asInt(s['contentLength']),
         engine: engine,
       ));
     }
@@ -169,26 +172,62 @@ class YtExtractEngine implements YouTubeEngine, VideoFootageSearch {
   }
 
   @override
-  Future<StreamManifest> getStreamManifest(String videoId) async {
-    final bundle = await getPlaybackManifest(videoId);
-    final rows = <PlaybackStream>[
-      ...bundle.audioOnly,
-      ...bundle.muxed.where((m) => m.hasAudio),
-    ];
-    final audio = rows.map((s) => AudioOnlyStreamInfo(
+  Future<StreamManifest> getStreamManifest(String videoId) async =>
+      audioManifestFromBundle(await getPlaybackManifest(videoId), videoId);
+
+  /// Audio-only projection shared by the CLI and native engines.
+  ///
+  /// Audio-only rows win; a muxed row carries a video track that an audio
+  /// player would download for nothing, so it is only used when the manifest
+  /// has no audio-only row at all. Rows are sorted by bitrate so the first
+  /// entry is the best fallback the plugin can offer.
+  static StreamManifest audioManifestFromBundle(
+    PlaybackBundle bundle,
+    String videoId,
+  ) {
+    final rows = [
+      ...(bundle.audioOnly.isNotEmpty
+          ? bundle.audioOnly
+          : bundle.muxed.where((row) => row.hasAudio)),
+    ]..sort((a, b) => (b.bitrate ?? 0).compareTo(a.bitrate ?? 0));
+
+    return StreamManifest([
+      for (final stream in rows)
+        AudioOnlyStreamInfo(
           VideoId(videoId),
-          s.itag,
-          s.url,
-          StreamContainer.parse(s.container),
-          FileSize.unknown,
-          Bitrate(s.bitrate ?? 0),
-          s.audioCodec ?? '',
-          'medium',
+          stream.itag,
+          stream.url,
+          _streamContainer(stream.container),
+          (stream.contentLength ?? 0) > 0
+              ? FileSize(stream.contentLength!)
+              : FileSize.unknown,
+          Bitrate(stream.bitrate ?? 0),
+          stream.audioCodec ?? '',
+          _audioQualityLabel(stream.bitrate),
           const [],
-          MediaType.parse('audio/${s.container}'),
+          MediaType.parse('audio/${stream.container}'),
           null,
-        ));
-    return StreamManifest(audio.toList());
+        ),
+    ]);
+  }
+
+  /// A [PlaybackStream] container is already normalized, but a manifest is
+  /// untrusted input: an unknown name must not throw away every other row
+  /// (`StreamContainer.parse` throws `ArgumentError`).
+  static StreamContainer _streamContainer(String name) {
+    return switch (name.toLowerCase()) {
+      'webm' => StreamContainer.webM,
+      '3gpp' => StreamContainer.tgpp,
+      'm3u8' => StreamContainer.m3u8,
+      _ => StreamContainer.mp4,
+    };
+  }
+
+  static String _audioQualityLabel(int? bitrate) {
+    final bits = bitrate ?? 0;
+    if (bits > 130 * 1024) return 'high';
+    if (bits > 64 * 1024) return 'medium';
+    return 'low';
   }
 
   @override
@@ -228,7 +267,15 @@ class YtExtractEngine implements YouTubeEngine, VideoFootageSearch {
       workingDirectory: Directory.systemTemp.path,
     ).timeout(callBudget);
     final stdout = result.stdout.toString();
-    if (result.exitCode != 0 || stdout.trim().isEmpty) return const [];
+    if (result.exitCode != 0) {
+      // A failed search is engine blockage, not "no such track": returning
+      // an empty page here would let the resolver write a 6h negative cache
+      // entry for a track the backend never actually looked for.
+      throw YtExtractException(
+        'yt-extract search exited ${result.exitCode}: ${result.stderr}',
+      );
+    }
+    if (stdout.trim().isEmpty) return const [];
     final decoded = jsonDecode(stdout);
     if (decoded is! List) return const [];
     return decoded

@@ -304,6 +304,12 @@ class UserPreferencesNotifier extends Notifier<PreferencesTableData> {
     setData(PreferencesTableCompanion(asideOpen: Value(open)));
   }
 
+  void setHomeFeaturedCarousel(bool enabled) {
+    setData(
+      PreferencesTableCompanion(homeFeaturedCarousel: Value(enabled)),
+    );
+  }
+
   void setLastUpdateCheckMs(int atMs) {
     setData(PreferencesTableCompanion(lastUpdateCheckMs: Value(atMs)));
   }

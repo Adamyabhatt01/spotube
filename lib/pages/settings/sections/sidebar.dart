@@ -8,7 +8,10 @@ import 'package:spotube/modules/settings/section_card_with_heading.dart';
 import 'package:spotube/provider/user_preferences/user_preferences_provider.dart';
 
 class SettingsSidebarSection extends HookConsumerWidget {
-  const SettingsSidebarSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsSidebarSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,7 +26,7 @@ class SettingsSidebarSection extends HookConsumerWidget {
     }
 
     return SectionCardWithHeading(
-      heading: context.l10n.sidebar,
+      heading: showHeading ? context.l10n.sidebar : null,
       children: [
         ListTile(
           leading: const Icon(SpotubeIcons.dashboard),

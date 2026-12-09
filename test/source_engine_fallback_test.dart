@@ -28,6 +28,7 @@ import 'package:spotube/services/youtube_engine/newpipe_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_explode_engine.dart';
 import 'package:spotube/services/youtube_engine/yt_dlp_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_native_engine.dart';
 
 class _StubPrefsNotifier extends UserPreferencesNotifier {
   _StubPrefsNotifier(this.stub);
@@ -220,8 +221,10 @@ void main() {
 
       // The candidate engines are the ones that can actually answer: the
       // `ytdlp_flutter` engine is gone (its dependency shipped Python +
-      // FFmpeg for an engine that could never resolve a source).
-      expect(engines, [YtDlpEngine, YouTubeExplodeEngine]);
+      // FFmpeg for an engine that could never resolve a source). yt-extract
+      // is the in-process Rust engine now that it is a first-class option.
+      expect(
+          engines, [YtDlpEngine, YouTubeExplodeEngine, YtExtractNativeEngine]);
       expect(
         candidates.map((candidate) => candidate.config.slug).toSet(),
         {audioSource.slug},
@@ -246,7 +249,7 @@ void main() {
 
       expect(
         candidates.map((candidate) => candidate.engine.runtimeType),
-        [YouTubeExplodeEngine, YtDlpEngine],
+        [YouTubeExplodeEngine, YtDlpEngine, YtExtractNativeEngine],
       );
     });
 

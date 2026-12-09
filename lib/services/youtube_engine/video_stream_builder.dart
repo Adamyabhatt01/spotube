@@ -29,6 +29,7 @@ PlaybackStream buildMuxedStream({
   int? height,
   int? fps,
   int itag = 0,
+  int? contentLength,
   String engine = 'unknown',
   Map<String, String> httpHeaders = const <String, String>{},
 }) =>
@@ -45,6 +46,7 @@ PlaybackStream buildMuxedStream({
       hasAudio: true,
       engine: engine,
       itag: itag,
+      contentLength: contentLength,
       httpHeaders: httpHeaders,
     );
 
@@ -58,6 +60,7 @@ PlaybackStream buildVideoOnlyStream({
   int? height,
   int? fps,
   int itag = 0,
+  int? contentLength,
   String engine = 'unknown',
   Map<String, String> httpHeaders = const <String, String>{},
 }) =>
@@ -73,6 +76,7 @@ PlaybackStream buildVideoOnlyStream({
       hasAudio: false,
       engine: engine,
       itag: itag,
+      contentLength: contentLength,
       httpHeaders: httpHeaders,
     );
 
@@ -83,6 +87,7 @@ PlaybackStream buildAudioOnlyStream({
   String? audioCodec,
   int? bitrate,
   int itag = 0,
+  int? contentLength,
   String engine = 'unknown',
   Map<String, String> httpHeaders = const <String, String>{},
 }) =>
@@ -95,6 +100,7 @@ PlaybackStream buildAudioOnlyStream({
       hasAudio: true,
       engine: engine,
       itag: itag,
+      contentLength: contentLength,
       httpHeaders: httpHeaders,
     );
 

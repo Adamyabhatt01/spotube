@@ -27,6 +27,8 @@ import 'package:spotube/services/vpn/vpn_mode.dart';
 import 'package:spotube/services/youtube_engine/newpipe_engine.dart';
 import 'package:spotube/services/youtube_engine/youtube_explode_engine.dart';
 import 'package:spotube/services/youtube_engine/yt_dlp_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_engine.dart';
+import 'package:spotube/services/youtube_engine/yt_extract_native_engine.dart';
 import 'package:spotube/utils/platform.dart';
 import 'package:spotube/utils/perf_counters.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -92,7 +94,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 38;
+  int get schemaVersion => 39;
 
   /// Raw DDL for the quarantine table, kept as a constant so the v11->v12
   /// step can create it idempotently (`IF NOT EXISTS`) without depending
@@ -1212,6 +1214,26 @@ WHERE history_table.type = 'track'
               await m.addColumn(
                 schema.preferencesTable,
                 schema.preferencesTable.playerVisualizerFade,
+              );
+            }
+          } catch (e, stack) {
+            AppLogger.reportError(e, stack);
+            rethrow;
+          }
+        },
+        from38To39: (m, schema) async {
+          try {
+            // Home featured-carousel switch. Defaults to true, so existing
+            // rows keep the fan they already saw without a backfill.
+            final columns = await m.database
+                .customSelect("PRAGMA table_info('preferences_table')")
+                .get();
+            final names =
+                columns.map((row) => row.read<String>('name')).toSet();
+            if (!names.contains('home_featured_carousel')) {
+              await m.addColumn(
+                schema.preferencesTable,
+                schema.preferencesTable.homeFeaturedCarousel,
               );
             }
           } catch (e, stack) {

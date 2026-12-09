@@ -22,7 +22,10 @@ final localWithName = L10n.all.map((e) {
 }).sortedBy((e) => e.name);
 
 class SettingsLanguageRegionSection extends HookConsumerWidget {
-  const SettingsLanguageRegionSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsLanguageRegionSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context, ref) {
@@ -38,7 +41,7 @@ class SettingsLanguageRegionSection extends HookConsumerWidget {
     final mediaQuery = MediaQuery.of(context);
 
     return SectionCardWithHeading(
-      heading: context.l10n.language_region,
+      heading: showHeading ? context.l10n.language_region : null,
       children: [
         AdaptiveSelectTile<Locale>(
           value: preferences.locale,

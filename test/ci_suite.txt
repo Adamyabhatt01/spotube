@@ -251,5 +251,7 @@ test/default_selection_quality_test.dart
 test/video_controls_test.dart
 test/bundle_resolver_quality_test.dart
 test/yt_extract_engine_test.dart
+test/youtube_engine_factory_test.dart
 test/theme_ui_action_test.dart
 test/wrapped_story_test.dart
+test/settings_search_test.dart

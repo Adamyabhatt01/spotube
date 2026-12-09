@@ -10,14 +10,17 @@ import 'package:spotube/extensions/context.dart';
 import 'package:spotube/provider/scrobbler/scrobbler.dart';
 
 class SettingsAccountSection extends HookConsumerWidget {
-  const SettingsAccountSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsAccountSection({super.key, this.showHeading = true});
 
   @override
   Widget build(context, ref) {
     final scrobbler = ref.watch(scrobblerProvider);
 
     return SectionCardWithHeading(
-      heading: context.l10n.account,
+      heading: showHeading ? context.l10n.account : null,
       children: [
         ListTile(
           leading: const Icon(SpotubeIcons.extensions),

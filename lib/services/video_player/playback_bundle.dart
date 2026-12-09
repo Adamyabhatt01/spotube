@@ -18,6 +18,7 @@ class PlaybackStream {
   final bool isStillCover;
   final String engine;
   final int itag;
+  final int? contentLength;
   final Map<String, String> httpHeaders;
 
   const PlaybackStream({
@@ -34,6 +35,7 @@ class PlaybackStream {
     this.fps,
     this.isStillCover = false,
     this.itag = 0,
+    this.contentLength,
     this.httpHeaders = const <String, String>{},
   });
 
@@ -77,6 +79,7 @@ class PlaybackStream {
         isStillCover: isStillCover ?? this.isStillCover,
         engine: engine,
         itag: itag,
+        contentLength: contentLength,
         httpHeaders: httpHeaders ?? this.httpHeaders,
       );
 }

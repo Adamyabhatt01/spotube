@@ -15,7 +15,10 @@ import 'package:spotube/services/vpn/vpn_manager.dart';
 import 'package:spotube/utils/platform.dart';
 
 class SettingsDownloadsSection extends HookConsumerWidget {
-  const SettingsDownloadsSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsDownloadsSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context, ref) {
@@ -66,7 +69,7 @@ class SettingsDownloadsSection extends HookConsumerWidget {
     final vpnEnabled = preferences.vpnMode != VpnMode.disabled;
 
     return SectionCardWithHeading(
-      heading: context.l10n.downloads,
+      heading: showHeading ? context.l10n.downloads : null,
       children: [
         ListTile(
           leading: const Icon(SpotubeIcons.download),

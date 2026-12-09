@@ -21,25 +21,28 @@ List<double> get _openDrag => [
       for (var i = 0; i <= 30; i++) 50 * (1 - i / 30),
     ];
 
-Future<({int raw, int covers, int collapsed})> _driveDrag(
+Future<({int raw, int covers, int collapsed, int moving})> _driveDrag(
   ProviderContainer container,
   List<double> heights,
 ) async {
   var raw = 0;
   var covers = 0;
   var collapsed = 0;
+  var moving = 0;
 
   // Priming all reads before listening is what makes the counts "notifications
   // delivered during the drag" rather than "the first value each saw".
   container.read(navigationPanelHeight);
   container.read(navigationPanelCoversBar);
   container.read(playerPanelCollapsed);
+  container.read(playerSheetInFlight);
 
   final rawSub = container.listen(navigationPanelHeight, (_, __) => raw++);
   final coversSub =
       container.listen(navigationPanelCoversBar, (_, __) => covers++);
   final collapsedSub =
       container.listen(playerPanelCollapsed, (_, __) => collapsed++);
+  final movingSub = container.listen(playerSheetInFlight, (_, __) => moving++);
 
   for (final height in heights) {
     container.read(navigationPanelHeight.notifier).state = height;
@@ -49,7 +52,8 @@ Future<({int raw, int covers, int collapsed})> _driveDrag(
   rawSub.close();
   coversSub.close();
   collapsedSub.close();
-  return (raw: raw, covers: covers, collapsed: collapsed);
+  movingSub.close();
+  return (raw: raw, covers: covers, collapsed: collapsed, moving: moving);
 }
 
 void main() {
@@ -58,7 +62,7 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
 
-      final (:raw, :covers, :collapsed) =
+      final (:raw, :covers, :collapsed, :moving) =
           await _driveDrag(container, _openDrag);
 
       // Negative control: the value the old watch used really did change on
@@ -68,6 +72,9 @@ void main() {
       expect(covers, 1);
       // The two player halves share this threshold; they cross it once too.
       expect(collapsed, 1);
+      // The frost freeze follows the same rule: one flip per drag, not one
+      // per frame.
+      expect(moving, 1);
     });
 
     test('closing the sheet brings the bar back exactly once', () async {
@@ -81,6 +88,8 @@ void main() {
       expect(closing.covers, 1);
       expect(opening.collapsed, 1);
       expect(closing.collapsed, 1);
+      expect(opening.moving, 1);
+      expect(closing.moving, 1);
     });
 
     test('the bar covers exactly where the old inline check did', () {
@@ -119,6 +128,26 @@ void main() {
         container.read(navigationPanelHeight.notifier).state = height;
         expect(
           container.read(playerPanelCollapsed),
+          expected,
+          reason: 'panelHeight $height',
+        );
+      }
+    });
+  });
+
+  group('playerSheetInFlight', () {
+    test('only the resting height counts as still', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      for (final (height, expected) in [
+        (50.0, false),
+        (49.99, true),
+        (0.0, true),
+      ]) {
+        container.read(navigationPanelHeight.notifier).state = height;
+        expect(
+          container.read(playerSheetInFlight),
           expected,
           reason: 'panelHeight $height',
         );

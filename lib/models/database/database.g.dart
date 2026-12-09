@@ -947,6 +947,16 @@ class $PreferencesTableTable extends PreferencesTable
       defaultConstraints:
           GeneratedColumn.constraintIsAlways('CHECK ("aside_open" IN (0, 1))'),
       defaultValue: const Constant(true));
+  static const VerificationMeta _homeFeaturedCarouselMeta =
+      const VerificationMeta('homeFeaturedCarousel');
+  @override
+  late final GeneratedColumn<bool> homeFeaturedCarousel = GeneratedColumn<bool>(
+      'home_featured_carousel', aliasedName, false,
+      type: DriftSqlType.bool,
+      requiredDuringInsert: false,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("home_featured_carousel" IN (0, 1))'),
+      defaultValue: const Constant(true));
   static const VerificationMeta _lastUpdateCheckMsMeta =
       const VerificationMeta('lastUpdateCheckMs');
   @override
@@ -1059,6 +1069,7 @@ class $PreferencesTableTable extends PreferencesTable
         playerVisualizerFade,
         sidebarCollapsed,
         asideOpen,
+        homeFeaturedCarousel,
         lastUpdateCheckMs,
         syncOnStartup,
         vpnMode,
@@ -1231,6 +1242,12 @@ class $PreferencesTableTable extends PreferencesTable
       context.handle(_asideOpenMeta,
           asideOpen.isAcceptableOrUnknown(data['aside_open']!, _asideOpenMeta));
     }
+    if (data.containsKey('home_featured_carousel')) {
+      context.handle(
+          _homeFeaturedCarouselMeta,
+          homeFeaturedCarousel.isAcceptableOrUnknown(
+              data['home_featured_carousel']!, _homeFeaturedCarouselMeta));
+    }
     if (data.containsKey('last_update_check_ms')) {
       context.handle(
           _lastUpdateCheckMsMeta,
@@ -1396,6 +1413,8 @@ class $PreferencesTableTable extends PreferencesTable
           DriftSqlType.bool, data['${effectivePrefix}sidebar_collapsed'])!,
       asideOpen: attachedDatabase.typeMapping
           .read(DriftSqlType.bool, data['${effectivePrefix}aside_open'])!,
+      homeFeaturedCarousel: attachedDatabase.typeMapping.read(
+          DriftSqlType.bool, data['${effectivePrefix}home_featured_carousel'])!,
       lastUpdateCheckMs: attachedDatabase.typeMapping.read(
           DriftSqlType.int, data['${effectivePrefix}last_update_check_ms'])!,
       syncOnStartup: attachedDatabase.typeMapping
@@ -1552,6 +1571,10 @@ class PreferencesTableData extends DataClass
   /// Whether the theme-declared right-hand aside is open. Defaults to open so
   /// a theme that asks for an aside shows it immediately; a close persists.
   final bool asideOpen;
+
+  /// Show the featured cover fan at the top of Home. On by default; the
+  /// section still hides itself when there is nothing to feature.
+  final bool homeFeaturedCarousel;
   final int lastUpdateCheckMs;
   final bool syncOnStartup;
   final VpnMode vpnMode;
@@ -1606,6 +1629,7 @@ class PreferencesTableData extends DataClass
       this.playerVisualizerFade,
       required this.sidebarCollapsed,
       required this.asideOpen,
+      required this.homeFeaturedCarousel,
       required this.lastUpdateCheckMs,
       required this.syncOnStartup,
       required this.vpnMode,
@@ -1738,6 +1762,7 @@ class PreferencesTableData extends DataClass
     }
     map['sidebar_collapsed'] = Variable<bool>(sidebarCollapsed);
     map['aside_open'] = Variable<bool>(asideOpen);
+    map['home_featured_carousel'] = Variable<bool>(homeFeaturedCarousel);
     map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs);
     map['sync_on_startup'] = Variable<bool>(syncOnStartup);
     {
@@ -1812,6 +1837,7 @@ class PreferencesTableData extends DataClass
           : Value(playerVisualizerFade),
       sidebarCollapsed: Value(sidebarCollapsed),
       asideOpen: Value(asideOpen),
+      homeFeaturedCarousel: Value(homeFeaturedCarousel),
       lastUpdateCheckMs: Value(lastUpdateCheckMs),
       syncOnStartup: Value(syncOnStartup),
       vpnMode: Value(vpnMode),
@@ -1897,6 +1923,8 @@ class PreferencesTableData extends DataClass
           serializer.fromJson<double?>(json['playerVisualizerFade']),
       sidebarCollapsed: serializer.fromJson<bool>(json['sidebarCollapsed']),
       asideOpen: serializer.fromJson<bool>(json['asideOpen']),
+      homeFeaturedCarousel:
+          serializer.fromJson<bool>(json['homeFeaturedCarousel']),
       lastUpdateCheckMs: serializer.fromJson<int>(json['lastUpdateCheckMs']),
       syncOnStartup: serializer.fromJson<bool>(json['syncOnStartup']),
       vpnMode: $PreferencesTableTable.$convertervpnMode
@@ -1975,6 +2003,7 @@ class PreferencesTableData extends DataClass
       'playerVisualizerFade': serializer.toJson<double?>(playerVisualizerFade),
       'sidebarCollapsed': serializer.toJson<bool>(sidebarCollapsed),
       'asideOpen': serializer.toJson<bool>(asideOpen),
+      'homeFeaturedCarousel': serializer.toJson<bool>(homeFeaturedCarousel),
       'lastUpdateCheckMs': serializer.toJson<int>(lastUpdateCheckMs),
       'syncOnStartup': serializer.toJson<bool>(syncOnStartup),
       'vpnMode': serializer.toJson<String>(
@@ -2033,6 +2062,7 @@ class PreferencesTableData extends DataClass
           Value<double?> playerVisualizerFade = const Value.absent(),
           bool? sidebarCollapsed,
           bool? asideOpen,
+          bool? homeFeaturedCarousel,
           int? lastUpdateCheckMs,
           bool? syncOnStartup,
           VpnMode? vpnMode,
@@ -2096,6 +2126,7 @@ class PreferencesTableData extends DataClass
             : this.playerVisualizerFade,
         sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
         asideOpen: asideOpen ?? this.asideOpen,
+        homeFeaturedCarousel: homeFeaturedCarousel ?? this.homeFeaturedCarousel,
         lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
         syncOnStartup: syncOnStartup ?? this.syncOnStartup,
         vpnMode: vpnMode ?? this.vpnMode,
@@ -2229,6 +2260,9 @@ class PreferencesTableData extends DataClass
           ? data.sidebarCollapsed.value
           : this.sidebarCollapsed,
       asideOpen: data.asideOpen.present ? data.asideOpen.value : this.asideOpen,
+      homeFeaturedCarousel: data.homeFeaturedCarousel.present
+          ? data.homeFeaturedCarousel.value
+          : this.homeFeaturedCarousel,
       lastUpdateCheckMs: data.lastUpdateCheckMs.present
           ? data.lastUpdateCheckMs.value
           : this.lastUpdateCheckMs,
@@ -2302,6 +2336,7 @@ class PreferencesTableData extends DataClass
           ..write('playerVisualizerFade: $playerVisualizerFade, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
+          ..write('homeFeaturedCarousel: $homeFeaturedCarousel, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
           ..write('syncOnStartup: $syncOnStartup, ')
           ..write('vpnMode: $vpnMode, ')
@@ -2361,6 +2396,7 @@ class PreferencesTableData extends DataClass
         playerVisualizerFade,
         sidebarCollapsed,
         asideOpen,
+        homeFeaturedCarousel,
         lastUpdateCheckMs,
         syncOnStartup,
         vpnMode,
@@ -2419,6 +2455,7 @@ class PreferencesTableData extends DataClass
           other.playerVisualizerFade == this.playerVisualizerFade &&
           other.sidebarCollapsed == this.sidebarCollapsed &&
           other.asideOpen == this.asideOpen &&
+          other.homeFeaturedCarousel == this.homeFeaturedCarousel &&
           other.lastUpdateCheckMs == this.lastUpdateCheckMs &&
           other.syncOnStartup == this.syncOnStartup &&
           other.vpnMode == this.vpnMode &&
@@ -2475,6 +2512,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
   final Value<double?> playerVisualizerFade;
   final Value<bool> sidebarCollapsed;
   final Value<bool> asideOpen;
+  final Value<bool> homeFeaturedCarousel;
   final Value<int> lastUpdateCheckMs;
   final Value<bool> syncOnStartup;
   final Value<VpnMode> vpnMode;
@@ -2529,6 +2567,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.playerVisualizerFade = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
+    this.homeFeaturedCarousel = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
     this.syncOnStartup = const Value.absent(),
     this.vpnMode = const Value.absent(),
@@ -2584,6 +2623,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     this.playerVisualizerFade = const Value.absent(),
     this.sidebarCollapsed = const Value.absent(),
     this.asideOpen = const Value.absent(),
+    this.homeFeaturedCarousel = const Value.absent(),
     this.lastUpdateCheckMs = const Value.absent(),
     this.syncOnStartup = const Value.absent(),
     this.vpnMode = const Value.absent(),
@@ -2639,6 +2679,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     Expression<double>? playerVisualizerFade,
     Expression<bool>? sidebarCollapsed,
     Expression<bool>? asideOpen,
+    Expression<bool>? homeFeaturedCarousel,
     Expression<int>? lastUpdateCheckMs,
     Expression<bool>? syncOnStartup,
     Expression<String>? vpnMode,
@@ -2703,6 +2744,8 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
         'player_visualizer_fade': playerVisualizerFade,
       if (sidebarCollapsed != null) 'sidebar_collapsed': sidebarCollapsed,
       if (asideOpen != null) 'aside_open': asideOpen,
+      if (homeFeaturedCarousel != null)
+        'home_featured_carousel': homeFeaturedCarousel,
       if (lastUpdateCheckMs != null) 'last_update_check_ms': lastUpdateCheckMs,
       if (syncOnStartup != null) 'sync_on_startup': syncOnStartup,
       if (vpnMode != null) 'vpn_mode': vpnMode,
@@ -2760,6 +2803,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       Value<double?>? playerVisualizerFade,
       Value<bool>? sidebarCollapsed,
       Value<bool>? asideOpen,
+      Value<bool>? homeFeaturedCarousel,
       Value<int>? lastUpdateCheckMs,
       Value<bool>? syncOnStartup,
       Value<VpnMode>? vpnMode,
@@ -2817,6 +2861,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
       playerVisualizerFade: playerVisualizerFade ?? this.playerVisualizerFade,
       sidebarCollapsed: sidebarCollapsed ?? this.sidebarCollapsed,
       asideOpen: asideOpen ?? this.asideOpen,
+      homeFeaturedCarousel: homeFeaturedCarousel ?? this.homeFeaturedCarousel,
       lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
       syncOnStartup: syncOnStartup ?? this.syncOnStartup,
       vpnMode: vpnMode ?? this.vpnMode,
@@ -3001,6 +3046,10 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
     if (asideOpen.present) {
       map['aside_open'] = Variable<bool>(asideOpen.value);
     }
+    if (homeFeaturedCarousel.present) {
+      map['home_featured_carousel'] =
+          Variable<bool>(homeFeaturedCarousel.value);
+    }
     if (lastUpdateCheckMs.present) {
       map['last_update_check_ms'] = Variable<int>(lastUpdateCheckMs.value);
     }
@@ -3077,6 +3126,7 @@ class PreferencesTableCompanion extends UpdateCompanion<PreferencesTableData> {
           ..write('playerVisualizerFade: $playerVisualizerFade, ')
           ..write('sidebarCollapsed: $sidebarCollapsed, ')
           ..write('asideOpen: $asideOpen, ')
+          ..write('homeFeaturedCarousel: $homeFeaturedCarousel, ')
           ..write('lastUpdateCheckMs: $lastUpdateCheckMs, ')
           ..write('syncOnStartup: $syncOnStartup, ')
           ..write('vpnMode: $vpnMode, ')
@@ -10619,6 +10669,7 @@ typedef $$PreferencesTableTableCreateCompanionBuilder
   Value<double?> playerVisualizerFade,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
+  Value<bool> homeFeaturedCarousel,
   Value<int> lastUpdateCheckMs,
   Value<bool> syncOnStartup,
   Value<VpnMode> vpnMode,
@@ -10675,6 +10726,7 @@ typedef $$PreferencesTableTableUpdateCompanionBuilder
   Value<double?> playerVisualizerFade,
   Value<bool> sidebarCollapsed,
   Value<bool> asideOpen,
+  Value<bool> homeFeaturedCarousel,
   Value<int> lastUpdateCheckMs,
   Value<bool> syncOnStartup,
   Value<VpnMode> vpnMode,
@@ -10886,6 +10938,10 @@ class $$PreferencesTableTableFilterComposer
   ColumnFilters<bool> get asideOpen => $composableBuilder(
       column: $table.asideOpen, builder: (column) => ColumnFilters(column));
 
+  ColumnFilters<bool> get homeFeaturedCarousel => $composableBuilder(
+      column: $table.homeFeaturedCarousel,
+      builder: (column) => ColumnFilters(column));
+
   ColumnFilters<int> get lastUpdateCheckMs => $composableBuilder(
       column: $table.lastUpdateCheckMs,
       builder: (column) => ColumnFilters(column));
@@ -11096,6 +11152,10 @@ class $$PreferencesTableTableOrderingComposer
   ColumnOrderings<bool> get asideOpen => $composableBuilder(
       column: $table.asideOpen, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<bool> get homeFeaturedCarousel => $composableBuilder(
+      column: $table.homeFeaturedCarousel,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get lastUpdateCheckMs => $composableBuilder(
       column: $table.lastUpdateCheckMs,
       builder: (column) => ColumnOrderings(column));
@@ -11288,6 +11348,9 @@ class $$PreferencesTableTableAnnotationComposer
   GeneratedColumn<bool> get asideOpen =>
       $composableBuilder(column: $table.asideOpen, builder: (column) => column);
 
+  GeneratedColumn<bool> get homeFeaturedCarousel => $composableBuilder(
+      column: $table.homeFeaturedCarousel, builder: (column) => column);
+
   GeneratedColumn<int> get lastUpdateCheckMs => $composableBuilder(
       column: $table.lastUpdateCheckMs, builder: (column) => column);
 
@@ -11387,6 +11450,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<double?> playerVisualizerFade = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
+            Value<bool> homeFeaturedCarousel = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
             Value<bool> syncOnStartup = const Value.absent(),
             Value<VpnMode> vpnMode = const Value.absent(),
@@ -11442,6 +11506,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             playerVisualizerFade: playerVisualizerFade,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
+            homeFeaturedCarousel: homeFeaturedCarousel,
             lastUpdateCheckMs: lastUpdateCheckMs,
             syncOnStartup: syncOnStartup,
             vpnMode: vpnMode,
@@ -11498,6 +11563,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             Value<double?> playerVisualizerFade = const Value.absent(),
             Value<bool> sidebarCollapsed = const Value.absent(),
             Value<bool> asideOpen = const Value.absent(),
+            Value<bool> homeFeaturedCarousel = const Value.absent(),
             Value<int> lastUpdateCheckMs = const Value.absent(),
             Value<bool> syncOnStartup = const Value.absent(),
             Value<VpnMode> vpnMode = const Value.absent(),
@@ -11553,6 +11619,7 @@ class $$PreferencesTableTableTableManager extends RootTableManager<
             playerVisualizerFade: playerVisualizerFade,
             sidebarCollapsed: sidebarCollapsed,
             asideOpen: asideOpen,
+            homeFeaturedCarousel: homeFeaturedCarousel,
             lastUpdateCheckMs: lastUpdateCheckMs,
             syncOnStartup: syncOnStartup,
             vpnMode: vpnMode,

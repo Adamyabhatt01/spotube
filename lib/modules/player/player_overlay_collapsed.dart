@@ -34,17 +34,28 @@ class PlayerOverlayCollapsedSection extends HookConsumerWidget {
       child: canShow && shouldShow
           ? Padding(
               padding: const EdgeInsets.all(5),
-              child: SurfaceCard(
-                // Keep the frost through scrolls and play/pause. The old
-                // freeze dropped the filter (and with a translucent theme,
-                // the bar itself) exactly while the user was looking at it;
-                // scrolling it was not a measured CPU win. Android runs on
-                // Impeller again since the 3.38.10 bump, which carries the
-                // engine fix for the nested-BackdropFilter pass.
-                surfaceBlur: theme.surfaceBlur,
-                surfaceOpacity: theme.surfaceOpacity,
-                padding: EdgeInsets.zero,
-                borderRadius: theme.borderRadiusLg,
+              child: Consumer(
+                builder: (context, ref, child) {
+                  // Keep the frost through scrolls and play/pause. But while
+                  // the sheet is in flight this card is moving with it and
+                  // fading out, and a live BackdropFilter in that layer
+                  // re-samples the sliding content every frame (Impeller
+                  // ghosts it). Drop the filter for the drag and restore it at
+                  // rest; the tint stays either way.
+                  //
+                  // Watching here, inside the switcher's outgoing child,
+                  // matters: the fading card is not rebuilt by the parent, so
+                  // a blur decided in `build` would stay live until the fade
+                  // ends.
+                  final sheetInFlight = ref.watch(playerSheetInFlight);
+                  return SurfaceCard(
+                    surfaceBlur: sheetInFlight ? 0 : theme.surfaceBlur,
+                    surfaceOpacity: theme.surfaceOpacity,
+                    padding: EdgeInsets.zero,
+                    borderRadius: theme.borderRadiusLg,
+                    child: child ?? const SizedBox.shrink(),
+                  );
+                },
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

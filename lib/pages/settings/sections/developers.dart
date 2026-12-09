@@ -9,12 +9,15 @@ import 'package:spotube/modules/settings/section_card_with_heading.dart';
 import 'package:spotube/extensions/context.dart';
 
 class SettingsDevelopersSection extends HookWidget {
-  const SettingsDevelopersSection({super.key});
+  /// Whether to render the section heading above the card. Section pages
+  /// already carry the name in their titlebar.
+  final bool showHeading;
+  const SettingsDevelopersSection({super.key, this.showHeading = true});
 
   @override
   Widget build(BuildContext context) {
     return SectionCardWithHeading(
-      heading: context.l10n.developers,
+      heading: showHeading ? context.l10n.developers : null,
       children: [
         ListTile(
           leading: const Icon(SpotubeIcons.logs),

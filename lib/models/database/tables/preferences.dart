@@ -35,7 +35,8 @@ enum PlayerDock {
 enum YoutubeClientEngine {
   ytDlp("yt-dlp"),
   youtubeExplode("YouTubeExplode"),
-  newPipe("NewPipe");
+  newPipe("NewPipe"),
+  ytExtract("yt-extract");
 
   final String label;
 
@@ -47,6 +48,10 @@ enum YoutubeClientEngine {
         YouTubeExplodeEngine.isAvailableForPlatform,
       YoutubeClientEngine.ytDlp => YtDlpEngine.isAvailableForPlatform,
       YoutubeClientEngine.newPipe => NewPipeEngine.isAvailableForPlatform,
+      // The native bridge ships with the app and works on every non-web
+      // platform; the CLI is the desktop/Android fallback. Web has neither.
+      YoutubeClientEngine.ytExtract => YtExtractNativeEngine.isSupported ||
+          YtExtractEngine.isAvailableForPlatform,
     };
   }
 }
@@ -192,6 +197,12 @@ class PreferencesTable extends Table {
   /// Whether the theme-declared right-hand aside is open. Defaults to open so
   /// a theme that asks for an aside shows it immediately; a close persists.
   BoolColumn get asideOpen => boolean().withDefault(const Constant(true))();
+
+  /// Show the featured cover fan at the top of Home. On by default; the
+  /// section still hides itself when there is nothing to feature.
+  BoolColumn get homeFeaturedCarousel =>
+      boolean().withDefault(const Constant(true))();
+
   IntColumn get lastUpdateCheckMs => integer().withDefault(const Constant(0))();
   // Startup re-sync (opt-out). Off is the default: a launch serves the disk
   // snapshots of the saved library and the home feeds and asks the metadata
@@ -277,6 +288,7 @@ class PreferencesTable extends Table {
       playerVisualizerFade: null,
       sidebarCollapsed: false,
       asideOpen: true,
+      homeFeaturedCarousel: true,
       lastUpdateCheckMs: 0,
       vpnMode: VpnMode.disabled,
       vpnConnectionUuid: null,
